@@ -342,39 +342,77 @@ class AdaptiveDspEngine @Inject constructor(
     fun detectAndApplyDeviceProfile() {
         val audioManager = context.getSystemService(Context.AUDIO_SERVICE) as? AudioManager ?: return
         val devices = audioManager.getDevices(AudioManager.GET_DEVICES_OUTPUTS) ?: emptyArray()
+        val activeDevices = resolveActiveMediaOutputDevices(audioManager, devices)
 
-        val isBluetooth = devices.any { it.type == AudioDeviceInfo.TYPE_BLUETOOTH_A2DP }
-        val isBuiltIn = devices.any { it.type == AudioDeviceInfo.TYPE_BUILTIN_SPEAKER }
-        isBuiltInSpeakerOutput = detectBuiltInSpeakerOutput(audioManager, devices)
+        isBuiltInSpeakerOutput = detectBuiltInSpeakerOutput(activeDevices, devices)
         _isBuiltInSpeakerOutputFlow.value = isBuiltInSpeakerOutput
+
+        val hasWiredOrUsbRoute = activeDevices.any { isWiredOrUsbHeadphoneDevice(it.type) }
+        val isBluetoothRoute = activeDevices.any { isBluetoothAudioDevice(it.type) }
 
         // AUDIOPHILE COMPATIBILITY: Detect Samsung-specific outputs (Galaxy Buds)
         // to avoid phase-cancellation conflicts with Samsung's native 360 Audio.
-        val isSamsungOutput = devices.any {
+        val isSamsungOutput = activeDevices.any {
             it.productName?.contains("Buds", ignoreCase = true) == true ||
-            it.productName?.contains("Samsung", ignoreCase = true) == true
+                it.productName?.contains("Samsung", ignoreCase = true) == true
         }
 
-        isHeadphones = devices.any {
-            it.type == AudioDeviceInfo.TYPE_WIRED_HEADPHONES || it.type == AudioDeviceInfo.TYPE_USB_HEADSET
-        } || (isBluetooth && isSamsungOutput)
+        isHeadphones = hasWiredOrUsbRoute || (isBluetoothRoute && isSamsungOutput)
 
         val sampleRate = getSampleRate()
         updateLimiterCoefficients(sampleRate)
 
         val newDeviceFilters = mutableListOf<StateVariableFilter>()
-        if (isBuiltIn) {
+        if (isBuiltInSpeakerOutput) {
             newDeviceFilters.add(StateVariableFilter(FilterType.LOW_SHELF, sampleRate, 150f, -6f, 0.707f))
             newDeviceFilters.add(StateVariableFilter(FilterType.PEAKING, sampleRate, 2500f, 3f, 1.0f))
-        } else if (isBluetooth) {
+        } else if (isBluetoothRoute && !hasWiredOrUsbRoute) {
             // If it's a Samsung device, we use a lighter touch to coordinate with their native tuning.
             val shelfGain = if (isSamsungOutput) 1.2f else 2.5f
             newDeviceFilters.add(StateVariableFilter(FilterType.HIGH_SHELF, sampleRate, 12000f, shelfGain, 0.707f))
         }
 
         deviceCompensationFilters = newDeviceFilters
-        outputRouteLabel = resolveOutputRouteLabel(devices, isBuiltInSpeakerOutput)
+        outputRouteLabel = resolveOutputRouteLabel(activeDevices, isBuiltInSpeakerOutput)
         publishSignalPathState()
+    }
+
+    private fun resolveActiveMediaOutputDevices(
+        audioManager: AudioManager,
+        allOutputs: Array<AudioDeviceInfo>
+    ): Array<AudioDeviceInfo> {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            val routed = runCatching {
+                val attrs = AudioAttributes.Builder()
+                    .setUsage(AudioAttributes.USAGE_MEDIA)
+                    .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
+                    .build()
+                audioManager.getAudioDevicesForAttributes(attrs)
+            }.getOrNull()
+            if (!routed.isNullOrEmpty()) {
+                return routed.toTypedArray()
+            }
+        }
+        return allOutputs
+    }
+
+    private fun isWiredOrUsbHeadphoneDevice(type: Int): Boolean {
+        return type == AudioDeviceInfo.TYPE_WIRED_HEADPHONES ||
+            type == AudioDeviceInfo.TYPE_WIRED_HEADSET ||
+            type == AudioDeviceInfo.TYPE_USB_HEADSET ||
+            type == AudioDeviceInfo.TYPE_USB_DEVICE ||
+            type == AudioDeviceInfo.TYPE_USB_ACCESSORY ||
+            type == AudioDeviceInfo.TYPE_LINE_ANALOG ||
+            type == AudioDeviceInfo.TYPE_LINE_DIGITAL ||
+            type == AudioDeviceInfo.TYPE_AUX_LINE
+    }
+
+    private fun isBluetoothAudioDevice(type: Int): Boolean {
+        return type == AudioDeviceInfo.TYPE_BLUETOOTH_A2DP ||
+            type == AudioDeviceInfo.TYPE_BLUETOOTH_SCO ||
+            (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
+                (type == AudioDeviceInfo.TYPE_BLE_HEADSET ||
+                    type == AudioDeviceInfo.TYPE_BLE_SPEAKER))
     }
 
     private fun resolveOutputRouteLabel(
@@ -399,14 +437,7 @@ class AdaptiveDspEngine @Inject constructor(
         ) {
             return "Wired Headphones"
         }
-        if (devices.any {
-                it.type == AudioDeviceInfo.TYPE_BLUETOOTH_A2DP ||
-                    it.type == AudioDeviceInfo.TYPE_BLUETOOTH_SCO ||
-                    (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
-                        (it.type == AudioDeviceInfo.TYPE_BLE_HEADSET ||
-                            it.type == AudioDeviceInfo.TYPE_BLE_SPEAKER))
-            }
-        ) {
+        if (devices.any { isBluetoothAudioDevice(it.type) }) {
             return "Bluetooth"
         }
         return if (builtInSpeakerOnly) "Built-in Speaker" else "Audio Output"
@@ -418,39 +449,19 @@ class AdaptiveDspEngine @Inject constructor(
     }
 
     private fun detectBuiltInSpeakerOutput(
-        audioManager: AudioManager,
-        devices: Array<AudioDeviceInfo>
+        activeDevices: Array<AudioDeviceInfo>,
+        allOutputs: Array<AudioDeviceInfo>
     ): Boolean {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            val routed = runCatching {
-                val attrs = AudioAttributes.Builder()
-                    .setUsage(AudioAttributes.USAGE_MEDIA)
-                    .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
-                    .build()
-                audioManager.getAudioDevicesForAttributes(attrs)
-            }.getOrNull()
-            if (!routed.isNullOrEmpty()) {
-                return routed.all { isSpeakerLikeDevice(it.type) }
-            }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && activeDevices !== allOutputs) {
+            return activeDevices.all { isSpeakerLikeDevice(it.type) }
         }
 
-        val hasExternalRoute = devices.any { device ->
-            when (device.type) {
-                AudioDeviceInfo.TYPE_WIRED_HEADPHONES,
-                AudioDeviceInfo.TYPE_WIRED_HEADSET,
-                AudioDeviceInfo.TYPE_USB_HEADSET,
-                AudioDeviceInfo.TYPE_USB_DEVICE,
-                AudioDeviceInfo.TYPE_BLUETOOTH_A2DP,
-                AudioDeviceInfo.TYPE_BLUETOOTH_SCO,
-                AudioDeviceInfo.TYPE_HEARING_AID,
-                AudioDeviceInfo.TYPE_LINE_ANALOG,
-                AudioDeviceInfo.TYPE_LINE_DIGITAL,
-                AudioDeviceInfo.TYPE_AUX_LINE -> true
-                else -> Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
-                    device.type == AudioDeviceInfo.TYPE_BLE_HEADSET
-            }
+        val hasExternalRoute = allOutputs.any { device ->
+            isWiredOrUsbHeadphoneDevice(device.type) ||
+                isBluetoothAudioDevice(device.type) ||
+                device.type == AudioDeviceInfo.TYPE_HEARING_AID
         }
-        val hasBuiltInSpeaker = devices.any { isSpeakerLikeDevice(it.type) }
+        val hasBuiltInSpeaker = allOutputs.any { isSpeakerLikeDevice(it.type) }
         return hasBuiltInSpeaker && !hasExternalRoute
     }
 
