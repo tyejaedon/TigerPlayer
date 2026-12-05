@@ -84,4 +84,36 @@ class DeezerModelsTest {
         )
         assertEquals("https://pic_medium", artist.bestPictureUrl)
     }
+
+    @Test
+    fun `parses HTTP 200 Deezer error payload on search response and track dto`() {
+        val searchErrorJson = """
+            {
+              "error": {
+                "type": "Exception",
+                "message": "Quota limit exceeded",
+                "code": 4
+              }
+            }
+        """.trimIndent()
+        val searchType = object : TypeToken<DeezerSearchResponse<DeezerTrackDto>>() {}.type
+        val searchParsed: DeezerSearchResponse<DeezerTrackDto> = gson.fromJson(searchErrorJson, searchType)
+        assertNotNull(searchParsed.error)
+        assertEquals(4, searchParsed.error?.code)
+        assertEquals("Quota limit exceeded", searchParsed.error?.message)
+
+        val trackErrorJson = """
+            {
+              "error": {
+                "type": "DataException",
+                "message": "no data",
+                "code": 800
+              }
+            }
+        """.trimIndent()
+        val trackParsed = gson.fromJson(trackErrorJson, DeezerTrackDto::class.java)
+        assertEquals(0L, trackParsed.id)
+        assertEquals(800, trackParsed.error?.code)
+        assertEquals("no data", trackParsed.error?.message)
+    }
 }

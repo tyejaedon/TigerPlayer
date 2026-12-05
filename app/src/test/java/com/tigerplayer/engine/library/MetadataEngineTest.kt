@@ -11,7 +11,7 @@ import com.tigerplayer.data.repository.ArtistDetails
 import com.tigerplayer.data.repository.AudioRepository
 import com.tigerplayer.data.repository.LyricsRepository
 import com.tigerplayer.data.repository.MediaDataRepository
-import com.tigerplayer.data.repository.deezer.DeezerRepository
+import com.tigerplayer.data.repository.DeezerRepository
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every

@@ -54,9 +54,11 @@ class DeezerRepository @Inject constructor(
     private val trackSearchCache = ConcurrentHashMap<String, CacheEntry<List<AudioTrack>>>()
     private val artistSearchCache = ConcurrentHashMap<String, CacheEntry<List<DeezerArtist>>>()
     private val albumSearchCache = ConcurrentHashMap<String, CacheEntry<List<DeezerAlbum>>>()
+    private val trackCache = ConcurrentHashMap<Long, CacheEntry<DeezerTrackDto>>()
     private val albumTracksCache = ConcurrentHashMap<Long, CacheEntry<List<AudioTrack>>>()
     private val artistTopTracksCache = ConcurrentHashMap<Long, CacheEntry<List<AudioTrack>>>()
     private val artLookupCache = ConcurrentHashMap<String, CacheEntry<String?>>()
+    private val albumArtCache = ConcurrentHashMap<String, CacheEntry<String?>>()
     private val artistInfoCache = ConcurrentHashMap<String, CacheEntry<DeezerArtist?>>()
 
     private fun <K, V> getCached(cache: ConcurrentHashMap<K, CacheEntry<V>>, key: K): V? {
@@ -79,12 +81,14 @@ class DeezerRepository @Inject constructor(
         }
         try {
             val response = deezerApiService.getChartTracks(limit = limit)
-            if (response.isSuccessful) {
-                val tracks = response.body()?.data.orEmpty().map { it.toAudioTrack() }
+            val body = response.body()
+            if (response.isSuccessful && body?.error == null) {
+                val tracks = body?.data.orEmpty().map { it.toAudioTrack() }
                 putCached(chartTracksCache, limit, tracks)
                 emit(Result.success(tracks))
             } else {
-                emit(Result.failure(Exception("Deezer chart tracks failed: HTTP ${response.code()}")))
+                val msg = body?.error?.message ?: "HTTP ${response.code()}"
+                emit(Result.failure(Exception("Deezer chart tracks failed: $msg")))
             }
         } catch (e: Exception) {
             if (e is CancellationException) throw e
@@ -100,12 +104,14 @@ class DeezerRepository @Inject constructor(
         }
         try {
             val response = deezerApiService.getChartArtists(limit = limit)
-            if (response.isSuccessful) {
-                val artists = response.body()?.data.orEmpty().map { it.toDomain() }
+            val body = response.body()
+            if (response.isSuccessful && body?.error == null) {
+                val artists = body?.data.orEmpty().map { it.toDomain() }
                 putCached(chartArtistsCache, limit, artists)
                 emit(Result.success(artists))
             } else {
-                emit(Result.failure(Exception("Deezer chart artists failed: HTTP ${response.code()}")))
+                val msg = body?.error?.message ?: "HTTP ${response.code()}"
+                emit(Result.failure(Exception("Deezer chart artists failed: $msg")))
             }
         } catch (e: Exception) {
             if (e is CancellationException) throw e
@@ -127,12 +133,14 @@ class DeezerRepository @Inject constructor(
         }
         try {
             val response = deezerApiService.searchTracks(query = trimmed, limit = limit)
-            if (response.isSuccessful) {
-                val tracks = response.body()?.data.orEmpty().map { it.toAudioTrack() }
+            val body = response.body()
+            if (response.isSuccessful && body?.error == null) {
+                val tracks = body?.data.orEmpty().map { it.toAudioTrack() }
                 putCached(trackSearchCache, cacheKey, tracks)
                 emit(Result.success(tracks))
             } else {
-                emit(Result.failure(Exception("Deezer track search failed: HTTP ${response.code()}")))
+                val msg = body?.error?.message ?: "HTTP ${response.code()}"
+                emit(Result.failure(Exception("Deezer track search failed: $msg")))
             }
         } catch (e: Exception) {
             if (e is CancellationException) throw e
@@ -154,12 +162,14 @@ class DeezerRepository @Inject constructor(
         }
         try {
             val response = deezerApiService.searchArtists(query = trimmed, limit = limit)
-            if (response.isSuccessful) {
-                val artists = response.body()?.data.orEmpty().map { it.toDomain() }
+            val body = response.body()
+            if (response.isSuccessful && body?.error == null) {
+                val artists = body?.data.orEmpty().map { it.toDomain() }
                 putCached(artistSearchCache, cacheKey, artists)
                 emit(Result.success(artists))
             } else {
-                emit(Result.failure(Exception("Deezer artist search failed: HTTP ${response.code()}")))
+                val msg = body?.error?.message ?: "HTTP ${response.code()}"
+                emit(Result.failure(Exception("Deezer artist search failed: $msg")))
             }
         } catch (e: Exception) {
             if (e is CancellationException) throw e
@@ -181,12 +191,14 @@ class DeezerRepository @Inject constructor(
         }
         try {
             val response = deezerApiService.searchAlbums(query = trimmed, limit = limit)
-            if (response.isSuccessful) {
-                val albums = response.body()?.data.orEmpty().map { it.toDomain() }
+            val body = response.body()
+            if (response.isSuccessful && body?.error == null) {
+                val albums = body?.data.orEmpty().map { it.toDomain() }
                 putCached(albumSearchCache, cacheKey, albums)
                 emit(Result.success(albums))
             } else {
-                emit(Result.failure(Exception("Deezer album search failed: HTTP ${response.code()}")))
+                val msg = body?.error?.message ?: "HTTP ${response.code()}"
+                emit(Result.failure(Exception("Deezer album search failed: $msg")))
             }
         } catch (e: Exception) {
             if (e is CancellationException) throw e
@@ -202,8 +214,8 @@ class DeezerRepository @Inject constructor(
         }
         try {
             val response = deezerApiService.getAlbum(albumId)
-            if (response.isSuccessful) {
-                val albumDto = response.body()
+            val albumDto = response.body()
+            if (response.isSuccessful && albumDto?.error == null) {
                 val tracks = albumDto?.tracks?.data.orEmpty().map { track ->
                     val enriched = if (track.album == null) track.copy(album = albumDto) else track
                     enriched.toAudioTrack()
@@ -211,7 +223,8 @@ class DeezerRepository @Inject constructor(
                 putCached(albumTracksCache, albumId, tracks)
                 emit(Result.success(tracks))
             } else {
-                emit(Result.failure(Exception("Deezer album tracks failed: HTTP ${response.code()}")))
+                val msg = albumDto?.error?.message ?: "HTTP ${response.code()}"
+                emit(Result.failure(Exception("Deezer album tracks failed: $msg")))
             }
         } catch (e: Exception) {
             if (e is CancellationException) throw e
@@ -227,12 +240,14 @@ class DeezerRepository @Inject constructor(
         }
         try {
             val response = deezerApiService.getArtistTopTracks(id = artistId, limit = limit)
-            if (response.isSuccessful) {
-                val tracks = response.body()?.data.orEmpty().map { it.toAudioTrack() }
+            val body = response.body()
+            if (response.isSuccessful && body?.error == null) {
+                val tracks = body?.data.orEmpty().map { it.toAudioTrack() }
                 putCached(artistTopTracksCache, artistId, tracks)
                 emit(Result.success(tracks))
             } else {
-                emit(Result.failure(Exception("Deezer artist top tracks failed: HTTP ${response.code()}")))
+                val msg = body?.error?.message ?: "HTTP ${response.code()}"
+                emit(Result.failure(Exception("Deezer artist top tracks failed: $msg")))
             }
         } catch (e: Exception) {
             if (e is CancellationException) throw e
@@ -242,6 +257,67 @@ class DeezerRepository @Inject constructor(
     }.flowOn(Dispatchers.IO)
 
     /**
+     * Fetches a single Deezer track by [id], returning `null` on HTTP or Deezer API errors.
+     */
+    suspend fun getTrack(id: Long): DeezerTrackDto? = withContext(Dispatchers.IO) {
+        getCached(trackCache, id)?.let { return@withContext it }
+        try {
+            val response = deezerApiService.getTrack(id)
+            val track = response.body()
+            if (!response.isSuccessful || track == null || track.error != null || track.id == 0L) {
+                return@withContext null
+            }
+            putCached(trackCache, id, track)
+            track
+        } catch (e: Exception) {
+            if (e is CancellationException) throw e
+            Log.w(TAG, "getTrack($id) failed: ${e.message}")
+            null
+        }
+    }
+
+    /**
+     * Zero-auth high-resolution (1000x1000) album artwork lookup by album and artist name.
+     */
+    suspend fun getAlbumArt(albumName: String, artistName: String): String? = withContext(Dispatchers.IO) {
+        val cleanAlbum = sanitizeQueryPart(albumName)
+        val cleanArtist = sanitizeQueryPart(artistName)
+        if (cleanAlbum.isEmpty() && cleanArtist.isEmpty()) return@withContext null
+
+        val cacheKey = "${cleanAlbum.lowercase()}|${cleanArtist.lowercase()}"
+        getCached(albumArtCache, cacheKey)?.let { return@withContext it }
+
+        try {
+            val strictQuery = "album:\"$cleanAlbum\" artist:\"$cleanArtist\""
+            val strictResponse = deezerApiService.searchAlbums(query = strictQuery, limit = 5)
+            val strictBody = strictResponse.body()
+            if (!strictResponse.isSuccessful || strictBody?.error != null) {
+                return@withContext null
+            }
+            var cover = strictBody?.data?.firstOrNull()?.bestCoverUrl
+            if (cover == null) {
+                val fallbackResponse = deezerApiService.searchAlbums(
+                    query = "$cleanAlbum $cleanArtist".trim(),
+                    limit = 5
+                )
+                val fallbackBody = fallbackResponse.body()
+                if (!fallbackResponse.isSuccessful || fallbackBody?.error != null) {
+                    return@withContext null
+                }
+                cover = fallbackBody?.data?.firstOrNull()?.bestCoverUrl
+            }
+            if (!cover.isNullOrBlank()) {
+                putCached(albumArtCache, cacheKey, cover)
+            }
+            cover
+        } catch (e: Exception) {
+            if (e is CancellationException) throw e
+            Log.w(TAG, "Album art lookup failed: ${e.message}")
+            null
+        }
+    }
+
+    /**
      * Zero-auth high-resolution (1000x1000) album artwork lookup via Deezer track search.
      */
     suspend fun findHighResAlbumArt(
@@ -249,9 +325,9 @@ class DeezerRepository @Inject constructor(
         artist: String,
         album: String
     ): String? = withContext(Dispatchers.IO) {
-        val cleanTitle = cleanSearchTerm(title)
-        val cleanArtist = ArtistUtils.getBaseArtist(cleanSearchTerm(artist)).trim()
-        val cleanAlbum = cleanSearchTerm(album)
+        val cleanTitle = sanitizeQueryPart(cleanSearchTerm(title))
+        val cleanArtist = sanitizeQueryPart(ArtistUtils.getBaseArtist(cleanSearchTerm(artist)))
+        val cleanAlbum = sanitizeQueryPart(cleanSearchTerm(album))
         if (cleanTitle.isBlank() || cleanArtist.isBlank()) return@withContext null
 
         val cacheKey = "${cleanArtist.lowercase()}::${cleanTitle.lowercase()}::${cleanAlbum.lowercase()}"
@@ -269,8 +345,9 @@ class DeezerRepository @Inject constructor(
                 "artist:\"$cleanArtist\" track:\"$cleanTitle\""
             }
             val strictResponse = deezerApiService.searchTracks(query = strictQuery, limit = 5)
-            val strictMatch = if (strictResponse.isSuccessful) {
-                strictResponse.body()?.data.orEmpty()
+            val strictBody = strictResponse.body()
+            val strictMatch = if (strictResponse.isSuccessful && strictBody?.error == null) {
+                strictBody?.data.orEmpty()
                     .firstOrNull { isMatchingTrack(it, cleanTitle, cleanArtist) }
                     ?.album?.bestCoverUrl
             } else null
@@ -278,8 +355,9 @@ class DeezerRepository @Inject constructor(
             strictMatch ?: run {
                 val fallbackQuery = "artist:\"$cleanArtist\" track:\"$cleanTitle\""
                 val fallbackResponse = deezerApiService.searchTracks(query = fallbackQuery, limit = 5)
-                if (fallbackResponse.isSuccessful) {
-                    fallbackResponse.body()?.data.orEmpty()
+                val fallbackBody = fallbackResponse.body()
+                if (fallbackResponse.isSuccessful && fallbackBody?.error == null) {
+                    fallbackBody?.data.orEmpty()
                         .firstOrNull { isMatchingTrack(it, cleanTitle, cleanArtist) }
                         ?.album?.bestCoverUrl
                 } else null
@@ -298,7 +376,7 @@ class DeezerRepository @Inject constructor(
      * Zero-auth artist profile lookup returning 1000x1000 `picture_xl` when available.
      */
     suspend fun findArtistInfo(artistName: String): DeezerArtist? = withContext(Dispatchers.IO) {
-        val cleanArtist = ArtistUtils.getBaseArtist(artistName).trim()
+        val cleanArtist = sanitizeQueryPart(ArtistUtils.getBaseArtist(artistName))
         if (cleanArtist.isBlank() || cleanArtist.equals("<unknown>", ignoreCase = true)) {
             return@withContext null
         }
@@ -313,8 +391,9 @@ class DeezerRepository @Inject constructor(
 
         val resolved = try {
             val response = deezerApiService.searchArtists(query = cleanArtist, limit = 5)
-            if (response.isSuccessful) {
-                response.body()?.data.orEmpty()
+            val body = response.body()
+            if (response.isSuccessful && body?.error == null) {
+                body?.data.orEmpty()
                     .firstOrNull { isSameName(it.name, cleanArtist) }
                     ?.toDomain()
             } else null
@@ -338,7 +417,8 @@ class DeezerRepository @Inject constructor(
         val artist = findArtistInfo(artistName) ?: return@withContext emptyList()
         try {
             val response = deezerApiService.getArtistTopTracks(id = artist.id, limit = limit)
-            if (response.isSuccessful) response.body()?.data.orEmpty() else emptyList()
+            val body = response.body()
+            if (response.isSuccessful && body?.error == null) body?.data.orEmpty() else emptyList()
         } catch (e: Exception) {
             if (e is CancellationException) throw e
             Log.w(TAG, "Artist top tracks by name failed: ${e.message}")
@@ -393,6 +473,9 @@ class DeezerRepository @Inject constructor(
         val normRequested = normalize(requested)
         return normCandidate.isNotEmpty() && normCandidate == normRequested
     }
+
+    private fun sanitizeQueryPart(input: String): String =
+        input.replace("\"", " ").trim()
 
     private fun normalize(value: String?): String {
         if (value.isNullOrBlank()) return ""
