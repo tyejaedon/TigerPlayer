@@ -10,9 +10,9 @@ import com.tigerplayer.data.model.Lyrics
 import com.tigerplayer.data.model.TagWriteResult
 import com.tigerplayer.data.repository.ArtistDetails
 import com.tigerplayer.data.repository.AudioRepository
+import com.tigerplayer.data.repository.DeezerRepository
 import com.tigerplayer.data.repository.LyricsRepository
 import com.tigerplayer.data.repository.MediaDataRepository
-import com.tigerplayer.data.repository.deezer.DeezerRepository
 import com.tigerplayer.data.source.LocalTagDataSource
 import com.tigerplayer.utils.ArtistUtils
 import kotlinx.coroutines.*
