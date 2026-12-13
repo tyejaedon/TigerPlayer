@@ -27,7 +27,7 @@ window = "1.5.1"
 # Compose
 composeBom = "2026.11.01"
 
-mockkAndroid = "1.14.12"
+mockkAndroid = "1.14.13"
 mockk = "1.14.12"
 navigationCompose = "2.10.2"
 playServicesLocation = "21.4.0"
