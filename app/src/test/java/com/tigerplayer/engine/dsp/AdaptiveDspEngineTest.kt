@@ -774,4 +774,152 @@ class AdaptiveDspEngineTest {
         assertEquals(0, reBypassedState.activeEqBandCount)
         assertEquals(24, reBypassedState.outputBitDepth)
     }
+
+    private fun mockSpeakerPlusExternalDeviceContext(
+        deviceType: Int,
+        productName: String,
+        extraDevices: List<Pair<Int, String>> = emptyList()
+    ): Context {
+        val context = mockk<Context>()
+        val audioManager = mockk<AudioManager>()
+        val speaker = mockk<AudioDeviceInfo>()
+        every { speaker.type } returns AudioDeviceInfo.TYPE_BUILTIN_SPEAKER
+        every { speaker.productName } returns "Built-in speaker"
+
+        val primaryExternal = mockk<AudioDeviceInfo>()
+        every { primaryExternal.type } returns deviceType
+        every { primaryExternal.productName } returns productName
+
+        val allDevices = buildList {
+            add(speaker)
+            add(primaryExternal)
+            extraDevices.forEach { (type, name) ->
+                val extra = mockk<AudioDeviceInfo>()
+                every { extra.type } returns type
+                every { extra.productName } returns name
+                add(extra)
+            }
+        }.toTypedArray()
+
+        every { context.getSystemService(Context.AUDIO_SERVICE) } returns audioManager
+        every { audioManager.getDevices(AudioManager.GET_DEVICES_OUTPUTS) } returns allDevices
+        return context
+    }
+
+    @Test
+    fun deviceCompensation_usbDacWithSpeakerPresent_doesNotApplyBuiltInSpeakerLowCut() {
+        val sampleRate = 48_000
+        // Measure sub-bass (50 Hz) steady-state RMS on USB DAC alongside built-in speaker.
+        // With the old `isBuiltIn` bug, the -6 dB @ 150 Hz speaker low-shelf strongly attenuated 50 Hz.
+        val usbEngine = AdaptiveDspEngine(
+            mockSpeakerPlusExternalDeviceContext(AudioDeviceInfo.TYPE_USB_DEVICE, "USB-C HiFi DAC")
+        )
+        usbEngine.setSpectralAnalysisActive(false)
+        usbEngine.setIsLosslessStream(false) // Force active DSP path so deviceCompensationFilters run
+        usbEngine.configure(AudioFormat(sampleRate, 2, C.ENCODING_PCM_16BIT))
+
+        val usbInput = buildStereoSineBuffer(sampleRate, frequencyHz = 50f, frames = 8_192, amplitude = 0.5f)
+        usbEngine.queueInput(usbInput)
+        val (usbRmsL, _) = measureChannelRms(usbEngine.getOutput())
+
+        // Compare against built-in speaker alone where the -6 dB @ 150 Hz low-shelf IS expected
+        val speakerEngine = AdaptiveDspEngine(mockContext())
+        speakerEngine.setSpectralAnalysisActive(false)
+        speakerEngine.setIsLosslessStream(false)
+        speakerEngine.configure(AudioFormat(sampleRate, 2, C.ENCODING_PCM_16BIT))
+
+        val speakerInput = buildStereoSineBuffer(sampleRate, frequencyHz = 50f, frames = 8_192, amplitude = 0.5f)
+        speakerEngine.queueInput(speakerInput)
+        val (speakerRmsL, _) = measureChannelRms(speakerEngine.getOutput())
+
+        val expectedSineRms = 0.5f / sqrt(2f) // ~0.3535f
+        assertEquals("USB DAC route label should be detected", "USB DAC", usbEngine.signalPathState.value.outputRouteLabel)
+        assertFalse("USB DAC must not report built-in speaker output", usbEngine.isBuiltInSpeakerOutput())
+        assertTrue(
+            "USB DAC 50 Hz response must remain flat without speaker low-cut (usbRmsL=$usbRmsL, expected=$expectedSineRms)",
+            abs(usbRmsL - expectedSineRms) < 0.01f
+        )
+        assertTrue(
+            "USB DAC 50 Hz level must exceed built-in speaker compensated level (usb=$usbRmsL, speaker=$speakerRmsL)",
+            usbRmsL > speakerRmsL * 1.25f
+        )
+    }
+
+    @Test
+    fun bitPerfect_withSpectralAnalysisAndEqActive_preservesInputSamplesUnmodified() {
+        val sampleRate = 48_000
+        val engine = AdaptiveDspEngine(
+            mockSpeakerPlusExternalDeviceContext(AudioDeviceInfo.TYPE_USB_DEVICE, "USB-C HiFi DAC")
+        )
+        engine.setSpectralAnalysisActive(true)
+        engine.setIsLosslessStream(false)
+        engine.updateAcousticNodes(
+            listOf(AcousticNode("boost", "Sub", FilterType.LOW_SHELF, 100f, 6.0f, 0.707f))
+        )
+        engine.setBitPerfect(true)
+        engine.configure(AudioFormat(sampleRate, 2, C.ENCODING_PCM_16BIT))
+
+        val input = buildLeftPannedSineBuffer(sampleRate, frequencyHz = 120f, frames = 2_048, amplitude = 0.7f)
+        val expectedBytes = ByteArray(input.remaining())
+        input.duplicate().get(expectedBytes)
+
+        engine.queueInput(input)
+        val output = engine.getOutput()
+        val actualBytes = ByteArray(output.remaining())
+        output.get(actualBytes)
+
+        assertArrayEquals(
+            "Bit-perfect mode must preserve 16-bit PCM bit-for-bit even with active EQ and spectral analysis",
+            expectedBytes,
+            actualBytes
+        )
+    }
+
+    @Test
+    fun deviceCompensation_wiredAuxWithBluetoothAndSpeakerPresent_skipsSpeakerAndBluetoothFilters() {
+        val sampleRate = 48_000
+        val auxEngine = AdaptiveDspEngine(
+            mockSpeakerPlusExternalDeviceContext(
+                deviceType = AudioDeviceInfo.TYPE_AUX_LINE,
+                productName = "3.5mm AUX Out",
+                extraDevices = listOf(AudioDeviceInfo.TYPE_BLUETOOTH_A2DP to "Idle BT Headphones")
+            )
+        )
+        auxEngine.setSpectralAnalysisActive(false)
+        auxEngine.setIsLosslessStream(false)
+        auxEngine.configure(AudioFormat(sampleRate, 2, C.ENCODING_PCM_16BIT))
+
+        // Test both low-bass (100 Hz - speaker cut region) and high-treble (12 kHz - BT boost region)
+        val lowInput = buildStereoSineBuffer(sampleRate, frequencyHz = 100f, frames = 8_192, amplitude = 0.5f)
+        auxEngine.queueInput(lowInput)
+        val (lowRmsL, _) = measureChannelRms(auxEngine.getOutput())
+
+        auxEngine.flush()
+        val highInput = buildStereoSineBuffer(sampleRate, frequencyHz = 12_000f, frames = 8_192, amplitude = 0.5f)
+        auxEngine.queueInput(highInput)
+        val (highRmsL, _) = measureChannelRms(auxEngine.getOutput())
+
+        val expectedSineRms = 0.5f / sqrt(2f)
+        assertEquals("AUX line should resolve as Wired Headphones", "Wired Headphones", auxEngine.signalPathState.value.outputRouteLabel)
+        assertTrue("AUX 100 Hz must be flat (lowRmsL=$lowRmsL)", abs(lowRmsL - expectedSineRms) < 0.01f)
+        assertTrue("AUX 12 kHz must not receive Bluetooth shelf boost (highRmsL=$highRmsL)", abs(highRmsL - expectedSineRms) < 0.02f)
+    }
+
+    @Test
+    fun usbDeviceAndWiredHeadset_enableHeadphoneStereoWideningWhenActiveDspEnabled() {
+        val sampleRate = 48_000
+        for (type in listOf(AudioDeviceInfo.TYPE_USB_DEVICE, AudioDeviceInfo.TYPE_WIRED_HEADSET)) {
+            val engine = AdaptiveDspEngine(mockSpeakerPlusExternalDeviceContext(type, "External DAC"))
+            engine.setSpectralAnalysisActive(false)
+            engine.setIsLosslessStream(false)
+            engine.configure(AudioFormat(sampleRate, 2, C.ENCODING_PCM_16BIT))
+
+            val input = buildLeftPannedSineBuffer(sampleRate, 400f, 1_024, 0.7f)
+            engine.queueInput(input)
+            val (_, rmsR) = measureChannelRms(engine.getOutput())
+
+            // Active DSP headphone widening introduces subtle -0.01 * L into R (R != 0)
+            assertTrue("Headphone widening should recognize device type $type (rmsR=$rmsR)", rmsR > 0.002f)
+        }
+    }
 }
