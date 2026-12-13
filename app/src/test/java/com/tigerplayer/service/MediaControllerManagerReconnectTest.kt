@@ -26,9 +26,11 @@ import io.mockk.mockk
 import io.mockk.slot
 import io.mockk.verify
 import io.mockk.verifyOrder
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -431,5 +433,115 @@ class MediaControllerManagerReconnectTest {
         assertNotNull(secondFuture)
         assertTrue(firstFuture !== secondFuture)
         assertTrue(manager.isConnectingForTest())
+    }
+
+    @Test
+    fun `setPlaylistAndPlay while disconnected supersedes prior queue and playback actions but preserves global settings`() = runTest(testDispatcher) {
+        val queuedTrack = sampleTrack("1")
+        val replacementTrack = sampleTrack("2")
+        val controller = mockConnectedController(itemCount = 0, playing = false)
+        val command = SessionCommand(AudioPlayerService.ACTION_SET_ACOUSTIC_ENV, Bundle.EMPTY)
+        val args = Bundle().apply {
+            putString(AudioPlayerService.EXTRA_ACOUSTIC_ENV_MODE, AcousticEnvironmentMode.STUDIO.name)
+        }
+
+        manager.playNext(queuedTrack)
+        manager.addToQueue(queuedTrack)
+        manager.skipToNext()
+        manager.resume(queuedTrack)
+        manager.setPlaybackParameters(1.4f, 1.0f)
+        manager.sendCustomCommand(command, args)
+
+        manager.setPlaylistAndPlay(listOf(replacementTrack), startIndex = 0)
+        manager.awaitSetPlaylistJobForTest()
+        testScheduler.advanceUntilIdle()
+
+        manager.onControllerConnected(controller)
+        testScheduler.advanceUntilIdle()
+
+        val itemsSlot = slot<List<MediaItem>>()
+        verify(exactly = 1) { controller.setMediaItems(capture(itemsSlot), 0, C.TIME_UNSET) }
+        assertEquals(listOf("2"), itemsSlot.captured.map { it.mediaId })
+        verify(exactly = 1) { controller.setPlaybackParameters(PlaybackParameters(1.4f, 1.0f)) }
+        verify(exactly = 1) { controller.sendCustomCommand(command, args) }
+        verify(exactly = 0) { controller.addMediaItem(any(), any()) }
+        verify(exactly = 0) { controller.seekToNextMediaItem() }
+        verify(exactly = 0) { controller.setMediaItem(any()) }
+    }
+
+    @Test
+    fun `onControllerDisconnected ignores stale controller callbacks without clearing newer active controller`() = runTest(testDispatcher) {
+        val staleController = mockConnectedController(itemCount = 1, playing = false)
+        val newerController = mockConnectedController(itemCount = 2, playing = false)
+
+        manager.onControllerConnected(staleController)
+        manager.onControllerConnected(newerController)
+
+        manager.onControllerDisconnected(staleController)
+
+        assertSame(newerController, manager.mediaController)
+
+        manager.onControllerDisconnected(newerController)
+        assertNull(manager.mediaController)
+    }
+
+    @Test
+    fun `toggleShuffleMode and toggleRepeatMode during cold restore are not overwritten when restore completes`() = runTest(testDispatcher) {
+        val queueIdsGate = CompletableDeferred<List<String>>()
+        every { playbackPrefs.lastTrackId } returns flowOf("saved-1")
+        every { playbackPrefs.lastPosition } returns flowOf(0L)
+        every { playbackPrefs.lastQueueIds } returns flow { emit(queueIdsGate.await()) }
+        every { playbackPrefs.shuffleMode } returns flowOf(false)
+        every { playbackPrefs.repeatMode } returns flowOf(Player.REPEAT_MODE_OFF)
+        every { audioRepository.getCachedLocalTracks() } returns flowOf(listOf(sampleTrack("saved-1")))
+
+        var shuffleState = false
+        var repeatState = Player.REPEAT_MODE_OFF
+        val controller = mockk<MediaController>(relaxed = true).apply {
+            every { isConnected } returns true
+            every { mediaItemCount } returns 0
+            every { isPlaying } returns false
+            every { currentMediaItem } returns null
+            every { currentMediaItemIndex } returns C.INDEX_UNSET
+            every { shuffleModeEnabled } answers { shuffleState }
+            every { shuffleModeEnabled = any() } answers { shuffleState = firstArg() }
+            every { repeatMode } answers { repeatState }
+            every { repeatMode = any() } answers { repeatState = firstArg() }
+        }
+
+        manager.onControllerConnected(controller)
+        testScheduler.runCurrent()
+
+        manager.toggleShuffleMode()
+        manager.toggleRepeatMode()
+        assertTrue(shuffleState)
+        assertEquals(Player.REPEAT_MODE_ALL, repeatState)
+
+        queueIdsGate.complete(listOf("saved-1"))
+        testScheduler.advanceUntilIdle()
+        manager.awaitRestoreStateJobForTest()
+        testScheduler.advanceUntilIdle()
+
+        verify(exactly = 1) { controller.setMediaItems(any<List<MediaItem>>(), 0, 0L) }
+        assertTrue(shuffleState)
+        assertEquals(Player.REPEAT_MODE_ALL, repeatState)
+        verify(exactly = 0) { controller.shuffleModeEnabled = false }
+        verify(exactly = 0) { controller.repeatMode = Player.REPEAT_MODE_OFF }
+    }
+
+    @Test
+    fun `sendCustomCommand coalesces by commandCode when customAction is empty`() = runTest(testDispatcher) {
+        val controller = mockConnectedController(itemCount = 1, playing = false)
+        val ratingCommand = SessionCommand(SessionCommand.COMMAND_CODE_SESSION_SET_RATING)
+        val libraryCommand = SessionCommand(SessionCommand.COMMAND_CODE_LIBRARY_GET_LIBRARY_ROOT)
+
+        manager.sendCustomCommand(ratingCommand)
+        manager.sendCustomCommand(libraryCommand)
+
+        manager.onControllerConnected(controller)
+        testScheduler.advanceUntilIdle()
+
+        verify(exactly = 1) { controller.sendCustomCommand(ratingCommand, Bundle.EMPTY) }
+        verify(exactly = 1) { controller.sendCustomCommand(libraryCommand, Bundle.EMPTY) }
     }
 }

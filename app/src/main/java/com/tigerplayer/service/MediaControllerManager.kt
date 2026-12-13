@@ -119,6 +119,7 @@ class MediaControllerManager @Inject constructor(
 
     private data class PendingControllerAction(
         val key: String? = null,
+        val supersededByPlaylistReplace: Boolean = false,
         val action: (MediaController) -> Unit
     )
 
@@ -135,6 +136,8 @@ class MediaControllerManager @Inject constructor(
     private val pendingControllerActions = ArrayDeque<PendingControllerAction>()
     private var restoreStateJob: Job? = null
     @Volatile private var playbackParamsGeneration = 0L
+    @Volatile private var shuffleModeGeneration = 0L
+    @Volatile private var repeatModeGeneration = 0L
 
     private val _isPlaying = MutableStateFlow(false)
     val isPlaying: StateFlow<Boolean> = _isPlaying
@@ -378,7 +381,7 @@ class MediaControllerManager @Inject constructor(
             .setApplicationLooper(Looper.getMainLooper())
             .setListener(object : MediaController.Listener {
                 override fun onDisconnected(controller: MediaController) {
-                    onControllerDisconnected()
+                    onControllerDisconnected(controller)
                 }
             })
             .buildAsync()
@@ -438,17 +441,22 @@ class MediaControllerManager @Inject constructor(
         }, ContextCompat.getMainExecutor(context))
     }
 
-    internal fun onControllerDisconnected() {
-        Log.w("MediaManager", "Controller disconnected (foreground=$isAppForeground)")
-        restoreStateJob?.cancel()
-        restoreStateJob = null
+    internal fun onControllerDisconnected(disconnectedController: MediaController? = null) {
+        if (isReleased) return
         val oldFuture = synchronized(connectionLock) {
+            val current = mediaController
+            if (disconnectedController != null && current != null && current !== disconnectedController) {
+                return
+            }
             mediaController = null
             isConnecting = false
             connectingStartedAtMs = 0L
             connectionRetryCount = 0
             controllerFuture.also { controllerFuture = null }
         }
+        Log.w("MediaManager", "Controller disconnected (foreground=$isAppForeground)")
+        restoreStateJob?.cancel()
+        restoreStateJob = null
         oldFuture?.let { MediaController.releaseFuture(it) }
         _isPlaying.value = false
         positionJob?.cancel()
@@ -459,18 +467,23 @@ class MediaControllerManager @Inject constructor(
     }
 
     internal fun onControllerConnected(controller: MediaController) {
-        val (paramsGen, hasPendingParams, hasPendingPlaylist) = synchronized(connectionLock) {
+        var paramsGen = 0L
+        var shuffleGen = 0L
+        var repeatGen = 0L
+        var hasPendingParams = false
+        var hasPendingPlaylist = false
+        synchronized(connectionLock) {
             mediaController = controller
             isConnecting = false
             connectingStartedAtMs = 0L
             connectionRetryCount = 0
             retryJob?.cancel()
             retryJob = null
-            Triple(
-                playbackParamsGeneration,
-                pendingControllerActions.any { it.key == ACTION_KEY_PLAYBACK_PARAMS },
-                pendingControllerActions.any { it.key == ACTION_KEY_SET_PLAYLIST }
-            )
+            paramsGen = playbackParamsGeneration
+            shuffleGen = shuffleModeGeneration
+            repeatGen = repeatModeGeneration
+            hasPendingParams = pendingControllerActions.any { it.key == ACTION_KEY_PLAYBACK_PARAMS }
+            hasPendingPlaylist = pendingControllerActions.any { it.key == ACTION_KEY_SET_PLAYLIST }
         }
 
         // Initialize State
@@ -499,7 +512,7 @@ class MediaControllerManager @Inject constructor(
                 setPlaylistJob?.isActive != true
 
         if (shouldRestoreQueue) {
-            restorePlaybackState(controller) {
+            restorePlaybackState(controller, shuffleGen, repeatGen) {
                 drainPendingActions(controller)
             }
         } else {
@@ -838,7 +851,10 @@ class MediaControllerManager @Inject constructor(
     }
 
     internal fun maybeResumeOnRouteConnect(route: String) {
-        withActiveController(coalesceKey = ACTION_KEY_ROUTE_RESUME) { controller ->
+        withActiveController(
+            coalesceKey = ACTION_KEY_ROUTE_RESUME,
+            supersededByPlaylistReplace = true
+        ) { controller ->
             if (controller.isPlaying || controller.mediaItemCount == 0) return@withActiveController
             if (controller.playbackState == Player.STATE_IDLE || controller.playbackState == Player.STATE_ENDED) {
                 controller.prepare()
@@ -966,11 +982,17 @@ class MediaControllerManager @Inject constructor(
 
     fun setPlaylistAndPlay(tracks: List<AudioTrack>, startIndex: Int = 0) {
         setPlaylistJob?.cancel()
+        synchronized(connectionLock) {
+            pendingControllerActions.removeAll { it.supersededByPlaylistReplace }
+        }
         setPlaylistJob = managerScope.launch {
             val mediaItems = withContext(Dispatchers.Default) {
                 tracks.map { createMediaItem(it) }
             }
-            withActiveController(coalesceKey = ACTION_KEY_SET_PLAYLIST) { activeController ->
+            withActiveController(
+                coalesceKey = ACTION_KEY_SET_PLAYLIST,
+                supersededByPlaylistReplace = true
+            ) { activeController ->
                 resetFlowStatePipeline(restoreFullVolume = true)
 
                 activeController.setMediaItems(mediaItems, startIndex, C.TIME_UNSET)
@@ -985,7 +1007,7 @@ class MediaControllerManager @Inject constructor(
     }
 
     fun removeFromQueueAt(index: Int) {
-        withActiveController { controller ->
+        withActiveController(supersededByPlaylistReplace = true) { controller ->
             if (index !in 0 until controller.mediaItemCount) return@withActiveController
 
             controller.removeMediaItem(index)
@@ -996,7 +1018,7 @@ class MediaControllerManager @Inject constructor(
     }
 
     fun clearQueue() {
-        withActiveController { controller ->
+        withActiveController(supersededByPlaylistReplace = true) { controller ->
             if (controller.mediaItemCount == 0) return@withActiveController
 
             controller.clearMediaItems()
@@ -1007,7 +1029,7 @@ class MediaControllerManager @Inject constructor(
     }
 
     fun playNext(track: AudioTrack) {
-        withActiveController { controller ->
+        withActiveController(supersededByPlaylistReplace = true) { controller ->
             val newItem = createMediaItem(track)
 
             if (controller.mediaItemCount == 0) {
@@ -1025,7 +1047,7 @@ class MediaControllerManager @Inject constructor(
     }
 
     fun addToQueue(track: AudioTrack) {
-        withActiveController { controller ->
+        withActiveController(supersededByPlaylistReplace = true) { controller ->
             val newItem = createMediaItem(track)
 
             if (controller.mediaItemCount == 0) {
@@ -1042,7 +1064,7 @@ class MediaControllerManager @Inject constructor(
     }
 
     fun moveQueueItem(fromIndex: Int, toIndex: Int) {
-        withActiveController { controller ->
+        withActiveController(supersededByPlaylistReplace = true) { controller ->
             if (fromIndex in 0 until controller.mediaItemCount && toIndex in 0 until controller.mediaItemCount) {
                 controller.moveMediaItem(fromIndex, toIndex)
                 updateCurrentQueuePointer(controller)
@@ -1058,7 +1080,7 @@ class MediaControllerManager @Inject constructor(
     }
 
     fun playQueueItem(index: Int) {
-        withActiveController { controller ->
+        withActiveController(supersededByPlaylistReplace = true) { controller ->
             if (index in 0 until controller.mediaItemCount) {
                 controller.seekTo(index, C.TIME_UNSET)
                 controller.play()
@@ -1202,7 +1224,12 @@ class MediaControllerManager @Inject constructor(
             setPlaylistJob?.isActive == true
     }
 
-    private fun restorePlaybackState(controller: MediaController, onFinished: () -> Unit = {}) {
+    private fun restorePlaybackState(
+        controller: MediaController,
+        expectedShuffleGen: Long = shuffleModeGeneration,
+        expectedRepeatGen: Long = repeatModeGeneration,
+        onFinished: () -> Unit = {}
+    ) {
         if (shouldAbortRestore(controller)) {
             onFinished()
             return
@@ -1210,7 +1237,7 @@ class MediaControllerManager @Inject constructor(
         restoreStateJob?.cancel()
         restoreStateJob = managerScope.launch {
             try {
-                restorePlaybackStateInternal(controller)
+                restorePlaybackStateInternal(controller, expectedShuffleGen, expectedRepeatGen)
             } finally {
                 if (isActive && !isReleased && mediaController === controller && controller.isConnected) {
                     onFinished()
@@ -1219,7 +1246,11 @@ class MediaControllerManager @Inject constructor(
         }
     }
 
-    private suspend fun restorePlaybackStateInternal(controller: MediaController) {
+    private suspend fun restorePlaybackStateInternal(
+        controller: MediaController,
+        expectedShuffleGen: Long,
+        expectedRepeatGen: Long
+    ) {
         if (shouldAbortRestore(controller)) return
 
         val lastId = playbackPrefs.lastTrackId.firstOrNull()
@@ -1267,8 +1298,12 @@ class MediaControllerManager @Inject constructor(
         } ?: 0
 
         controller.setMediaItems(restored.map { createMediaItem(it) }, startIndex, lastPos)
-        controller.shuffleModeEnabled = savedShuffle
-        controller.repeatMode = savedRepeat
+        if (shuffleModeGeneration == expectedShuffleGen) {
+            controller.shuffleModeEnabled = savedShuffle
+        }
+        if (repeatModeGeneration == expectedRepeatGen) {
+            controller.repeatMode = savedRepeat
+        }
         controller.prepare()
 
         updateCurrentQueuePointer(controller)
@@ -1279,6 +1314,9 @@ class MediaControllerManager @Inject constructor(
     // --- SAFE SHUFFLE & REPEAT ---
 
     fun toggleShuffleMode() {
+        synchronized(connectionLock) {
+            shuffleModeGeneration++
+        }
         // Let ExoPlayer handle the shuffle natively.
         // DO NOT manipulate the queue array, ExoPlayer manages this via an internal Index mapping.
         withActiveController {
@@ -1287,6 +1325,9 @@ class MediaControllerManager @Inject constructor(
     }
 
     fun toggleRepeatMode() {
+        synchronized(connectionLock) {
+            repeatModeGeneration++
+        }
         withActiveController {
             it.repeatMode = when (it.repeatMode) {
                 Player.REPEAT_MODE_OFF -> Player.REPEAT_MODE_ALL
@@ -1299,7 +1340,10 @@ class MediaControllerManager @Inject constructor(
     // --- PLAYBACK CONTROLS ---
 
     fun resume(fallbackTrack: AudioTrack? = null) {
-        withActiveController(coalesceKey = ACTION_KEY_PLAY_PAUSE) { controller ->
+        withActiveController(
+            coalesceKey = ACTION_KEY_PLAY_PAUSE,
+            supersededByPlaylistReplace = true
+        ) { controller ->
             if (controller.mediaItemCount == 0 && fallbackTrack != null) {
                 controller.setMediaItem(createMediaItem(fallbackTrack))
                 controller.prepare()
@@ -1326,14 +1370,20 @@ class MediaControllerManager @Inject constructor(
         mediaController?.volume = safeVolume
     }
 
-    fun pause() = withActiveController(coalesceKey = ACTION_KEY_PLAY_PAUSE) { it.pause() }
+    fun pause() = withActiveController(
+        coalesceKey = ACTION_KEY_PLAY_PAUSE,
+        supersededByPlaylistReplace = true
+    ) { it.pause() }
     fun seekTo(pos: Long) {
         _currentPosition.value = pos
-        withActiveController(coalesceKey = ACTION_KEY_SEEK_TO) { it.seekTo(pos) }
+        withActiveController(
+            coalesceKey = ACTION_KEY_SEEK_TO,
+            supersededByPlaylistReplace = true
+        ) { it.seekTo(pos) }
     }
     fun skipToNext() {
         resetFlowStatePipeline(restoreFullVolume = true)
-        withActiveController {
+        withActiveController(supersededByPlaylistReplace = true) {
             it.seekToNextMediaItem()
             updateCurrentQueuePointer(it)
             _isPlaying.value = it.isPlaying
@@ -1342,7 +1392,7 @@ class MediaControllerManager @Inject constructor(
 
     fun skipToPrevious() {
         resetFlowStatePipeline(restoreFullVolume = true)
-        withActiveController {
+        withActiveController(supersededByPlaylistReplace = true) {
             it.seekToPreviousMediaItem()
             updateCurrentQueuePointer(it)
             _isPlaying.value = it.isPlaying
@@ -1350,7 +1400,7 @@ class MediaControllerManager @Inject constructor(
     }
 
     fun sendCustomCommand(command: SessionCommand, args: Bundle = Bundle.EMPTY) {
-        withActiveController(coalesceKey = "custom:${command.customAction}") { controller ->
+        withActiveController(coalesceKey = "custom:${command.commandCode}:${command.customAction}") { controller ->
             controller.sendCustomCommand(command, args)
         }
     }
@@ -1419,6 +1469,7 @@ class MediaControllerManager @Inject constructor(
      */
     private fun withActiveController(
         coalesceKey: String? = null,
+        supersededByPlaylistReplace: Boolean = false,
         action: (MediaController) -> Unit
     ) {
         if (isReleased) return
@@ -1426,17 +1477,16 @@ class MediaControllerManager @Inject constructor(
             if (coalesceKey != null && pendingControllerActions.isNotEmpty()) {
                 pendingControllerActions.removeAll { pending ->
                     pending.key == coalesceKey ||
-                        (coalesceKey == ACTION_KEY_SET_PLAYLIST &&
-                            (pending.key == ACTION_KEY_PLAY_PAUSE ||
-                                pending.key == ACTION_KEY_SEEK_TO ||
-                                pending.key == ACTION_KEY_ROUTE_RESUME))
+                        (coalesceKey == ACTION_KEY_SET_PLAYLIST && pending.supersededByPlaylistReplace)
                 }
             }
             val controller = mediaController
             if (controller != null && controller.isConnected) {
                 controller
             } else {
-                pendingControllerActions.addLast(PendingControllerAction(coalesceKey, action))
+                pendingControllerActions.addLast(
+                    PendingControllerAction(coalesceKey, supersededByPlaylistReplace, action)
+                )
                 null
             }
         }
