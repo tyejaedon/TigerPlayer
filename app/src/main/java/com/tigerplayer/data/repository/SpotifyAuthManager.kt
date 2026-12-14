@@ -8,6 +8,7 @@ import com.tigerplayer.di.IoDispatcher
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
@@ -16,6 +17,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
 @Singleton
@@ -43,9 +46,11 @@ class SpotifyAuthManager @Inject constructor(
     private val _grantedScope = MutableStateFlow<String?>(null)
     private val _authError = MutableStateFlow<SpotifyAuthError?>(null)
     val authError: StateFlow<SpotifyAuthError?> = _authError.asStateFlow()
-    private var tokenTimestamp: Long = 0L
-    private var expiresInMs: Long = 3600_000L
-    private var refreshToken: String = ""
+    @Volatile private var tokenTimestamp: Long = 0L
+    @Volatile private var expiresInMs: Long = 3600_000L
+    @Volatile private var refreshToken: String = ""
+    private val refreshMutex = Mutex()
+    private val hydrationReady = CompletableDeferred<Unit>()
 
     // Public client identifier only — no secret. PKCE requires no client authentication.
     private val clientId = BuildConfig.SPOTIFY_CLIENT_ID
@@ -58,14 +63,18 @@ class SpotifyAuthManager @Inject constructor(
 
     init {
         scope.launch {
-            val cachedToken = spotifyPrefs.accessToken.firstOrNull()
-            val cachedTimestamp = spotifyPrefs.tokenTimestamp.firstOrNull()
-            if (cachedToken != null && cachedTimestamp != null) {
-                _token.value = cachedToken
-                tokenTimestamp = cachedTimestamp
+            try {
+                val cachedToken = spotifyPrefs.accessToken.firstOrNull()
+                val cachedTimestamp = spotifyPrefs.tokenTimestamp.firstOrNull()
+                if (cachedToken != null && cachedTimestamp != null) {
+                    _token.value = cachedToken
+                    tokenTimestamp = cachedTimestamp
+                }
+                refreshToken = spotifyPrefs.refreshToken.firstOrNull() ?: ""
+                _grantedScope.value = spotifyPrefs.grantedScope.firstOrNull()
+            } finally {
+                hydrationReady.complete(Unit)
             }
-            refreshToken = spotifyPrefs.refreshToken.firstOrNull() ?: ""
-            _grantedScope.value = spotifyPrefs.grantedScope.firstOrNull()
         }
     }
 
@@ -74,13 +83,21 @@ class SpotifyAuthManager @Inject constructor(
      * if the cached access token has expired. Returns "" if the user must re-authenticate.
      */
     suspend fun getValidToken(): String = withContext(ioDispatcher) {
+        hydrationReady.await()
         if (_token.value.isNotEmpty() && !isTokenExpired(tokenTimestamp)) {
             return@withContext _token.value
         }
 
         if (refreshToken.isNotEmpty()) {
-            val refreshed = refreshAccessToken()
-            if (refreshed.isNotEmpty()) return@withContext refreshed
+            refreshMutex.withLock {
+                if (_token.value.isNotEmpty() && !isTokenExpired(tokenTimestamp)) {
+                    return@withContext _token.value
+                }
+                if (refreshToken.isNotEmpty()) {
+                    val refreshed = refreshAccessToken()
+                    if (refreshed.isNotEmpty()) return@withContext refreshed
+                }
+            }
         }
 
         ""
@@ -109,15 +126,16 @@ class SpotifyAuthManager @Inject constructor(
                          newRefreshToken = newRefreshToken,
                          grantedScope = body.scope ?: _grantedScope.value
                      )
-                     Log.d("SpotifyAuth", "Access token refreshed successfully.")
+                     if (BuildConfig.DEBUG) {
+                         Log.d("SpotifyAuth", "Access token refreshed successfully.")
+                     }
                      body.accessToken
                  } else {
                      Log.e("SpotifyAuth", "Refresh failed: response body was empty.")
                      ""
                  }
              } else {
-                 val errorBody = response.errorBody()?.string()
-                 Log.e("SpotifyAuth", "Refresh failed with code ${response.code()}: $errorBody")
+                 Log.e("SpotifyAuth", "Refresh failed with code ${response.code()}")
                  if (response.code() == 400 || response.code() == 401) {
                      // Refresh token itself is dead — force the user to log in again.
                      logoutSync()
@@ -236,20 +254,21 @@ class SpotifyAuthManager @Inject constructor(
                         newRefreshToken = body.refreshToken.orEmpty(),
                         grantedScope = body.scope
                     )
-                    Log.d("SpotifyAuth", "Token forged successfully from Code!")
+                    if (BuildConfig.DEBUG) {
+                        Log.d("SpotifyAuth", "Access token obtained from PKCE code exchange.")
+                    }
                     body.accessToken
                 } else {
                     Log.e("SpotifyAuth", "Exchange failed: response body was empty.")
                     ""
                 }
             } else {
-                val errorBody = response.errorBody()?.string()
-                Log.e("SpotifyAuth", "Swap failed with code ${response.code()}: $errorBody")
+                Log.e("SpotifyAuth", "Code exchange failed with code ${response.code()}")
                 ""
             }
         } catch (e: Exception) {
             if (e is CancellationException) throw e
-            Log.e("SpotifyAuth", "Exception during ritual: ${e.message}")
+            Log.e("SpotifyAuth", "Exception during PKCE token exchange: ${e.message}")
             ""
         }
     }

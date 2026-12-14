@@ -52,4 +52,10 @@ abstract class AudioDeviceDao {
 
     @Query("DELETE FROM device_presets WHERE presetId = :presetId")
     abstract suspend fun deletePreset(presetId: String)
+
+    @Query("DELETE FROM audio_devices")
+    abstract suspend fun clearAllDevices(): Int
+
+    @Query("DELETE FROM device_presets")
+    abstract suspend fun clearAllPresets(): Int
 }

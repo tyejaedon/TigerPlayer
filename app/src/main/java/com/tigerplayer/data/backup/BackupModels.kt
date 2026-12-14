@@ -89,7 +89,43 @@ data class SettingsBackup(
     @SerializedName("prismInstruments")
     val prismInstruments: Float,
     @SerializedName("prismSpectralAnalysis")
-    val prismSpectralAnalysis: String
+    val prismSpectralAnalysis: String,
+    @SerializedName("replayGainMode")
+    val replayGainMode: String = "SMART",
+    @SerializedName("replayGainPreampDb")
+    val replayGainPreampDb: Float = 0f,
+    @SerializedName("replayGainPreventClipping")
+    val replayGainPreventClipping: Boolean = true,
+    @SerializedName("crossfeedPreset")
+    val crossfeedPreset: String = "OFF",
+    @SerializedName("coverScreenVolume")
+    val coverScreenVolume: Float = 1f,
+    @SerializedName("coverScreenEqPreset")
+    val coverScreenEqPreset: String = "NEURAL_ADAPTIVE",
+    @SerializedName("coverScreenPreviewMode")
+    val coverScreenPreviewMode: Boolean = false,
+    @SerializedName("fetchOnlineArtwork")
+    val fetchOnlineArtwork: Boolean = true,
+    @SerializedName("autoApplyDeviceEq")
+    val autoApplyDeviceEq: Boolean = true,
+    @SerializedName("autoDetectAutoEq")
+    val autoDetectAutoEq: Boolean = true,
+    @SerializedName("preferredTargetCurve")
+    val preferredTargetCurve: String = "Harman Over-Ear 2018",
+    @SerializedName("autoDownloadLyrics")
+    val autoDownloadLyrics: Boolean = false,
+    @SerializedName("visualizerSensitivity")
+    val visualizerSensitivity: Float = 1f,
+    @SerializedName("visualizerPaletteMode")
+    val visualizerPaletteMode: String = "ALBUM_ART",
+    @SerializedName("waveformSensitivity")
+    val waveformSensitivity: Float = 1f,
+    @SerializedName("lastfmScrobbleEnabled")
+    val lastfmScrobbleEnabled: Boolean = true,
+    @SerializedName("lastfmNowPlayingEnabled")
+    val lastfmNowPlayingEnabled: Boolean = true,
+    @SerializedName("lastfmScrobbleRemote")
+    val lastfmScrobbleRemote: Boolean = false
 )
 
 data class PlaylistBackup(
