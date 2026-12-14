@@ -143,7 +143,7 @@ configure<ApplicationExtension> {
 
     buildFeatures {
         compose = true
-        viewBinding = true
+        viewBinding = false
         buildConfig = true
     }
 
@@ -171,7 +171,7 @@ configure<ApplicationExtension> {
 
     packaging {
         jniLibs {
-            useLegacyPackaging = true
+            useLegacyPackaging = false
         }
         resources {
             excludes += "/META-INF/{AL2.0,LGPL2.1}"
@@ -188,9 +188,7 @@ ksp {
 }
 
 dependencies {
-    implementation(libs.androidx.compose.foundation.foundation.layout)
     implementation(libs.androidx.glance.preview)
-    implementation(libs.foundation.layout)
     // --- Coroutines ---
     // Declared explicitly for every flavor. The Compose runtime constrains
     // kotlinx-coroutines-android to 1.9.0, and coroutines-play-services (which used to pull it
@@ -200,7 +198,6 @@ dependencies {
 
     // --- Compose & UI (Using Version Catalog) ---
     implementation(platform(libs.androidx.compose.bom))
-    implementation(libs.androidx.animation)
     implementation(libs.androidx.browser)
     implementation(libs.androidx.compose.runtime)
     implementation(libs.androidx.compose.ui)
@@ -217,7 +214,6 @@ dependencies {
 
     // Activity & Navigation
     implementation(libs.androidx.activity.compose)
-    implementation(libs.androidx.foundation.layout)
     implementation(libs.androidx.lifecycle.viewmodel.compose)
     implementation(libs.androidx.navigation.compose)
     implementation(libs.androidx.glance)
@@ -233,8 +229,6 @@ dependencies {
     implementation(libs.androidx.media3.ui)
     implementation(libs.androidx.media3.common)
     implementation(libs.androidx.palette.ktx)
-    implementation(libs.androidx.ui.graphics)
-    implementation(libs.animation)
 
     // --- Networking & Storage ---
     implementation(libs.retrofit)
