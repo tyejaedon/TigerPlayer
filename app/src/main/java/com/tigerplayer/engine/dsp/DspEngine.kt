@@ -57,8 +57,8 @@ class AdaptiveDspEngine @Inject constructor(
         private const val REPLAY_GAIN_RAMP_SEC = 0.005f // 5ms slew-rate ramp for click-free ReplayGain transitions
     }
 
-    private var isActive = false
-    private var isConfigured = false
+    @Volatile private var isActive = false
+    @Volatile private var isConfigured = false
     private var inputEnded = false
     @Volatile private var autoMakeupGain = 1.0f
     private val replayGainTargetBits = AtomicInteger(java.lang.Float.floatToRawIntBits(1.0f))
@@ -88,9 +88,9 @@ class AdaptiveDspEngine @Inject constructor(
     private var buffer: ByteBuffer = AudioProcessor.EMPTY_BUFFER
     private var outputBuffer: ByteBuffer = AudioProcessor.EMPTY_BUFFER
 
-    private var inputAudioFormat = AudioFormat.NOT_SET
-    private var outputAudioFormat = AudioFormat.NOT_SET
-    private var lastInputFormat = AudioFormat.NOT_SET
+    @Volatile private var inputAudioFormat = AudioFormat.NOT_SET
+    @Volatile private var outputAudioFormat = AudioFormat.NOT_SET
+    @Volatile private var lastInputFormat = AudioFormat.NOT_SET
 
     @Volatile private var activeFilters: List<StateVariableFilter> = emptyList()
     @Volatile private var deviceCompensationFilters: List<StateVariableFilter> = emptyList()
@@ -127,6 +127,8 @@ class AdaptiveDspEngine @Inject constructor(
     private var vinylNoiseLpR = 0f
     private var vinylRumblePhase = 0f
     private var vinylSignalEnvelope = 0f
+    private var vinylOutL = 0f
+    private var vinylOutR = 0f
     private val hallProcessor = SchroederHallProcessor()
 
     // VINYL WOW LFO (~0.55 Hz rotation, ~33 1/3 RPM)
@@ -261,14 +263,14 @@ class AdaptiveDspEngine @Inject constructor(
      * 2. Continuous soft saturation non-linearity adding subtle 2nd and 3rd harmonics.
      * 3. Spatially decorrelated vinyl surface noise, low-frequency rumble, and dynamic silence gating.
      * 4. RIAA low-shelf warmth filter (+2.5 dB at 350 Hz) with -2.5 dB pre-attenuation auto-headroom.
+     * Writes into pre-allocated [vinylOutL] and [vinylOutR] fields to avoid per-sample allocations.
      *
      * @param sampleL Left channel input sample.
      * @param sampleR Right channel input sample.
      * @param channels Channel count (1 for Mono, 2 for Stereo).
      * @param sampleRate Current sampling rate in Hz.
-     * @return [StereoFrame] containing processed warm vinyl stereo samples.
      */
-    private fun applyVinylWarmth(sampleL: Float, sampleR: Float, channels: Int, sampleRate: Int): StereoFrame {
+    private fun applyVinylWarmth(sampleL: Float, sampleR: Float, channels: Int, sampleRate: Int) {
         // 1. WOW LFO (Continuous Fractional Delay Pitch Modulation)
         vinylWowPhase += (2f * PI.toFloat() * vinylWowFreq) / sampleRate.toFloat()
         if (vinylWowPhase > 2f * PI.toFloat()) vinylWowPhase -= 2f * PI.toFloat()
@@ -325,10 +327,8 @@ class AdaptiveDspEngine @Inject constructor(
         val mixL = (wowL * 0.85f + satL * 0.15f + noiseL) * headroom
         val mixR = (wowR * 0.85f + satR * 0.15f + noiseR) * headroom
 
-        val outL = vinylShelf.process(mixL, 0)
-        val outR = if (channels == 2) vinylShelf.process(mixR, 1) else outL
-
-        return StereoFrame(outL, outR)
+        vinylOutL = vinylShelf.process(mixL, 0)
+        vinylOutR = if (channels == 2) vinylShelf.process(mixR, 1) else vinylOutL
     }
 
     init {
@@ -1064,9 +1064,9 @@ class AdaptiveDspEngine @Inject constructor(
                 when (localEnvironmentMode) {
                     AcousticEnvironmentMode.STUDIO -> Unit
                     AcousticEnvironmentMode.VINYL_WARMTH -> {
-                        val vinylFrame = applyVinylWarmth(sampleL, sampleR, channels, sampleRate)
-                        sampleL = vinylFrame.left
-                        sampleR = vinylFrame.right
+                        applyVinylWarmth(sampleL, sampleR, channels, sampleRate)
+                        sampleL = vinylOutL
+                        sampleR = vinylOutR
                     }
                     AcousticEnvironmentMode.CONCERT_HALL -> {
                         hallProcessor.process(sampleL, sampleR, channels, isBuiltInSpeaker = localBuiltInSpeaker)
@@ -1093,7 +1093,7 @@ class AdaptiveDspEngine @Inject constructor(
                     prismCurrentBeats += (localPrismTargetMix.beats - prismCurrentBeats) * prismMixSmoothing
                     prismCurrentInstruments += (localPrismTargetMix.instruments - prismCurrentInstruments) * prismMixSmoothing
 
-                    val prismFrame = prismIsolator.process(
+                    prismIsolator.process(
                         left = sampleL,
                         right = sampleR,
                         channels = channels,
@@ -1101,8 +1101,8 @@ class AdaptiveDspEngine @Inject constructor(
                         beatsGain = prismCurrentBeats,
                         instrumentsGain = prismCurrentInstruments
                     )
-                    sampleL = prismFrame.left
-                    sampleR = prismFrame.right
+                    sampleL = prismIsolator.outL
+                    sampleR = prismIsolator.outR
                 }
 
                 // 5. ZERO-LATENCY TRUE-PEAK LIMITER & AGC (preserves sample-accurate gapless alignment)

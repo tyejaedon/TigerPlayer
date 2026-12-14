@@ -72,9 +72,6 @@ data class AcousticNode(
     val qFactor: Float
 )
 
-/** Internal stereo sample container holding left and right channel float samples. */
-internal data class StereoFrame(val left: Float, val right: Float)
-
 /**
  * Pure PCM encoding classification for direct hi-res output negotiation (issue #291).
  * Decoupled from Android framework constants so policy logic remains JVM-testable.

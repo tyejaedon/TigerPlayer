@@ -48,6 +48,11 @@ internal class PrismIsolator {
     private var limiterEnvelope = 0f
     private var limiterGain = 1f
 
+    var outL: Float = 0f
+        private set
+    var outR: Float = 0f
+        private set
+
     /**
      * Clamps gain float into range [0.0, 1.0].
      *
@@ -111,7 +116,8 @@ internal class PrismIsolator {
     }
 
     /**
-     * Decomposes stereo input into Mid/Side bands, applies stem gain multipliers, and normalizes output.
+     * Decomposes stereo input into Mid/Side bands, applies stem gain multipliers, and normalizes output
+     * into pre-allocated [outL] and [outR] fields to avoid per-sample heap allocations.
      *
      * @param left Left channel sample.
      * @param right Right channel sample.
@@ -119,7 +125,6 @@ internal class PrismIsolator {
      * @param vocalsGain Vocal gain multiplier [0.0, 1.0].
      * @param beatsGain Beat gain multiplier [0.0, 1.0].
      * @param instrumentsGain Instrument gain multiplier [0.0, 1.0].
-     * @return [StereoFrame] with isolated/remixed stereo samples.
      */
     fun process(
         left: Float,
@@ -128,7 +133,7 @@ internal class PrismIsolator {
         vocalsGain: Float,
         beatsGain: Float,
         instrumentsGain: Float
-    ): StereoFrame {
+    ) {
         val safeVocals = sanitizeGain(vocalsGain)
         val safeBeats = sanitizeGain(beatsGain)
         val safeInstruments = sanitizeGain(instrumentsGain)
@@ -189,10 +194,10 @@ internal class PrismIsolator {
         val limiterCoef = if (targetLimiterGain < limiterGain) limiterAttackCoef else limiterReleaseCoef
         limiterGain += (targetLimiterGain - limiterGain) * limiterCoef
 
-        outL = softSaturate(outL * limiterGain)
-        outR = softSaturate(outR * limiterGain)
-
-        return StereoFrame(outL, outR)
+        val finalL = softSaturate(outL * limiterGain)
+        val finalR = softSaturate(outR * limiterGain)
+        this.outL = finalL
+        this.outR = finalR
     }
 
     /**
