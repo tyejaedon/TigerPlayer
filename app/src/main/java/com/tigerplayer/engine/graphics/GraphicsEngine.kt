@@ -160,14 +160,36 @@ class Shader(vertexSource: String, fragmentSource: String) {
 
     init {
         val vShader = compile(GLES30.GL_VERTEX_SHADER, vertexSource)
-        val fShader = compile(GLES30.GL_FRAGMENT_SHADER, fragmentSource)
-        programId = GLES30.glCreateProgram()
-        GLES30.glAttachShader(programId, vShader)
-        GLES30.glAttachShader(programId, fShader)
-        GLES30.glLinkProgram(programId)
+        val fShader = try {
+            compile(GLES30.GL_FRAGMENT_SHADER, fragmentSource)
+        } catch (e: RuntimeException) {
+            GLES30.glDeleteShader(vShader)
+            throw e
+        }
+
+        val id = GLES30.glCreateProgram()
+        if (id == 0) {
+            GLES30.glDeleteShader(vShader)
+            GLES30.glDeleteShader(fShader)
+            throw IllegalStateException("Failed to create OpenGL shader program")
+        }
+
+        GLES30.glAttachShader(id, vShader)
+        GLES30.glAttachShader(id, fShader)
+        GLES30.glLinkProgram(id)
 
         GLES30.glDeleteShader(vShader)
         GLES30.glDeleteShader(fShader)
+
+        val linkStatus = IntArray(1)
+        GLES30.glGetProgramiv(id, GLES30.GL_LINK_STATUS, linkStatus, 0)
+        if (linkStatus[0] == 0) {
+            val infoLog = GLES30.glGetProgramInfoLog(id)
+            Log.e(TAG, "Shader program linking failed:\n$infoLog")
+            GLES30.glDeleteProgram(id)
+            throw IllegalStateException("Shader program linking failed:\n$infoLog")
+        }
+        programId = id
     }
 
     /** Activates this shader program in the OpenGL pipeline. */
@@ -189,16 +211,33 @@ class Shader(vertexSource: String, fragmentSource: String) {
     /** Sets a 3D vector uniform variable. */
     fun setUniform(name: String, x: Float, y: Float, z: Float) = GLES30.glUniform3f(getLoc(name), x, y, z)
 
-    /** Compiles an individual shader stage (vertex or fragment). */
+    /** Compiles an individual shader stage (vertex or fragment) and validates `GL_COMPILE_STATUS`. */
     private fun compile(type: Int, source: String): Int {
+        val stageName = if (type == GLES30.GL_VERTEX_SHADER) "VERTEX" else "FRAGMENT"
         val id = GLES30.glCreateShader(type)
+        if (id == 0) {
+            throw IllegalStateException("Failed to create OpenGL $stageName shader")
+        }
         GLES30.glShaderSource(id, source)
         GLES30.glCompileShader(id)
+
+        val compileStatus = IntArray(1)
+        GLES30.glGetShaderiv(id, GLES30.GL_COMPILE_STATUS, compileStatus, 0)
+        if (compileStatus[0] == 0) {
+            val infoLog = GLES30.glGetShaderInfoLog(id)
+            Log.e(TAG, "Shader compilation failed ($stageName):\n$infoLog")
+            GLES30.glDeleteShader(id)
+            throw IllegalStateException("Shader compilation failed ($stageName):\n$infoLog")
+        }
         return id
     }
 
     /** Deletes the compiled OpenGL shader program. */
     fun release() = GLES30.glDeleteProgram(programId)
+
+    private companion object {
+        const val TAG = "Shader"
+    }
 }
 
 /**
