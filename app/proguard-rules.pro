@@ -9,7 +9,7 @@
 -keep class * implements androidx.media3.common.audio.AudioProcessor { *; }
 -keep class com.tigerplayer.service.AudioPlayerService { *; }
 -keep class com.tigerplayer.service.MediaControllerManager { *; }
--keep class com.tigerplayer.engine.AdaptiveDspEngine { *; }
+-keep class com.tigerplayer.engine.dsp.AdaptiveDspEngine { *; }
 -dontwarn androidx.media3.**
 
 # --- OpenGL renderer entry points (reflection-safe) ---
