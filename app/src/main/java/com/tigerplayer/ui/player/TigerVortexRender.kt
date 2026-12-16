@@ -184,12 +184,36 @@ class TigerVortexRenderer : GLSurfaceView.Renderer {
 
         // Compile and link shaders
         val vertexShader = compileShader(GLES30.GL_VERTEX_SHADER, VortexShaders.VERTEX_SHADER)
-        val fragmentShader = compileShader(GLES30.GL_FRAGMENT_SHADER, VortexShaders.FRAGMENT_SHADER)
+        val fragmentShader = try {
+            compileShader(GLES30.GL_FRAGMENT_SHADER, VortexShaders.FRAGMENT_SHADER)
+        } catch (e: RuntimeException) {
+            GLES30.glDeleteShader(vertexShader)
+            throw e
+        }
 
-        program = GLES30.glCreateProgram()
-        GLES30.glAttachShader(program, vertexShader)
-        GLES30.glAttachShader(program, fragmentShader)
-        GLES30.glLinkProgram(program)
+        val linkedProgram = GLES30.glCreateProgram()
+        if (linkedProgram == 0) {
+            GLES30.glDeleteShader(vertexShader)
+            GLES30.glDeleteShader(fragmentShader)
+            throw IllegalStateException("Failed to create OpenGL shader program for TigerVortexRenderer")
+        }
+        GLES30.glAttachShader(linkedProgram, vertexShader)
+        GLES30.glAttachShader(linkedProgram, fragmentShader)
+        GLES30.glLinkProgram(linkedProgram)
+
+        GLES30.glDeleteShader(vertexShader)
+        GLES30.glDeleteShader(fragmentShader)
+
+        val linkStatus = IntArray(1)
+        GLES30.glGetProgramiv(linkedProgram, GLES30.GL_LINK_STATUS, linkStatus, 0)
+        if (linkStatus[0] == 0) {
+            val infoLog = GLES30.glGetProgramInfoLog(linkedProgram)
+            Log.e("TigerVortexRenderer", "Error linking shader program:\n$infoLog")
+            GLES30.glDeleteProgram(linkedProgram)
+            program = 0
+            throw IllegalStateException("Shader program linking failed:\n$infoLog")
+        }
+        program = linkedProgram
 
         // Generate and bind Vertex Buffer Object
         val vboIds = IntArray(1)
@@ -297,7 +321,11 @@ class TigerVortexRenderer : GLSurfaceView.Renderer {
     }
 
     private fun compileShader(type: Int, shaderCode: String): Int {
+        val stageName = if (type == GLES30.GL_VERTEX_SHADER) "VERTEX" else "FRAGMENT"
         val shader = GLES30.glCreateShader(type)
+        if (shader == 0) {
+            throw IllegalStateException("Failed to create OpenGL $stageName shader for TigerVortexRenderer")
+        }
         GLES30.glShaderSource(shader, shaderCode)
         GLES30.glCompileShader(shader)
 
@@ -305,9 +333,9 @@ class TigerVortexRenderer : GLSurfaceView.Renderer {
         GLES30.glGetShaderiv(shader, GLES30.GL_COMPILE_STATUS, compileStatus, 0)
         if (compileStatus[0] == 0) {
             val error = GLES30.glGetShaderInfoLog(shader)
-            Log.e("TigerVortexRenderer", "Error compiling shader: $error")
+            Log.e("TigerVortexRenderer", "Error compiling $stageName shader:\n$error")
             GLES30.glDeleteShader(shader)
-            return 0
+            throw IllegalStateException("Shader compilation failed ($stageName):\n$error")
         }
         return shader
     }
