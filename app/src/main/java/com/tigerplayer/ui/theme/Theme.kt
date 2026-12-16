@@ -9,6 +9,7 @@ import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalView
 import androidx.core.view.WindowCompat
 import com.tigerplayer.data.local.TigerAccentStyle
+import com.tigerplayer.utils.findActivity
 
 // ------------------------------
 // DARK / LIGHT SYSTEM SCHEMES
@@ -105,7 +106,7 @@ fun TigerPlayerTheme(
 
     if (!view.isInEditMode) {
         SideEffect {
-            val window = (view.context as Activity).window
+            val window = view.context.findActivity()?.window ?: return@SideEffect
             val controller = WindowCompat.getInsetsController(window, view)
             controller.isAppearanceLightStatusBars = !darkTheme
             controller.isAppearanceLightNavigationBars = !darkTheme

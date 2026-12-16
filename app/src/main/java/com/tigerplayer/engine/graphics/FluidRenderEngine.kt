@@ -1,6 +1,8 @@
 package com.tigerplayer.engine
 
 import android.content.Context
+import android.opengl.EGL14
+import android.opengl.EGLContext
 import android.opengl.GLES30
 import android.opengl.GLSurfaceView
 import com.tigerplayer.engine.graphics.FrameBuffer
@@ -71,8 +73,8 @@ open class FluidRenderer @Inject constructor(
     /** Current surface viewport height in pixels. */
     private var screenHeight = 0
 
-    /** Hash of the active EGL context to detect context loss and re-initialize. */
-    private val currentGlContextHash = java.util.concurrent.atomic.AtomicInteger(0)
+    /** Active EGL context tracked to detect context loss and avoid stale GL handle reuse. */
+    private val currentEglContext = AtomicReference<EGLContext?>(null)
 
     // Thread-safe atomic references for asynchronous audio engine inputs
     private var _currentEnergy: AtomicReference<List<Float>>? = null
@@ -157,10 +159,15 @@ open class FluidRenderer @Inject constructor(
     fun setPaletteMode(mode: com.tigerplayer.data.local.VisualizerPaletteMode) { paletteMode.set(mode) }
 
     override fun onSurfaceCreated(gl: GL10?, config: EGLConfig?) {
-        val glContextHash = gl.hashCode()
-        if (glContextHash == currentGlContextHash.get()) return
-        if (currentGlContextHash.get() != 0) release()
-        currentGlContextHash.set(glContextHash)
+        val eglContext = EGL14.eglGetCurrentContext()
+        val previousContext = currentEglContext.get()
+        if (eglContext != null && eglContext != EGL14.EGL_NO_CONTEXT && eglContext == previousContext) {
+            return
+        }
+        if (previousContext != null && previousContext != EGL14.EGL_NO_CONTEXT) {
+            release()
+        }
+        currentEglContext.set(eglContext)
 
         GLES30.glClearColor(0f, 0f, 0f, 0f)
         GLES30.glDisable(GLES30.GL_DEPTH_TEST)
@@ -360,7 +367,7 @@ open class FluidRenderer @Inject constructor(
         val turbulence = (0.08f + highEnergy * 0.26f + kick * 0.18f).coerceIn(0.04f, 0.55f)
         val texelX = 1f / simWidth.toFloat()
         val texelY = 1f / simHeight.toFloat()
-        val timeSec = System.nanoTime() / 1_000_000_000f
+        val timeSec = ambientTimeSec
 
         GLES30.glViewport(0, 0, simWidth, simHeight)
         GLES30.glBindVertexArray(quadVao)
@@ -546,23 +553,36 @@ open class FluidRenderer @Inject constructor(
 
     /** Releases all GPU resources, shaders, and FBOs. */
     fun release() {
-        GLES30.glDeleteVertexArrays(1, intArrayOf(quadVao), 0)
-        GLES30.glDeleteBuffers(1, intArrayOf(quadVbo), 0)
-        listOf(velocityRes, densityRes, pressureRes).forEach { it?.release() }
-        listOf(divergenceRes, curlRes, sceneRes, bloomPrefilterRes, bloomPingRes, bloomPongRes).forEach { it?.release() }
-        listOf(
-            advectionShader,
-            curlShader,
-            vorticityShader,
-            divergenceShader,
-            pressureShader,
-            gradientSubtractShader,
-            splatShader,
-            displayShader,
-            bloomPrefilterShader,
-            blurShader,
-            bloomCompositeShader
-        ).forEach { it?.release() }
-        currentGlContextHash.set(0)
+        if (quadVao != 0) {
+            GLES30.glDeleteVertexArrays(1, intArrayOf(quadVao), 0)
+            quadVao = 0
+        }
+        if (quadVbo != 0) {
+            GLES30.glDeleteBuffers(1, intArrayOf(quadVbo), 0)
+            quadVbo = 0
+        }
+        velocityRes?.release(); velocityRes = null
+        densityRes?.release(); densityRes = null
+        pressureRes?.release(); pressureRes = null
+        divergenceRes?.release(); divergenceRes = null
+        curlRes?.release(); curlRes = null
+        sceneRes?.release(); sceneRes = null
+        bloomPrefilterRes?.release(); bloomPrefilterRes = null
+        bloomPingRes?.release(); bloomPingRes = null
+        bloomPongRes?.release(); bloomPongRes = null
+
+        advectionShader?.release(); advectionShader = null
+        curlShader?.release(); curlShader = null
+        vorticityShader?.release(); vorticityShader = null
+        divergenceShader?.release(); divergenceShader = null
+        pressureShader?.release(); pressureShader = null
+        gradientSubtractShader?.release(); gradientSubtractShader = null
+        splatShader?.release(); splatShader = null
+        displayShader?.release(); displayShader = null
+        bloomPrefilterShader?.release(); bloomPrefilterShader = null
+        blurShader?.release(); blurShader = null
+        bloomCompositeShader?.release(); bloomCompositeShader = null
+
+        currentEglContext.set(null)
     }
 }
