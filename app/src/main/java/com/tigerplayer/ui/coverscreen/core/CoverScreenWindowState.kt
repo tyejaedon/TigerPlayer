@@ -38,7 +38,8 @@ data class CoverScreenWindowState(
     val hasSeparatingHinge: Boolean,
     val displayId: Int = Display.DEFAULT_DISPLAY,
     val isSecondaryDisplay: Boolean = false,
-    val isInMultiWindowMode: Boolean = false
+    val isInMultiWindowMode: Boolean = false,
+    val hingeOrientation: FoldingFeature.Orientation? = null
 )
 
 /**
@@ -63,15 +64,51 @@ fun isCoverScreenHeuristic(widthDp: Int, heightDp: Int): Boolean {
     return shortEdge in 180..440 && longEdge <= 480 && aspectRatio <= 1.55f
 }
 
+private val EXTERNAL_DISPLAY_NAME_TOKENS = listOf(
+    "dex",
+    "hdmi",
+    "external",
+    "wireless",
+    "virtual",
+    "cast",
+    "scrcpy",
+    "monitor",
+    "tv"
+)
+
 /**
- * True when the window is hosted on a genuinely distinct physical [Display] (the Motorola-style
- * true-secondary-display model or Samsung FlexWindow secondary display) rather than merely being
- * resized on the default display. Any non-default display (displayId != DEFAULT_DISPLAY, e.g. 1)
- * is an authoritative secondary/cover display signal.
+ * True when the window is hosted on a genuinely distinct physical cover [Display] (the
+ * Motorola-style true-secondary-display model or Samsung FlexWindow secondary display) rather than
+ * merely being resized on the default display or projected onto an external/DeX/presentation screen.
  */
-fun isSecondaryDisplayIdentity(displayId: Int?): Boolean {
+fun isSecondaryDisplayIdentity(
+    displayId: Int?,
+    displayFlags: Int = 0,
+    displayName: String? = null
+): Boolean {
     if (displayId == null) return false
-    return displayId != Display.DEFAULT_DISPLAY && displayId != Display.INVALID_DISPLAY
+    if (displayId == Display.DEFAULT_DISPLAY || displayId == Display.INVALID_DISPLAY) return false
+    if ((displayFlags and Display.FLAG_PRESENTATION) != 0) return false
+    val normalizedName = displayName?.lowercase().orEmpty()
+    if (normalizedName.isNotEmpty() && EXTERNAL_DISPLAY_NAME_TOKENS.any { normalizedName.contains(it) }) {
+        return false
+    }
+    return true
+}
+
+/**
+ * Resolves the active separating [FoldingFeature] whose orientation is known (horizontal for
+ * clamshell flex/tabletop posture, vertical for book-style foldables).
+ */
+internal fun resolveSeparatingHingeFeature(windowLayoutInfo: WindowLayoutInfo?): FoldingFeature? {
+    return windowLayoutInfo
+        ?.displayFeatures
+        ?.filterIsInstance<FoldingFeature>()
+        ?.firstOrNull { feature ->
+            feature.isSeparating &&
+                (feature.orientation == FoldingFeature.Orientation.VERTICAL ||
+                    feature.orientation == FoldingFeature.Orientation.HORIZONTAL)
+        }
 }
 
 /**
@@ -118,6 +155,29 @@ internal fun resolveBaseWindowDimensions(
     return Pair(configurationWidthDp, uninsettedHeight)
 }
 
+internal fun resolveDisplay(
+    context: Context?,
+    activity: Activity?,
+    view: android.view.View?
+): Display? {
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+        val viewDisplay = runCatching { view?.display }.getOrNull()
+        if (viewDisplay != null && viewDisplay.displayId != Display.INVALID_DISPLAY) {
+            return viewDisplay
+        }
+        val contextDisplay = runCatching { context?.display }.getOrNull()
+        if (contextDisplay != null && contextDisplay.displayId != Display.INVALID_DISPLAY) {
+            return contextDisplay
+        }
+        val activityDisplay = runCatching { activity?.display }.getOrNull()
+        if (activityDisplay != null && activityDisplay.displayId != Display.INVALID_DISPLAY) {
+            return activityDisplay
+        }
+    }
+    @Suppress("DEPRECATION")
+    return view?.display ?: activity?.windowManager?.defaultDisplay
+}
+
 /**
  * Resolves the display ID for the current composition across View, Context, and Activity.
  * On Android foldables/dual-screen devices, the outer cover panel is a secondary display
@@ -127,26 +187,8 @@ internal fun resolveDisplayId(
     context: Context?,
     activity: Activity?,
     view: android.view.View?
-): Int {
-    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-        val viewDisplayId = runCatching { view?.display?.displayId }.getOrNull()
-        if (viewDisplayId != null && viewDisplayId != Display.INVALID_DISPLAY) {
-            return viewDisplayId
-        }
-        val contextDisplayId = runCatching { context?.display?.displayId }.getOrNull()
-        if (contextDisplayId != null && contextDisplayId != Display.INVALID_DISPLAY) {
-            return contextDisplayId
-        }
-        val activityDisplayId = runCatching { activity?.display?.displayId }.getOrNull()
-        if (activityDisplayId != null && activityDisplayId != Display.INVALID_DISPLAY) {
-            return activityDisplayId
-        }
-    }
-    @Suppress("DEPRECATION")
-    return view?.display?.displayId
-        ?: activity?.windowManager?.defaultDisplay?.displayId
-        ?: Display.DEFAULT_DISPLAY
-}
+): Int = resolveDisplay(context = context, activity = activity, view = view)?.displayId
+    ?: Display.DEFAULT_DISPLAY
 
 @Composable
 fun rememberCoverScreenWindowState(
@@ -211,14 +253,19 @@ fun rememberCoverScreenWindowState(
             .collect { value = it }
     }
 
-    val hasSeparatingHinge = windowLayoutInfo
-        ?.displayFeatures
-        ?.any { it is FoldingFeature && it.isSeparating } == true
+    val separatingHinge = resolveSeparatingHingeFeature(windowLayoutInfo)
+    val hasSeparatingHinge = separatingHinge != null
+    val hingeOrientation = separatingHinge?.orientation
 
-    val displayId = remember(activity, view, displayChangeTick) {
-        resolveDisplayId(context = context, activity = activity, view = view)
+    val activeDisplay = remember(activity, view, displayChangeTick) {
+        resolveDisplay(context = context, activity = activity, view = view)
     }
-    val isSecondaryDisplay = isSecondaryDisplayIdentity(displayId)
+    val displayId = activeDisplay?.displayId ?: Display.DEFAULT_DISPLAY
+    val isSecondaryDisplay = isSecondaryDisplayIdentity(
+        displayId = displayId,
+        displayFlags = activeDisplay?.flags ?: 0,
+        displayName = activeDisplay?.name
+    )
     val isInMultiWindowMode = activity?.isInMultiWindowMode == true
 
     val (baseWidthDp, baseHeightDp) = remember(
@@ -252,7 +299,8 @@ fun rememberCoverScreenWindowState(
         hasSeparatingHinge,
         displayId,
         isSecondaryDisplay,
-        isInMultiWindowMode
+        isInMultiWindowMode,
+        hingeOrientation
     ) {
         CoverScreenWindowState(
             widthDp = baseWidthDp,
@@ -261,7 +309,8 @@ fun rememberCoverScreenWindowState(
             hasSeparatingHinge = hasSeparatingHinge,
             displayId = displayId,
             isSecondaryDisplay = isSecondaryDisplay,
-            isInMultiWindowMode = isInMultiWindowMode
+            isInMultiWindowMode = isInMultiWindowMode,
+            hingeOrientation = hingeOrientation
         )
     }
 }
