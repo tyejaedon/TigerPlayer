@@ -19,7 +19,7 @@ class PrismIsolatorTest {
         for (i in 0 until frames) {
             val t = i / 48_000f
             val centerVoice = sin((2.0 * PI * 1100.0 * t)).toFloat() * 0.6f
-            val frame = prism.process(
+            prism.process(
                 left = centerVoice,
                 right = centerVoice,
                 channels = 2,
@@ -27,7 +27,7 @@ class PrismIsolatorTest {
                 beatsGain = 0f,
                 instrumentsGain = 1f
             )
-            energy += abs(frame.left) + abs(frame.right)
+            energy += abs(prism.outL) + abs(prism.outR)
         }
 
         assertTrue("Center content should remain strongly suppressed in instruments-only mode", energy / frames < 0.06f)
@@ -43,7 +43,7 @@ class PrismIsolatorTest {
         for (i in 0 until frames) {
             val t = i / 48_000f
             val bass = sin((2.0 * PI * 60.0 * t)).toFloat() * 0.75f
-            val frame = prism.process(
+            prism.process(
                 left = bass,
                 right = bass,
                 channels = 2,
@@ -51,7 +51,7 @@ class PrismIsolatorTest {
                 beatsGain = 1f,
                 instrumentsGain = 0f
             )
-            beatsEnergy += abs(frame.left) + abs(frame.right)
+            beatsEnergy += abs(prism.outL) + abs(prism.outR)
         }
 
         assertTrue("Bass stem should remain audible in beats-only mode", beatsEnergy / frames > 0.12f)
@@ -72,7 +72,7 @@ class PrismIsolatorTest {
             val left = (bass + vocal + high).coerceIn(-1f, 1f)
             val right = (bass + vocal - high).coerceIn(-1f, 1f)
 
-            val frame = prism.process(
+            prism.process(
                 left = left,
                 right = right,
                 channels = 2,
@@ -80,7 +80,7 @@ class PrismIsolatorTest {
                 beatsGain = 1f,
                 instrumentsGain = 1f
             )
-            peak = max(peak, max(abs(frame.left), abs(frame.right)))
+            peak = max(peak, max(abs(prism.outL), abs(prism.outR)))
         }
 
         assertTrue("Prism output should stay safely bounded", peak <= 1.0f)
@@ -96,7 +96,7 @@ class PrismIsolatorTest {
         for (i in 0 until frames) {
             val t = i / 48_000f
             val mono = sin((2.0 * PI * 4200.0 * t)).toFloat() * 0.62f
-            val frame = prism.process(
+            prism.process(
                 left = mono,
                 right = mono,
                 channels = 2,
@@ -104,7 +104,7 @@ class PrismIsolatorTest {
                 beatsGain = 0f,
                 instrumentsGain = 1f
             )
-            energy += abs(frame.left) + abs(frame.right)
+            energy += abs(prism.outL) + abs(prism.outR)
         }
 
         assertTrue("Instruments mode should keep a faint mono-compatible high-band presence", energy / frames > 0.004f)

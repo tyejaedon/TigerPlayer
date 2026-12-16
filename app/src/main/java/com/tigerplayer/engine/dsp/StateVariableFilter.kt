@@ -20,43 +20,47 @@ import kotlin.math.tan
  * @param initialQ Initial quality factor.
  */
 class StateVariableFilter(
-    var type: FilterType,
+    @Volatile var type: FilterType,
     val sampleRate: Int,
     initialFreq: Float,
     initialGain: Float,
     initialQ: Float
 ) {
-    // Current parameters for smoothing
-    private var targetG = 0f
-    private var targetK = 0f
-    private var targetA = 0f
+    private class FilterTargets(
+        val g: Float,
+        val k: Float,
+        val a: Float
+    )
 
-    private var g = 0f
-    private var k = 0f
-    private var a = 0f
+    // Published atomically from UI/main threads and consumed lock-free by the audio thread.
+    @Volatile
+    private var targetParams: FilterTargets = computeTargets(initialFreq, initialGain, initialQ, sampleRate)
+
+    private var appliedTargets: FilterTargets = targetParams
+    private var g = targetParams.g
+    private var k = targetParams.k
+    private var a = targetParams.a
 
     // Cached coefficients to avoid per-sample division overhead
-    private var cachedA1 = 0f
-    private var cachedA2 = 0f
-    private var cachedA3 = 0f
-    private var isTransitioning = true
+    private var cachedA1 = 1f / (1f + g * (g + k))
+    private var cachedA2 = g * cachedA1
+    private var cachedA3 = g * cachedA2
+    private var isTransitioning = false
 
-    // Internal state (integrators) per channel
-    private val ic1eq = FloatArray(2)
-    private val ic2eq = FloatArray(2)
+    // Internal state (integrators) per channel; grows only if >2ch audio is encountered.
+    private var ic1eq = FloatArray(2)
+    private var ic2eq = FloatArray(2)
 
-    init {
-        updateParameters(initialFreq, initialGain, initialQ, sampleRate)
-        // Instant init
-        g = targetG
-        k = targetK
-        a = targetA
-
-        // Calculate initial coefficients immediately to prevent first-sample artifacts
-        cachedA1 = 1f / (1f + g * (g + k))
-        cachedA2 = g * cachedA1
-        cachedA3 = g * cachedA2
-        isTransitioning = false
+    private fun computeTargets(freq: Float, gainDb: Float, q: Float, sampleRate: Int): FilterTargets {
+        val safeRate = sampleRate.coerceAtLeast(8_000)
+        val f = freq.coerceIn(20f, (safeRate / 2f) * 0.9f)
+        val qVal = q.coerceIn(0.1f, 10f)
+        val gain = 10f.pow(gainDb / 40f)
+        return FilterTargets(
+            g = tan(PI.toFloat() * f / safeRate.toFloat()),
+            k = 1f / qVal,
+            a = gain
+        )
     }
 
     /**
@@ -68,36 +72,45 @@ class StateVariableFilter(
      * @param sampleRate Sample rate in Hz.
      */
     fun updateParameters(freq: Float, gainDb: Float, q: Float, sampleRate: Int) {
-        val f = freq.coerceIn(20f, (sampleRate / 2f) * 0.9f)
-        val qVal = q.coerceIn(0.1f, 10f)
-        val gain = 10f.pow(gainDb / 40f)
+        targetParams = computeTargets(freq, gainDb, q, sampleRate)
+    }
 
-        targetG = tan(PI.toFloat() * f / sampleRate.toFloat())
-        targetK = 1f / qVal
-        targetA = gain
-        isTransitioning = true // Flag the filter to start interpolating math
+    private fun ensureChannelCapacity(channel: Int) {
+        if (channel < ic1eq.size) return
+        val newSize = channel + 1
+        ic1eq = ic1eq.copyOf(newSize)
+        ic2eq = ic2eq.copyOf(newSize)
     }
 
     /**
-     * Filters a single audio sample for the specified channel (0=Left, 1=Right).
+     * Filters a single audio sample for the specified channel (0=Left, 1=Right, etc.).
      *
      * @param sample Input audio sample.
-     * @param channel Channel index (0 for Left, 1 for Right).
+     * @param channel Channel index.
      * @return Filtered output sample.
      */
     fun process(sample: Float, channel: Int): Float {
+        if (channel < 0) return sample
+        ensureChannelCapacity(channel)
+
+        val latest = targetParams
+        if (latest !== appliedTargets) {
+            appliedTargets = latest
+            isTransitioning = true
+        }
+
         // Only calculate heavy math (like divisions) if parameters are changing
         if (isTransitioning) {
             val smooth = 0.003f
-            g += (targetG - g) * smooth
-            k += (targetK - k) * smooth
-            a += (targetA - a) * smooth
+            g += (latest.g - g) * smooth
+            k += (latest.k - k) * smooth
+            a += (latest.a - a) * smooth
 
             // Lock parameters when close enough to bypass math overhead completely
-            if (abs(targetG - g) < 0.0001f && abs(targetK - k) < 0.0001f) {
-                g = targetG
-                k = targetK
-                a = targetA
+            if (abs(latest.g - g) < 0.0001f && abs(latest.k - k) < 0.0001f && abs(latest.a - a) < 0.0001f) {
+                g = latest.g
+                k = latest.k
+                a = latest.a
                 isTransitioning = false
             }
 
