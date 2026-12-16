@@ -4,6 +4,7 @@ import androidx.room.AutoMigration
 import androidx.room.Database
 import androidx.room.RoomDatabase
 import androidx.room.TypeConverters
+import androidx.room.withTransaction
 import com.tigerplayer.data.local.dao.AudioDeviceDao
 import com.tigerplayer.data.local.dao.MusicFolderDao
 import com.tigerplayer.data.local.dao.PendingScrobbleDao
@@ -57,4 +58,6 @@ abstract class TigerDatabase : RoomDatabase() {
     abstract fun musicFolderDao(): MusicFolderDao
     abstract fun audioDeviceDao(): AudioDeviceDao
     abstract fun pendingScrobbleDao(): PendingScrobbleDao
+
+    open suspend fun <R> runInTransaction(block: suspend () -> R): R = withTransaction(block)
 }

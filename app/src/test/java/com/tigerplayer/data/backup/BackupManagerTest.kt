@@ -7,6 +7,7 @@ import android.content.pm.PackageManager
 import android.net.Uri
 import com.google.gson.annotations.SerializedName
 import com.tigerplayer.data.local.SettingsDataStore
+import com.tigerplayer.data.local.TigerDatabase
 import com.tigerplayer.data.local.TigerSettingsState
 import com.tigerplayer.data.local.dao.AudioDeviceDao
 import com.tigerplayer.data.local.dao.PlaylistDao
@@ -21,6 +22,7 @@ import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
+import io.mockk.slot
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import kotlinx.coroutines.flow.flowOf
@@ -43,12 +45,18 @@ class BackupManagerTest {
     private val tigerDao = mockk<TigerDao>()
     private val settingsDataStore = mockk<SettingsDataStore>(relaxUnitFun = true)
     private val audioDeviceDao = mockk<AudioDeviceDao>(relaxed = true)
+    private val tigerDatabase = mockk<TigerDatabase>()
 
     private lateinit var backupManager: BackupManager
     private val destination = mockk<Uri>()
 
     @Before
     fun setUp() {
+        val txBlock = slot<suspend () -> Unit>()
+        coEvery { tigerDatabase.runInTransaction(capture(txBlock)) } coAnswers {
+            txBlock.captured.invoke()
+        }
+
         every { context.contentResolver } returns contentResolver
         val packageManager = mockk<PackageManager>()
         every { context.packageManager } returns packageManager
@@ -58,6 +66,7 @@ class BackupManagerTest {
 
         every { settingsDataStore.settingsFlow } returns flowOf(TigerSettingsState())
         coEvery { playlistDao.ensureSingletonLikedPlaylist(any(), any()) } returns emptyList()
+        coEvery { playlistDao.getAllPlaylistsSync() } returns emptyList()
         coEvery { tigerDao.getCachedTrackIdsSync() } returns emptyList()
         coEvery { audioDeviceDao.getAllDevicesSync() } returns emptyList()
         coEvery { audioDeviceDao.getAllPresetsSync() } returns emptyList()
@@ -65,7 +74,14 @@ class BackupManagerTest {
         coEvery { playlistDao.clearAllSmartPlaylists() } returns 0
         coEvery { playlistDao.insertSmartPlaylist(any()) } returns 1L
 
-        backupManager = BackupManager(context, playlistDao, tigerDao, settingsDataStore, audioDeviceDao)
+        backupManager = BackupManager(
+            context,
+            playlistDao,
+            tigerDao,
+            settingsDataStore,
+            audioDeviceDao,
+            tigerDatabase
+        )
     }
 
     @Test
@@ -150,6 +166,32 @@ class BackupManagerTest {
         assertTrue(result.isSuccess)
         coVerify(exactly = 1) { playlistDao.replaceAllPlaylists() }
         coVerify(exactly = 1) { tigerDao.clearHistory() }
+        coVerify(exactly = 1) { audioDeviceDao.clearAllDevices() }
+        coVerify(exactly = 1) { audioDeviceDao.clearAllPresets() }
+    }
+
+    @Test
+    fun `import with merge deduplicates existing playlists and liked songs`() = runTest {
+        val existingRoadTrip = PlaylistEntity(
+            playlistId = 55L,
+            name = "Road Trip",
+            artworkUri = null,
+            createdAt = 1L,
+            position = 0
+        )
+        coEvery { playlistDao.getAllPlaylistsSync() } returns listOf(existingRoadTrip)
+        val json = sampleBackupJson(schemaVersion = BackupManifest.CURRENT_SCHEMA_VERSION)
+        every { contentResolver.openInputStream(destination) } returns ByteArrayInputStream(json.toByteArray())
+        coEvery { playlistDao.insertTracksBatch(any()) } returns listOf(1L)
+        coEvery { tigerDao.insertHistoryBatch(any()) } returns listOf(1L)
+
+        val result = backupManager.importFrom(destination, RestoreStrategy.MERGE)
+
+        assertTrue(result.isSuccess)
+        coVerify(exactly = 0) { playlistDao.insertPlaylist(match { it.name == "Road Trip" }) }
+        coVerify(exactly = 1) {
+            playlistDao.insertTracksBatch(match { refs -> refs.all { it.playlistId == 55L } })
+        }
     }
 
     @Test

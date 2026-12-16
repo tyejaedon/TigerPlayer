@@ -4,14 +4,19 @@ import android.content.Context
 import android.net.Uri
 import android.util.Log
 import com.tigerplayer.data.local.AudioReactiveHapticsProfile
+import com.tigerplayer.data.local.CoverScreenEqPreset
+import com.tigerplayer.data.local.CrossfeedPreset
 import com.tigerplayer.data.local.DefaultPlayerView
 import com.tigerplayer.data.local.MediaSource
 import com.tigerplayer.data.local.PrismSpectralAnalysis
+import com.tigerplayer.data.local.ReplayGainMode
 import com.tigerplayer.data.local.SettingsDataStore
 import com.tigerplayer.data.local.SkipShortAudio
 import com.tigerplayer.data.local.ThemeMode
 import com.tigerplayer.data.local.TigerAccentStyle
+import com.tigerplayer.data.local.TigerDatabase
 import com.tigerplayer.data.local.TigerSettingsState
+import com.tigerplayer.data.local.VisualizerPaletteMode
 import com.tigerplayer.data.local.dao.AudioDeviceDao
 import com.tigerplayer.data.local.dao.PlaylistDao
 import com.tigerplayer.data.local.dao.TigerDao
@@ -49,7 +54,8 @@ class BackupManager @Inject constructor(
     private val playlistDao: PlaylistDao,
     private val tigerDao: TigerDao,
     private val settingsDataStore: SettingsDataStore,
-    private val audioDeviceDao: AudioDeviceDao
+    private val audioDeviceDao: AudioDeviceDao,
+    private val tigerDatabase: TigerDatabase
 ) {
 
     private val gson = GsonBuilder().setPrettyPrinting().create()
@@ -105,12 +111,19 @@ class BackupManager @Inject constructor(
             val devicePresets = (manifest.devicePresets as List<DevicePresetBackup>?).orEmpty()
             val smartPlaylists = (manifest.smartPlaylists as List<SmartPlaylistBackup>?).orEmpty()
 
+            var trackRefCount = 0
+            var restoredDevices = 0
+            var restoredPresets = 0
+            var restoredSmartPlaylists = 0
+
+            tigerDatabase.runInTransaction {
+                trackRefCount = restorePlaylists(playlists, strategy)
+                restoreHistory(history, strategy)
+                restoredDevices = restoreAudioDevices(audioDevices, strategy)
+                restoredPresets = restorePresets(devicePresets, strategy)
+                restoredSmartPlaylists = restoreSmartPlaylists(smartPlaylists, strategy)
+            }
             restoreSettings(manifest.settings)
-            val trackRefCount = restorePlaylists(playlists, strategy)
-            restoreHistory(history, strategy)
-            val restoredDevices = restoreAudioDevices(audioDevices, strategy)
-            val restoredPresets = restorePresets(devicePresets, strategy)
-            val restoredSmartPlaylists = restoreSmartPlaylists(smartPlaylists, strategy)
 
             val knownTrackIds = tigerDao.getCachedTrackIdsSync().toHashSet()
             val unresolvedByPlaylist = computeUnresolvedByPlaylist(playlists, knownTrackIds)
@@ -235,7 +248,25 @@ class BackupManager @Inject constructor(
         prismVocals = prismVocals,
         prismBeats = prismBeats,
         prismInstruments = prismInstruments,
-        prismSpectralAnalysis = prismSpectralAnalysis.name
+        prismSpectralAnalysis = prismSpectralAnalysis.name,
+        replayGainMode = replayGainMode.name,
+        replayGainPreampDb = replayGainPreampDb,
+        replayGainPreventClipping = replayGainPreventClipping,
+        crossfeedPreset = crossfeedPreset.name,
+        coverScreenVolume = coverScreenVolume,
+        coverScreenEqPreset = coverScreenEqPreset.name,
+        coverScreenPreviewMode = coverScreenPreviewMode,
+        fetchOnlineArtwork = fetchOnlineArtwork,
+        autoApplyDeviceEq = autoApplyDeviceEq,
+        autoDetectAutoEq = autoDetectAutoEq,
+        preferredTargetCurve = preferredTargetCurve,
+        autoDownloadLyrics = autoDownloadLyrics,
+        visualizerSensitivity = visualizerSensitivity,
+        visualizerPaletteMode = visualizerPaletteMode.name,
+        waveformSensitivity = waveformSensitivity,
+        lastfmScrobbleEnabled = lastfmScrobbleEnabled,
+        lastfmNowPlayingEnabled = lastfmNowPlayingEnabled,
+        lastfmScrobbleRemote = lastfmScrobbleRemote
     )
 
     // --- IMPORT ---
@@ -260,37 +291,102 @@ class BackupManager @Inject constructor(
         settingsDataStore.setResumeOnWiredHeadsetConnect(backup.resumeOnWiredHeadsetConnect)
         settingsDataStore.setPrismEnabled(backup.prismEnabled)
         settingsDataStore.setPrismMix(
-            vocals = backup.prismVocals.coerceIn(0f, 1f),
-            beats = backup.prismBeats.coerceIn(0f, 1f),
-            instruments = backup.prismInstruments.coerceIn(0f, 1f)
+            vocals = backup.prismVocals.takeIf { it.isFinite() }?.coerceIn(0f, 1f) ?: 1f,
+            beats = backup.prismBeats.takeIf { it.isFinite() }?.coerceIn(0f, 1f) ?: 1f,
+            instruments = backup.prismInstruments.takeIf { it.isFinite() }?.coerceIn(0f, 1f) ?: 1f
         )
         settingsDataStore.setPrismSpectralAnalysis(
             enumOrDefault(backup.prismSpectralAnalysis, PrismSpectralAnalysis.FFT)
         )
+        settingsDataStore.setReplayGainMode(enumOrDefault(backup.replayGainMode, ReplayGainMode.SMART))
+        settingsDataStore.setReplayGainPreampDb(
+            backup.replayGainPreampDb.takeIf { it.isFinite() }?.coerceIn(-15f, 15f) ?: 0f
+        )
+        settingsDataStore.setReplayGainPreventClipping(backup.replayGainPreventClipping)
+        settingsDataStore.setCrossfeedPreset(enumOrDefault(backup.crossfeedPreset, CrossfeedPreset.OFF))
+        settingsDataStore.setCoverScreenVolume(
+            backup.coverScreenVolume.takeIf { it.isFinite() }?.coerceIn(0f, 1f) ?: 1f
+        )
+        settingsDataStore.setCoverScreenEqPreset(
+            enumOrDefault(backup.coverScreenEqPreset, CoverScreenEqPreset.NEURAL_ADAPTIVE)
+        )
+        settingsDataStore.setCoverScreenPreviewMode(backup.coverScreenPreviewMode)
+        settingsDataStore.setFetchOnlineArtwork(backup.fetchOnlineArtwork)
+        settingsDataStore.setAutoApplyDeviceEq(backup.autoApplyDeviceEq)
+        settingsDataStore.setAutoDetectAutoEq(backup.autoDetectAutoEq)
+        settingsDataStore.setPreferredTargetCurve(
+            backup.preferredTargetCurve.ifBlank { "Harman Over-Ear 2018" }
+        )
+        settingsDataStore.setAutoDownloadLyrics(backup.autoDownloadLyrics)
+        settingsDataStore.setVisualizerSensitivity(
+            backup.visualizerSensitivity.takeIf { it.isFinite() }?.coerceIn(0.5f, 2.0f) ?: 1f
+        )
+        settingsDataStore.setVisualizerPaletteMode(
+            enumOrDefault(backup.visualizerPaletteMode, VisualizerPaletteMode.ALBUM_ART)
+        )
+        settingsDataStore.setWaveformSensitivity(
+            backup.waveformSensitivity.takeIf { it.isFinite() }?.coerceIn(0.5f, 2.0f) ?: 1f
+        )
+        settingsDataStore.setLastfmScrobbleEnabled(backup.lastfmScrobbleEnabled)
+        settingsDataStore.setLastfmNowPlayingEnabled(backup.lastfmNowPlayingEnabled)
+        settingsDataStore.setLastfmScrobbleRemote(backup.lastfmScrobbleRemote)
     }
 
     private suspend fun restorePlaylists(playlists: List<PlaylistBackup>, strategy: RestoreStrategy): Int {
         if (strategy == RestoreStrategy.REPLACE) {
             playlistDao.replaceAllPlaylists()
         }
+        val existingByName = if (strategy == RestoreStrategy.MERGE) {
+            playlistDao.getAllPlaylistsSync()
+                .associateBy { it.name.trim().lowercase() }
+                .toMutableMap()
+        } else {
+            mutableMapOf()
+        }
         var trackRefCount = 0
         playlists.forEach { backup ->
-            val newPlaylistId = playlistDao.insertPlaylist(
-                PlaylistEntity(
-                    name = backup.name,
-                    artworkUri = backup.artworkUri,
-                    createdAt = backup.createdAt,
-                    position = backup.position
-                )
-            )
+            val trimmedName = backup.name.trim().ifEmpty { "Restored Playlist" }
+            val normalizedKey = trimmedName.lowercase()
+            val isLikedPlaylist = normalizedKey == PlaylistEntity.LIKED_SONGS_PLAYLIST_NAME.lowercase()
+
+            val targetPlaylistId = when {
+                isLikedPlaylist -> {
+                    playlistDao.ensureSingletonLikedPlaylist()
+                    PlaylistEntity.LIKED_SONGS_PLAYLIST_ID
+                }
+                strategy == RestoreStrategy.MERGE && existingByName.containsKey(normalizedKey) -> {
+                    existingByName.getValue(normalizedKey).playlistId
+                }
+                else -> {
+                    val insertedId = playlistDao.insertPlaylist(
+                        PlaylistEntity(
+                            name = trimmedName,
+                            artworkUri = backup.artworkUri,
+                            createdAt = backup.createdAt.coerceAtLeast(0L),
+                            position = backup.position.coerceAtLeast(0)
+                        )
+                    )
+                    if (strategy == RestoreStrategy.MERGE && insertedId > 0L) {
+                        existingByName[normalizedKey] = PlaylistEntity(
+                            playlistId = insertedId,
+                            name = trimmedName,
+                            artworkUri = backup.artworkUri,
+                            createdAt = backup.createdAt.coerceAtLeast(0L),
+                            position = backup.position.coerceAtLeast(0)
+                        )
+                    }
+                    insertedId
+                }
+            }
+
             val tracks = (backup.tracks as List<PlaylistTrackBackup>?).orEmpty()
-            if (tracks.isNotEmpty()) {
+            if (tracks.isNotEmpty() && targetPlaylistId != 0L) {
                 val crossRefs = tracks.map {
                     PlaylistTrackCrossRef(
-                        playlistId = newPlaylistId,
+                        playlistId = targetPlaylistId,
                         trackId = it.trackId,
-                        dateAdded = it.dateAdded,
-                        position = it.position
+                        dateAdded = it.dateAdded.coerceAtLeast(0L),
+                        position = it.position.coerceAtLeast(0)
                     )
                 }
                 playlistDao.insertTracksBatch(crossRefs)
@@ -314,8 +410,8 @@ class BackupManager @Inject constructor(
                 artist = it.artist,
                 album = it.album,
                 imageUrl = it.imageUrl,
-                durationListenedMs = it.durationListenedMs,
-                timestamp = it.timestamp,
+                durationListenedMs = it.durationListenedMs.coerceAtLeast(0L),
+                timestamp = it.timestamp.coerceAtLeast(0L),
                 source = enumOrDefault(it.source, MediaSource.LOCAL)
             )
         }
@@ -323,14 +419,17 @@ class BackupManager @Inject constructor(
     }
 
     private suspend fun restoreAudioDevices(devices: List<AudioDeviceBackup>, strategy: RestoreStrategy): Int {
+        if (strategy == RestoreStrategy.REPLACE) {
+            audioDeviceDao.clearAllDevices()
+        }
         if (devices.isEmpty()) return 0
         devices.forEach { backup ->
             val entity = AudioDeviceEntity(
                 deviceId = backup.deviceId,
                 displayName = backup.displayName,
                 deviceType = backup.deviceType,
-                lastConnectedEpochMs = backup.lastConnectedEpochMs,
-                firstSeenEpochMs = backup.lastConnectedEpochMs,
+                lastConnectedEpochMs = backup.lastConnectedEpochMs.coerceAtLeast(0L),
+                firstSeenEpochMs = backup.lastConnectedEpochMs.coerceAtLeast(0L),
                 assignedPresetId = backup.assignedPresetId,
                 matchedAutoEqModel = backup.matchedAutoEqModel,
                 matchedAutoEqSource = backup.matchedAutoEqSource,
@@ -343,13 +442,16 @@ class BackupManager @Inject constructor(
     }
 
     private suspend fun restorePresets(presets: List<DevicePresetBackup>, strategy: RestoreStrategy): Int {
+        if (strategy == RestoreStrategy.REPLACE) {
+            audioDeviceDao.clearAllPresets()
+        }
         if (presets.isEmpty()) return 0
         presets.forEach { backup ->
             val entity = DevicePresetEntity(
                 presetId = backup.presetId,
                 name = backup.name,
                 deviceId = backup.deviceId,
-                preampDb = backup.preampDb,
+                preampDb = backup.preampDb.takeIf { it.isFinite() }?.coerceIn(-30f, 30f) ?: 0f,
                 bandsJson = backup.bandsJson,
                 isAutoEq = backup.isAutoEq,
                 autoEqModel = backup.autoEqModel,
