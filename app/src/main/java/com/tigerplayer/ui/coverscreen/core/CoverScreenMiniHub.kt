@@ -363,25 +363,14 @@ fun CoverScreenMiniHub(
                 horizontalArrangement = Arrangement.SpaceEvenly,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                // Left Panel: Dynamic Visualizer Arena
+                // Left Panel: Open Visualizer Arena exposing the single background FluidVortexView
+                // (avoids mounting a second GLSurfaceView against the shared @Singleton FluidRenderer)
                 Box(
                     modifier = Modifier
                         .weight(1f)
                         .fillMaxHeight(),
                     contentAlignment = Alignment.Center
-                ) {
-                    AndroidView(
-                        factory = { ctx ->
-                            FluidVortexView(ctx).apply {
-                                setFluidRenderer(playerViewModel.fluidRenderer)
-                            }
-                        },
-                        update = { view ->
-                            view.setRenderingActive(isRenderingActive)
-                        },
-                        modifier = Modifier.fillMaxSize()
-                    )
-                }
+                ) {}
 
                 // Right Panel: Core Player Controls & Lyrics
                 AnimatedVisibility(
