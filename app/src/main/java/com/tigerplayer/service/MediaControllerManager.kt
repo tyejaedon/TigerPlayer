@@ -183,6 +183,7 @@ class MediaControllerManager @Inject constructor(
     private var lastInfiniteAnchorId: String? = null
     private var activeFlowStateMediaId: String? = null
     private var pendingFlowStateFadeIn = false
+    private var flowStateRestoreVolume: Float? = null
     private var isRouteReceiverRegistered = false
     private var routeReceiverRegisteredAtMs = 0L
     private val lastRouteActionHandledAt = mutableMapOf<String, Long>()
@@ -249,6 +250,7 @@ class MediaControllerManager @Inject constructor(
 
         override fun onStop(owner: LifecycleOwner) {
             isAppForeground = false
+            onAppBackgrounded()
         }
 
         override fun onDestroy(owner: LifecycleOwner) {
@@ -266,6 +268,13 @@ class MediaControllerManager @Inject constructor(
         return started > 0L && (elapsedRealtimeProvider() - started) >= CONNECT_TIMEOUT_MS
     }
 
+    internal fun onAppBackgrounded() {
+        positionJob?.cancel()
+        positionJob = null
+        val pos = mediaController?.currentPosition?.takeIf { it >= 0L } ?: return
+        managerScope.launch { playbackPrefs.savePosition(pos) }
+    }
+
     internal fun onAppForegrounded() {
         if (isReleased) return
         val shouldInit = synchronized(connectionLock) {
@@ -275,6 +284,10 @@ class MediaControllerManager @Inject constructor(
         if (shouldInit) {
             Log.i("MediaManager", "App resumed with disconnected controller. Re-initializing...")
             initializeController(resetRetryBudget = true)
+            return
+        }
+        if (mediaController?.isPlaying == true && positionJob?.isActive != true) {
+            startPositionTicker()
         }
     }
 
@@ -346,7 +359,7 @@ class MediaControllerManager @Inject constructor(
             }
             mediaController?.let {
                 it.pause()
-                it.volume = _volume.value
+                it.volume = startVolume
             }
         }
     }
@@ -491,7 +504,11 @@ class MediaControllerManager @Inject constructor(
         _currentPosition.value = controller.currentPosition.coerceAtLeast(0L)
         _shuffleModeEnabled.value = controller.shuffleModeEnabled
         _repeatMode.value = controller.repeatMode
-        controller.volume = _volume.value
+        // Preserve AudioPlayerService's OffloadVolumePolicy preamp attenuation unless the user
+        // explicitly attenuated cover-screen volume below unity.
+        if (_volume.value < 1f) {
+            controller.volume = _volume.value
+        }
         updateCurrentQueuePointer(controller)
         _mediaControllerState.tryEmit(Unit)
 
@@ -696,6 +713,10 @@ class MediaControllerManager @Inject constructor(
 // process death mid-playback doesn't lose the resume point (issue #55).
     private fun startPositionTicker() {
         positionJob?.cancel()
+        if (!isAppForeground) {
+            positionJob = null
+            return
+        }
         positionJob = managerScope.launch {
             var elapsedSinceSave = 0L
             while (isActive) {
@@ -763,7 +784,8 @@ class MediaControllerManager @Inject constructor(
 
         val targetVolume = _volume.value
         val startVolume = controller.volume.coerceIn(0f, targetVolume)
-        val fadeVolume = targetVolume * FLOW_STATE_MIN_VOLUME
+        flowStateRestoreVolume = startVolume
+        val fadeVolume = startVolume * FLOW_STATE_MIN_VOLUME
         val fadeDurationMs = remainingMs.coerceIn(1_400L, flowStateWindowMs)
         val steps = (fadeDurationMs / FLOW_STATE_STEP_MS).coerceAtLeast(1L).toInt()
 
@@ -792,7 +814,7 @@ class MediaControllerManager @Inject constructor(
         flowStateFadeInJob?.cancel()
         flowStateFadeInJob = managerScope.launch {
             val controller = mediaController ?: return@launch
-            val targetVolume = _volume.value
+            val targetVolume = (flowStateRestoreVolume ?: _volume.value).coerceIn(0f, _volume.value)
             val startVolume = controller.volume.coerceIn(0f, targetVolume)
             val steps = (FLOW_STATE_FADE_IN_MS / FLOW_STATE_STEP_MS).coerceAtLeast(1L).toInt()
 
@@ -810,6 +832,7 @@ class MediaControllerManager @Inject constructor(
             mediaController?.takeIf { it.currentMediaItem?.mediaId == targetId }?.let {
                 it.volume = targetVolume
             }
+            flowStateRestoreVolume = null
             pendingFlowStateFadeIn = false
         }
     }
@@ -886,6 +909,8 @@ class MediaControllerManager @Inject constructor(
     }
 
     private fun resetFlowStatePipeline(restoreFullVolume: Boolean) {
+        val hadActiveFade = flowStateFadeOutJob != null || flowStateFadeInJob != null || pendingFlowStateFadeIn
+        val restoreVolume = flowStateRestoreVolume ?: _volume.value
         flowStateFadeOutJob?.cancel()
         flowStateFadeInJob?.cancel()
 
@@ -894,9 +919,10 @@ class MediaControllerManager @Inject constructor(
 
         activeFlowStateMediaId = null
         pendingFlowStateFadeIn = false
+        flowStateRestoreVolume = null
 
-        if (restoreFullVolume) {
-            mediaController?.volume = _volume.value
+        if (restoreFullVolume && hadActiveFade) {
+            mediaController?.volume = restoreVolume.coerceIn(0f, _volume.value)
         }
     }
 
@@ -1491,7 +1517,14 @@ class MediaControllerManager @Inject constructor(
             }
         }
         if (activeController != null) {
-            action(activeController)
+            val mainLooper = Looper.getMainLooper()
+            if (mainLooper == null || Looper.myLooper() == mainLooper) {
+                action(activeController)
+            } else {
+                managerScope.launch {
+                    mediaController?.takeIf { it.isConnected }?.let(action)
+                }
+            }
             return
         }
         Log.w("MediaManager", "Controller missing or disconnected. Queueing action and re-initializing...")

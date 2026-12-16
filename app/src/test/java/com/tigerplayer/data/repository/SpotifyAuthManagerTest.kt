@@ -10,7 +10,11 @@ import io.mockk.mockk
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
 import okhttp3.MediaType.Companion.toMediaTypeOrNull
@@ -306,5 +310,25 @@ class SpotifyAuthManagerTest {
         assertFalse(sut.isTokenExpired(now - 3_600_000L))
         // But it is expired once elapsed time exceeds 2h minus the 5-minute buffer.
         assertTrue(sut.isTokenExpired(now - 7_200_000L))
+    }
+
+    @Test
+    fun `concurrent getValidToken calls on expired token only invoke refreshToken once`() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        every { spotifyPrefs.accessToken } returns flowOf("expired-token")
+        every { spotifyPrefs.tokenTimestamp } returns flowOf(1L)
+        every { spotifyPrefs.refreshToken } returns flowOf("refresh-1")
+        every { spotifyPrefs.grantedScope } returns flowOf("streaming")
+        val sut = SpotifyAuthManager(spotifyPrefs, spotifyAuthApi, dispatcher)
+
+        coEvery { spotifyAuthApi.refreshToken(any(), any(), refreshToken = "refresh-1") } coAnswers {
+            delay(50)
+            Response.success(tokenResponse("fresh-token", expiresIn = 3600, refreshToken = "refresh-2"))
+        }
+
+        val tokens = (1..5).map { async { sut.getValidToken() } }.awaitAll()
+
+        assertTrue(tokens.all { it == "fresh-token" })
+        coVerify(exactly = 1) { spotifyAuthApi.refreshToken(any(), any(), refreshToken = "refresh-1") }
     }
 }

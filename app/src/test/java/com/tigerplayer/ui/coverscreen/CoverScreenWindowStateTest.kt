@@ -1,7 +1,14 @@
 package com.tigerplayer.ui.coverscreen
 
+import android.view.Display
+import androidx.window.layout.FoldingFeature
+import androidx.window.layout.WindowLayoutInfo
+import io.mockk.every
+import io.mockk.mockk
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -162,5 +169,55 @@ class CoverScreenWindowStateTest {
                 imeBottomDp = 160
             )
         )
+    }
+
+    @Test
+    fun `isSecondaryDisplayIdentity rejects default, invalid, presentation, and DeX or external displays`() {
+        assertFalse(isSecondaryDisplayIdentity(Display.DEFAULT_DISPLAY))
+        assertFalse(isSecondaryDisplayIdentity(Display.INVALID_DISPLAY))
+        assertFalse(isSecondaryDisplayIdentity(null))
+
+        // Genuine built-in secondary cover screen (e.g. displayId = 1, Built-in Screen)
+        assertTrue(isSecondaryDisplayIdentity(displayId = 1, displayFlags = 0, displayName = "Built-in Screen"))
+
+        // Presentation flag (HDMI / Miracast / USB-C monitor / DeX) must not trigger cover UI
+        assertFalse(
+            isSecondaryDisplayIdentity(
+                displayId = 2,
+                displayFlags = Display.FLAG_PRESENTATION,
+                displayName = "Built-in Screen"
+            )
+        )
+
+        // Named external / desktop / DeX displays must not trigger cover UI even without flag
+        assertFalse(isSecondaryDisplayIdentity(displayId = 2, displayFlags = 0, displayName = "Samsung DeX"))
+        assertFalse(isSecondaryDisplayIdentity(displayId = 2, displayFlags = 0, displayName = "HDMI External Monitor"))
+        assertFalse(isSecondaryDisplayIdentity(displayId = 3, displayFlags = 0, displayName = "Wireless Cast Display"))
+    }
+
+    @Test
+    fun `resolveSeparatingHingeFeature inspects FoldingFeature orientation`() {
+        val nonSeparating = mockk<FoldingFeature> {
+            every { isSeparating } returns false
+            every { orientation } returns FoldingFeature.Orientation.HORIZONTAL
+        }
+        val horizontalHinge = mockk<FoldingFeature> {
+            every { isSeparating } returns true
+            every { orientation } returns FoldingFeature.Orientation.HORIZONTAL
+        }
+        val verticalHinge = mockk<FoldingFeature> {
+            every { isSeparating } returns true
+            every { orientation } returns FoldingFeature.Orientation.VERTICAL
+        }
+
+        assertNull(resolveSeparatingHingeFeature(WindowLayoutInfo(listOf(nonSeparating))))
+
+        val resolvedHorizontal = resolveSeparatingHingeFeature(WindowLayoutInfo(listOf(horizontalHinge)))
+        assertNotNull(resolvedHorizontal)
+        assertEquals(FoldingFeature.Orientation.HORIZONTAL, resolvedHorizontal?.orientation)
+
+        val resolvedVertical = resolveSeparatingHingeFeature(WindowLayoutInfo(listOf(verticalHinge)))
+        assertNotNull(resolvedVertical)
+        assertEquals(FoldingFeature.Orientation.VERTICAL, resolvedVertical?.orientation)
     }
 }

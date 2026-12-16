@@ -62,7 +62,7 @@ internal class MonoBiquad {
         b1 = rawB1 / rawA0
         b2 = rawB2 / rawA0
         a1 = rawA1 / rawA0
-        a2 = (-2f * cosW) / rawA0
+        a2 = (1f - alpha) / rawA0
     }
 
     /**
