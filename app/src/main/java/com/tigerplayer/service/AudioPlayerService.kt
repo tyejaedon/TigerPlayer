@@ -47,7 +47,6 @@ import androidx.media3.session.MediaSession
 import androidx.media3.session.SessionCommand
 import androidx.media3.session.SessionError
 import androidx.media3.session.SessionResult
-import coil.imageLoader
 import com.google.common.collect.ImmutableList
 import com.google.common.util.concurrent.SettableFuture
 import com.tigerplayer.BuildConfig
@@ -74,6 +73,7 @@ import com.google.common.util.concurrent.ListenableFuture
 import dagger.hilt.android.AndroidEntryPoint
 import java.io.IOException
 import javax.inject.Inject
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -114,7 +114,6 @@ class AudioPlayerService : MediaLibraryService() {
     private lateinit var player: ExoPlayer
 
     @Inject lateinit var adaptiveDspEngine: AdaptiveDspEngine
-    @Inject lateinit var fftProcessor: FftProcessor
     @Inject lateinit var waveformCaptureProcessor: WaveformCaptureProcessor
     @Inject lateinit var playbackPrefs: PlaybackPrefs
     @Inject lateinit var settingsDataStore: SettingsDataStore
@@ -153,6 +152,8 @@ class AudioPlayerService : MediaLibraryService() {
 
     /** Set before `player.release()` so a cancelled fade does not touch a released player. */
     private var isPlayerReleased = false
+    private var codecErrorRetryCount = 0
+    private var codecErrorRetryJob: Job? = null
 
     private var platformAudioAttributes: android.media.AudioAttributes? = null
     private var lastDirectOutputDecision: DirectOutputDecision? = null
@@ -190,6 +191,10 @@ class AudioPlayerService : MediaLibraryService() {
 
         /** Lets the A2DP / HAL buffers drain before the sink is reconfigured. */
         private val SINK_DRAIN_DELAY = 350.milliseconds
+
+        /** Bounded MediaCodec error recovery retry budget & linear backoff base. */
+        private const val MAX_CODEC_ERROR_RETRIES = 2
+        private const val CODEC_RETRY_BASE_DELAY_MS = 400L
     }
 
     private data class AudioReactiveHapticProfileConfig(
@@ -287,7 +292,7 @@ class AudioPlayerService : MediaLibraryService() {
             .setLoadControl(loadControl)
             .setAudioAttributes(audioAttributes, true)
             .setHandleAudioBecomingNoisy(true)
-            .setWakeMode(C.WAKE_MODE_LOCAL)
+            .setWakeMode(C.WAKE_MODE_NETWORK)
             .build()
 
         if (initialDecision.requestDirectPcm && initialRoute.second != null) {
@@ -421,9 +426,38 @@ class AudioPlayerService : MediaLibraryService() {
                 if (error.errorCode == androidx.media3.common.PlaybackException.ERROR_CODE_DECODER_INIT_FAILED ||
                     error.errorCode == androidx.media3.common.PlaybackException.ERROR_CODE_DECODING_FAILED ||
                     error.cause is android.media.MediaCodec.CodecException) {
-                    Log.e("AudioPlayerService", "MediaCodec error, preparing to recover", error)
-                    player.prepare()
-                    player.play()
+                    if (codecErrorRetryCount >= MAX_CODEC_ERROR_RETRIES) {
+                        Log.e(
+                            TAG,
+                            "MediaCodec error retry budget exhausted ($MAX_CODEC_ERROR_RETRIES attempts); halting automatic recovery",
+                            error
+                        )
+                        return
+                    }
+                    codecErrorRetryCount++
+                    val attempt = codecErrorRetryCount
+                    val backoffMs = CODEC_RETRY_BASE_DELAY_MS * attempt
+                    Log.e(
+                        TAG,
+                        "MediaCodec error (attempt $attempt/$MAX_CODEC_ERROR_RETRIES); retrying in ${backoffMs}ms",
+                        error
+                    )
+                    codecErrorRetryJob?.cancel()
+                    codecErrorRetryJob = serviceScope.launch {
+                        delay(backoffMs.milliseconds)
+                        if (!isPlayerReleased) {
+                            player.prepare()
+                            player.play()
+                        }
+                    }
+                }
+            }
+
+            override fun onPlaybackStateChanged(playbackState: Int) {
+                if (playbackState == Player.STATE_READY) {
+                    codecErrorRetryCount = 0
+                    codecErrorRetryJob?.cancel()
+                    codecErrorRetryJob = null
                 }
             }
 
@@ -433,6 +467,9 @@ class AudioPlayerService : MediaLibraryService() {
                 updateReplayGainForMediaItem(player.currentMediaItem)
             }
             override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
+                codecErrorRetryCount = 0
+                codecErrorRetryJob?.cancel()
+                codecErrorRetryJob = null
                 updateReplayGainForMediaItem(mediaItem)
             }
             override fun onTracksChanged(tracks: androidx.media3.common.Tracks) {
@@ -442,6 +479,9 @@ class AudioPlayerService : MediaLibraryService() {
                         codec = codecLabelFor(audioMime),
                         isLossless = isLosslessMimeType(audioMime)
                     )
+                }
+                (getSystemService(Context.AUDIO_SERVICE) as? AudioManager)?.let { audioManager ->
+                    reevaluateDirectOutputRoute(audioManager)
                 }
             }
             override fun onMetadata(metadata: Metadata) {
@@ -1316,6 +1356,8 @@ class AudioPlayerService : MediaLibraryService() {
         // cancelling the scope resumes it into its terminal-volume restore. Touching a released
         // player there would crash on teardown (issue #53).
         isPlayerReleased = true
+        codecErrorRetryJob?.cancel()
+        codecErrorRetryJob = null
         offloadTransitionJob?.cancel()
         offloadTransitionJob = null
         audioDeviceCallback?.let { callback ->
@@ -1330,7 +1372,6 @@ class AudioPlayerService : MediaLibraryService() {
             release()
             mediaSession = null
         }
-        imageLoader.memoryCache?.clear()
         serviceScope.cancel()
         super.onDestroy()
     }
@@ -1342,6 +1383,9 @@ class AudioPlayerService : MediaLibraryService() {
                 withContext(Dispatchers.IO) {
                     block()
                 }
+            } catch (ce: CancellationException) {
+                future.cancel(false)
+                throw ce
             } catch (e: Throwable) {
                 future.setException(e)
                 return@launch
