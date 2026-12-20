@@ -33,7 +33,7 @@ navigationCompose = "2.10.2"
 playServicesLocation = "21.4.0"
 
 # Dependencies
-hilt = "2.60.1"
+hilt = "2.61"
 hiltNavigation = "1.4.0"
 media3 = "1.11.1"
 retrofit = "3.0.0"
