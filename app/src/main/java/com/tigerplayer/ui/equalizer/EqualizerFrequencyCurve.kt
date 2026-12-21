@@ -4,12 +4,14 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
@@ -18,6 +20,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import com.tigerplayer.engine.AudioReactiveFrame
 import com.tigerplayer.ui.theme.TigerCyberCyan
@@ -53,6 +56,40 @@ fun EqualizerFrequencyCurve(
     val currentBands by rememberUpdatedState(bands)
     val currentOnNodeDragged by rememberUpdatedState(onNodeDragged)
     val currentOnBandSelected by rememberUpdatedState(onBandSelected)
+
+    val onSurface = MaterialTheme.colorScheme.onSurface
+    val gridColor = remember(onSurface) { onSurface.copy(alpha = 0.08f) }
+    val centerLineColor = remember(onSurface) { onSurface.copy(alpha = 0.22f) }
+
+    val density = LocalDensity.current
+    val curveStroke = remember(density) {
+        Stroke(
+            width = with(density) { 3.dp.toPx() },
+            cap = StrokeCap.Round,
+            join = StrokeJoin.Round
+        )
+    }
+
+    val curveFillColors = remember(curveColor) {
+        listOf(
+            curveColor.copy(alpha = 0.22f),
+            curveColor.copy(alpha = 0.03f),
+            Color.Transparent
+        )
+    }
+    val spectrumBarColors = remember(curveColor) {
+        listOf(
+            curveColor.copy(alpha = 0.25f),
+            curveColor.copy(alpha = 0.05f)
+        )
+    }
+    val brushCache = remember(curveColor) {
+        object {
+            var height = -1f
+            var curveFill: Brush? = null
+            var spectrumBar: Brush? = null
+        }
+    }
 
     // Pre-allocate paths and effects to avoid per-frame GC allocations during dragging
     val curvePath = remember { Path() }
@@ -146,27 +183,37 @@ fun EqualizerFrequencyCurve(
 
         if (w <= 0f || h <= 0f) return@Canvas
 
+        if (brushCache.height != h) {
+            brushCache.height = h
+            brushCache.curveFill = Brush.verticalGradient(
+                colors = curveFillColors,
+                startY = 0f,
+                endY = h
+            )
+            brushCache.spectrumBar = Brush.verticalGradient(
+                colors = spectrumBarColors,
+                startY = h * 0.3f,
+                endY = h
+            )
+        }
+        val activeCurveFillBrush = brushCache.curveFill!!
+        val activeSpectrumBarBrush = brushCache.spectrumBar!!
+
         // 0. Render Real-Time Spectrum Analyzer Bars in Background
         audioFrame?.let { frame ->
             val bandsCount = frame.spectralBands.size
             if (bandsCount > 0) {
                 val barWidth = w / (bandsCount * 2f)
-                frame.spectralBands.forEachIndexed { i, energy ->
+                for (i in 0 until bandsCount) {
+                    val energy = frame.spectralBands[i]
                     val bandCenterPx = ((i + 0.5f) / bandsCount) * w
                     val barHeight = energy.coerceIn(0f, 1f) * (h * 0.7f)
                     val left = bandCenterPx - (barWidth / 2f)
                     val top = h - barHeight
                     drawRect(
-                        brush = Brush.verticalGradient(
-                            colors = listOf(
-                                curveColor.copy(alpha = 0.25f),
-                                curveColor.copy(alpha = 0.05f)
-                            ),
-                            startY = top,
-                            endY = h
-                        ),
+                        brush = activeSpectrumBarBrush,
                         topLeft = Offset(left, top),
-                        size = androidx.compose.ui.geometry.Size(barWidth, barHeight)
+                        size = Size(barWidth, barHeight)
                     )
                 }
             }
@@ -174,9 +221,6 @@ fun EqualizerFrequencyCurve(
 
         // 1. Draw Grid Lines
         if (showGrid) {
-            val gridColor = Color.White.copy(alpha = 0.08f)
-            val centerLineColor = Color.White.copy(alpha = 0.22f)
-
             // Horizontal Decibel lines: +12dB, +6dB, 0dB, -6dB, -12dB
             dbSteps.forEach { db ->
                 val y = (0.5f - (db / 30f)) * h
@@ -239,26 +283,14 @@ fun EqualizerFrequencyCurve(
             // Subtle gradient fill under curve
             drawPath(
                 path = fillPath,
-                brush = Brush.verticalGradient(
-                    colors = listOf(
-                        curveColor.copy(alpha = 0.22f),
-                        curveColor.copy(alpha = 0.03f),
-                        Color.Transparent
-                    ),
-                    startY = 0f,
-                    endY = h
-                )
+                brush = activeCurveFillBrush
             )
 
             // Neon stroke
             drawPath(
                 path = curvePath,
                 color = curveColor,
-                style = Stroke(
-                    width = 3.dp.toPx(),
-                    cap = StrokeCap.Round,
-                    join = StrokeJoin.Round
-                )
+                style = curveStroke
             )
         }
 
