@@ -42,70 +42,82 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.LibraryMusic
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.rounded.Bedtime
+import android.os.Build
+import android.view.WindowManager
+import android.widget.Toast
+import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Favorite
+import androidx.compose.material.icons.rounded.FavoriteBorder
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Speed
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.draw.scale
-import com.tigerplayer.ui.theme.TigerNeonRed
-import com.tigerplayer.ui.theme.glassEffect
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.launch
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.scale
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import androidx.compose.ui.window.DialogWindowProvider
 import coil.compose.AsyncImage
 import com.tigerplayer.R
 import com.tigerplayer.data.model.AudioTrack
 import com.tigerplayer.data.model.Lyrics
 import com.tigerplayer.data.model.Playlist
+import com.tigerplayer.engine.SleepTimerMode
 import com.tigerplayer.engine.SleepTimerState
 import com.tigerplayer.ui.player.LyricsDisplay
 import com.tigerplayer.ui.player.PlaybackRateDialog
 import com.tigerplayer.ui.player.SleepTimerSheet
-import android.widget.Toast
-import androidx.compose.foundation.layout.defaultMinSize
-import androidx.compose.material.icons.rounded.FavoriteBorder
-import androidx.compose.material3.minimumInteractiveComponentSize
-import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.semantics.stateDescription
-import androidx.compose.ui.semantics.semantics
-import com.tigerplayer.ui.library.SongOptionsSheet
+import com.tigerplayer.ui.theme.TigerCyberCyan
 import com.tigerplayer.ui.theme.TigerNeonOrange
+import com.tigerplayer.ui.theme.TigerNeonRed
+import com.tigerplayer.ui.theme.glassEffect
+import java.util.Locale
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
 
 /**
  * Calculates the minimum vertical height required to comfortably display at least one full line
@@ -458,30 +470,25 @@ internal fun CoverScreenTrackDashboard(
     val effectiveToggleLike: () -> Unit = onToggleLike ?: onDoubleTapAlbumArt
 
     if (showOptionsSheet && track != null) {
-        SongOptionsSheet(
+        CoverScreenPlayerOptionsSheet(
             track = track,
-            playlists = playlists,
-            iconTintOverride = Color.White,
-            showPlayNext = false,
-            showAddToQueue = onAddToQueue != null,
-            showGoToAlbum = onGoToAlbum != null,
+            playbackSpeed = playbackSpeed,
+            sleepTimerState = sleepTimerState,
             onDismiss = { showOptionsSheet = false },
-            onPlayNext = {},
-            onAddToQueue = { onAddToQueue?.invoke() },
-            onAddToPlaylist = { playlistId -> onAddToPlaylist?.invoke(playlistId) },
-            onGoToAlbum = { albumName -> onGoToAlbum?.invoke(albumName) },
             onToggleLike = effectiveToggleLike,
+            onAddToQueue = if (onAddToQueue != null) ({
+                onAddToQueue()
+                Toast.makeText(context, "${track.title} added to queue", Toast.LENGTH_SHORT).show()
+            }) else null,
+            onShowPlaylistSelector = { showPlaylistSelector = true },
+            onGoToAlbum = if (onGoToAlbum != null && track.album.isNotBlank() && !track.album.contains("Unknown", ignoreCase = true)) {
+                { onGoToAlbum(track.album) }
+            } else null,
+            onEditTags = if (track.isLocal && !track.isRemote) ({ showTagEditor = true }) else null,
             onOpenQueue = onOpenQueue,
             onOpenPlaybackSpeed = { showPlaybackRateDialog = true },
             onOpenSleepTimer = { showSleepTimerSheet = true },
-            onOpenPlaybackSettings = onOpenPlaybackSettings,
-            onEditTags = if (track.isLocal && !track.isRemote) ({ showTagEditor = true }) else null,
-            onQueueAdded = { added ->
-                Toast.makeText(context, "${added.title} added to queue", Toast.LENGTH_SHORT).show()
-            },
-            onPlaylistAdded = { song, playlist ->
-                Toast.makeText(context, "${song.title} added to ${playlist.name}", Toast.LENGTH_SHORT).show()
-            }
+            onOpenPlaybackSettings = onOpenPlaybackSettings
         )
     }
 
@@ -598,12 +605,30 @@ internal fun CoverScreenTrackHeader(
                     .size(36.dp)
                     .testTag(CoverScreenTestTags.TRACK_OPTIONS_OPEN)
             ) {
-                Icon(
-                    imageVector = Icons.Filled.MoreVert,
-                    contentDescription = "Track options",
-                    tint = Color.White.copy(alpha = if (track != null) 0.9f else 0.4f),
-                    modifier = Modifier.size(20.dp)
-                )
+                Box(
+                    modifier = Modifier
+                        .size(32.dp)
+                        .clip(CircleShape)
+                        .background(Color.White.copy(alpha = if (track != null) 0.10f else 0.04f))
+                        .border(
+                            width = 0.75.dp,
+                            brush = Brush.verticalGradient(
+                                listOf(
+                                    Color.White.copy(alpha = if (track != null) 0.30f else 0.10f),
+                                    Color.White.copy(alpha = 0.08f)
+                                )
+                            ),
+                            shape = CircleShape
+                        ),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.MoreVert,
+                        contentDescription = "Track options",
+                        tint = Color.White.copy(alpha = if (track != null) 0.94f else 0.4f),
+                        modifier = Modifier.size(18.dp)
+                    )
+                }
             }
         } else {
             Spacer(modifier = Modifier.size(36.dp))
@@ -663,183 +688,415 @@ internal fun CoverScreenTrackHeader(
     }
 }
 
-@Composable
-internal fun CoverScreenTrackOverflowMenu(
-    canEditTags: Boolean = false,
-    onOpenQueue: () -> Unit,
-    onOpenPlaybackSettings: () -> Unit,
-    onShowPlaylistSelector: () -> Unit,
-    onShowPlaybackRateDialog: () -> Unit,
-    onShowSleepTimerSheet: () -> Unit,
-    onEditTags: () -> Unit = {},
-    modifier: Modifier = Modifier
-) {
-    var showOverflowMenu by remember { mutableStateOf(false) }
+private val GlassSheetShape = RoundedCornerShape(26.dp)
+private val GlassCardBaseColor = Color(0xFF10131C).copy(alpha = 0.80f)
+private val GlassCardSheenBrush = Brush.verticalGradient(
+    colors = listOf(
+        Color.White.copy(alpha = 0.14f),
+        Color.White.copy(alpha = 0.05f),
+        Color.Transparent,
+        Color.Black.copy(alpha = 0.18f)
+    )
+)
+private val GlassCardRimBrush = Brush.verticalGradient(
+    colors = listOf(
+        Color.White.copy(alpha = 0.40f),
+        Color.White.copy(alpha = 0.16f),
+        Color.White.copy(alpha = 0.05f)
+    )
+)
 
-    Box(modifier = modifier) {
-        IconButton(
-            onClick = { showOverflowMenu = true },
-            modifier = Modifier
-                .size(32.dp)
-                .testTag(CoverScreenTestTags.queueTrack("open"))
-        ) {
-            Icon(
-                imageVector = Icons.Filled.MoreVert,
-                contentDescription = "Track options",
-                tint = Color.White.copy(alpha = 0.85f),
-                modifier = Modifier.size(20.dp)
-            )
+internal fun formatPlaybackSpeedBadge(speed: Float): String {
+    val safeSpeed = if (speed.isFinite() && speed > 0f) speed else 1f
+    val numeric = if (kotlin.math.abs(safeSpeed - safeSpeed.toInt()) < 0.01f) {
+        String.format(Locale.US, "%.1f", safeSpeed)
+    } else {
+        String.format(Locale.US, "%.2f", safeSpeed).trimEnd('0').trimEnd('.')
+    }
+    return "${numeric}×"
+}
+
+internal fun formatSleepTimerBadge(state: SleepTimerState?): String? {
+    if (state == null || state.mode == SleepTimerMode.OFF) return null
+    return when (state.mode) {
+        SleepTimerMode.DURATION -> {
+            val mins = ((state.remainingMs + 59_999L) / 60_000L).coerceAtLeast(1L)
+            "${mins}m"
+        }
+        SleepTimerMode.END_OF_TRACK -> "Track"
+        SleepTimerMode.END_OF_QUEUE -> "Queue"
+        SleepTimerMode.OFF -> null
+    }
+}
+
+@Composable
+internal fun CoverScreenPlayerOptionsSheet(
+    track: AudioTrack,
+    playbackSpeed: Float = 1f,
+    sleepTimerState: SleepTimerState? = null,
+    onDismiss: () -> Unit,
+    onToggleLike: () -> Unit,
+    onAddToQueue: (() -> Unit)? = null,
+    onShowPlaylistSelector: () -> Unit,
+    onGoToAlbum: (() -> Unit)? = null,
+    onEditTags: (() -> Unit)? = null,
+    onOpenQueue: () -> Unit,
+    onOpenPlaybackSpeed: () -> Unit,
+    onOpenSleepTimer: () -> Unit,
+    onOpenPlaybackSettings: () -> Unit
+) {
+    val isLiked = track.isLiked
+    val speedBadge = remember(playbackSpeed) { formatPlaybackSpeedBadge(playbackSpeed) }
+    val sleepBadge = remember(sleepTimerState) { formatSleepTimerBadge(sleepTimerState) }
+    val isSpeedCustom = kotlin.math.abs(playbackSpeed - 1f) > 0.01f
+
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(
+            usePlatformDefaultWidth = false,
+            decorFitsSystemWindows = false
+        )
+    ) {
+        // Apply live GPU blur strictly behind the dialog window on Android 12+
+        // so foreground glass edges, icons, and text stay 100% razor-sharp.
+        val dialogWindow = (LocalView.current.parent as? DialogWindowProvider)?.window
+        SideEffect {
+            if (dialogWindow != null) {
+                runCatching {
+                    dialogWindow.setDimAmount(0.46f)
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                        dialogWindow.addFlags(WindowManager.LayoutParams.FLAG_BLUR_BEHIND)
+                        dialogWindow.attributes = dialogWindow.attributes.apply {
+                            blurBehindRadius = 32
+                        }
+                    }
+                }
+            }
         }
 
-        DropdownMenu(
-            expanded = showOverflowMenu,
-            onDismissRequest = { showOverflowMenu = false },
-            modifier = Modifier.glassEffect(RoundedCornerShape(18.dp), isOpaque = true),
-            containerColor = Color.Transparent
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .clickable(onClick = onDismiss)
+                .padding(horizontal = 12.dp, vertical = 14.dp),
+            contentAlignment = Alignment.BottomCenter
         ) {
-            DropdownMenuItem(
-                text = {
-                    Text(
-                        text = "Add to playlist",
-                        color = Color.White,
-                        style = MaterialTheme.typography.bodyMedium,
-                        fontWeight = FontWeight.Medium
+            Surface(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(max = 420.dp)
+                    .clip(GlassSheetShape)
+                    .background(GlassCardBaseColor)
+                    .background(GlassCardSheenBrush)
+                    .border(width = 1.dp, brush = GlassCardRimBrush, shape = GlassSheetShape)
+                    .pointerInput(Unit) { detectTapGestures(onTap = {}) }
+                    .testTag("cover_player_options_sheet"),
+                shape = GlassSheetShape,
+                color = Color.Transparent,
+                contentColor = Color.White,
+                shadowElevation = 0.dp
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .verticalScroll(rememberScrollState())
+                        .padding(horizontal = 14.dp, vertical = 12.dp)
+                ) {
+                    // Subtle glass grabber pill
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.CenterHorizontally)
+                            .padding(bottom = 10.dp)
+                            .size(width = 36.dp, height = 3.5.dp)
+                            .clip(CircleShape)
+                            .background(Color.White.copy(alpha = 0.28f))
                     )
-                },
-                leadingIcon = {
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Rounded.PlaylistAdd,
-                        contentDescription = null,
-                        tint = TigerNeonOrange,
-                        modifier = Modifier.size(18.dp)
-                    )
-                },
-                onClick = {
-                    showOverflowMenu = false
-                    onShowPlaylistSelector()
-                },
-                modifier = Modifier.testTag("cover_track_menu_add_playlist")
-            )
 
-            DropdownMenuItem(
-                text = {
-                    Text(
-                        text = "Open queue",
-                        color = Color.White,
-                        style = MaterialTheme.typography.bodyMedium,
-                        fontWeight = FontWeight.Medium
-                    )
-                },
-                leadingIcon = {
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Filled.QueueMusic,
-                        contentDescription = null,
-                        tint = Color.White.copy(alpha = 0.85f),
-                        modifier = Modifier.size(18.dp)
-                    )
-                },
-                onClick = {
-                    showOverflowMenu = false
-                    onOpenQueue()
-                },
-                modifier = Modifier.testTag("cover_track_menu_open_queue")
-            )
-
-            DropdownMenuItem(
-                text = {
-                    Text(
-                        text = "Playback speed",
-                        color = Color.White,
-                        style = MaterialTheme.typography.bodyMedium,
-                        fontWeight = FontWeight.Medium
-                    )
-                },
-                leadingIcon = {
-                    Icon(
-                        imageVector = Icons.Rounded.Speed,
-                        contentDescription = null,
-                        tint = Color(0xFF4FC3F7),
-                        modifier = Modifier.size(18.dp)
-                    )
-                },
-                onClick = {
-                    showOverflowMenu = false
-                    onShowPlaybackRateDialog()
-                },
-                modifier = Modifier.testTag("cover_track_menu_playback_speed")
-            )
-
-            DropdownMenuItem(
-                text = {
-                    Text(
-                        text = "Settings",
-                        color = Color.White,
-                        style = MaterialTheme.typography.bodyMedium,
-                        fontWeight = FontWeight.Medium
-                    )
-                },
-                leadingIcon = {
-                    Icon(
-                        imageVector = Icons.Rounded.Settings,
-                        contentDescription = null,
-                        tint = Color.White.copy(alpha = 0.85f),
-                        modifier = Modifier.size(18.dp)
-                    )
-                },
-                onClick = {
-                    showOverflowMenu = false
-                    onOpenPlaybackSettings()
-                },
-                modifier = Modifier.testTag("cover_track_menu_settings")
-            )
-
-            DropdownMenuItem(
-                text = {
-                    Text(
-                        text = "Sleep timer",
-                        color = Color.White,
-                        style = MaterialTheme.typography.bodyMedium,
-                        fontWeight = FontWeight.Medium
-                    )
-                },
-                leadingIcon = {
-                    Icon(
-                        imageVector = Icons.Rounded.Bedtime,
-                        contentDescription = null,
-                        tint = Color(0xFFFFD54F),
-                        modifier = Modifier.size(18.dp)
-                    )
-                },
-                onClick = {
-                    showOverflowMenu = false
-                    onShowSleepTimerSheet()
-                },
-                modifier = Modifier.testTag("cover_track_menu_sleep_timer")
-            )
-
-            if (canEditTags) {
-                DropdownMenuItem(
-                    text = {
-                        Text(
-                            text = "Edit tags",
-                            color = Color.White,
-                            style = MaterialTheme.typography.bodyMedium,
-                            fontWeight = FontWeight.Medium
+                    // Track Header
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 2.dp, vertical = 2.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        AsyncImage(
+                            model = track.artworkUri,
+                            contentDescription = track.title,
+                            contentScale = ContentScale.Crop,
+                            fallback = painterResource(R.drawable.ic_tiger_logo),
+                            modifier = Modifier
+                                .size(44.dp)
+                                .clip(RoundedCornerShape(12.dp))
+                                .border(0.75.dp, Color.White.copy(alpha = 0.24f), RoundedCornerShape(12.dp))
                         )
-                    },
-                    leadingIcon = {
-                        Icon(
-                            imageVector = Icons.Rounded.Edit,
-                            contentDescription = null,
-                            tint = Color(0xFF4FC3F7),
-                            modifier = Modifier.size(18.dp)
+                        Spacer(modifier = Modifier.width(12.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = track.title,
+                                color = Color.White,
+                                fontSize = 15.sp,
+                                lineHeight = 20.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                letterSpacing = 0.sp,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            Text(
+                                text = track.artist.uppercase(Locale.getDefault()),
+                                color = Color.White.copy(alpha = 0.68f),
+                                fontSize = 12.sp,
+                                lineHeight = 16.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                letterSpacing = 0.7.sp,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                        Spacer(modifier = Modifier.width(8.dp))
+                        IconButton(
+                            onClick = onDismiss,
+                            modifier = Modifier
+                                .defaultMinSize(minWidth = 44.dp, minHeight = 44.dp)
+                                .minimumInteractiveComponentSize()
+                                .size(36.dp)
+                                .testTag("cover_player_options_close")
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(30.dp)
+                                    .clip(CircleShape)
+                                    .background(Color.White.copy(alpha = 0.10f))
+                                    .border(0.75.dp, Color.White.copy(alpha = 0.22f), CircleShape),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Filled.Close,
+                                    contentDescription = "Close options",
+                                    tint = Color.White.copy(alpha = 0.90f),
+                                    modifier = Modifier.size(16.dp)
+                                )
+                            }
+                        }
+                    }
+
+                    HorizontalDivider(
+                        modifier = Modifier.padding(vertical = 10.dp),
+                        thickness = 0.5.dp,
+                        color = Color.White.copy(alpha = 0.12f)
+                    )
+
+                    GlassSectionLabel(text = "TRACK")
+
+                    GlassOptionRow(
+                        icon = if (isLiked) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
+                        label = if (isLiked) "Remove from Favorites" else "Add to Favorites",
+                        accentColor = if (isLiked) TigerNeonRed else Color.White,
+                        iconTint = if (isLiked) TigerNeonRed else Color.White.copy(alpha = 0.94f),
+                        testTag = "cover_track_menu_toggle_like",
+                        onClick = {
+                            onToggleLike()
+                            onDismiss()
+                        }
+                    )
+
+                    if (onAddToQueue != null) {
+                        GlassOptionRow(
+                            icon = Icons.AutoMirrored.Filled.QueueMusic,
+                            label = "Add to Queue",
+                            accentColor = TigerCyberCyan,
+                            testTag = "cover_track_menu_add_queue",
+                            onClick = {
+                                onAddToQueue()
+                                onDismiss()
+                            }
                         )
-                    },
-                    onClick = {
-                        showOverflowMenu = false
-                        onEditTags()
-                    },
-                    modifier = Modifier.testTag("cover_track_menu_edit_tags")
+                    }
+
+                    GlassOptionRow(
+                        icon = Icons.AutoMirrored.Rounded.PlaylistAdd,
+                        label = "Add to Playlist",
+                        accentColor = TigerNeonOrange,
+                        testTag = "cover_track_menu_add_playlist",
+                        onClick = {
+                            onDismiss()
+                            onShowPlaylistSelector()
+                        }
+                    )
+
+                    if (onGoToAlbum != null) {
+                        GlassOptionRow(
+                            icon = Icons.Filled.LibraryMusic,
+                            label = "Go to Album",
+                            accentColor = TigerNeonRed,
+                            testTag = "cover_track_menu_go_album",
+                            onClick = {
+                                onDismiss()
+                                onGoToAlbum()
+                            }
+                        )
+                    }
+
+                    if (onEditTags != null) {
+                        GlassOptionRow(
+                            icon = Icons.Rounded.Edit,
+                            label = "Edit Tags",
+                            accentColor = TigerCyberCyan,
+                            testTag = "cover_track_menu_edit_tags",
+                            onClick = {
+                                onDismiss()
+                                onEditTags()
+                            }
+                        )
+                    }
+
+                    HorizontalDivider(
+                        modifier = Modifier.padding(vertical = 8.dp),
+                        thickness = 0.5.dp,
+                        color = Color.White.copy(alpha = 0.12f)
+                    )
+
+                    GlassSectionLabel(text = "PLAYER")
+
+                    GlassOptionRow(
+                        icon = Icons.AutoMirrored.Filled.PlaylistPlay,
+                        label = "Open Queue",
+                        accentColor = Color.White,
+                        iconTint = Color.White.copy(alpha = 0.94f),
+                        testTag = "cover_track_menu_open_queue",
+                        onClick = {
+                            onDismiss()
+                            onOpenQueue()
+                        }
+                    )
+
+                    GlassOptionRow(
+                        icon = Icons.Rounded.Speed,
+                        label = "Playback Speed",
+                        accentColor = TigerCyberCyan,
+                        badgeText = speedBadge,
+                        badgeHighlight = isSpeedCustom,
+                        testTag = "cover_track_menu_playback_speed",
+                        onClick = {
+                            onDismiss()
+                            onOpenPlaybackSpeed()
+                        }
+                    )
+
+                    GlassOptionRow(
+                        icon = Icons.Rounded.Bedtime,
+                        label = "Sleep Timer",
+                        accentColor = Color(0xFFFFD54F),
+                        badgeText = sleepBadge,
+                        badgeHighlight = sleepBadge != null,
+                        testTag = "cover_track_menu_sleep_timer",
+                        onClick = {
+                            onDismiss()
+                            onOpenSleepTimer()
+                        }
+                    )
+
+                    GlassOptionRow(
+                        icon = Icons.Rounded.Settings,
+                        label = "Playback Settings",
+                        accentColor = Color.White,
+                        iconTint = Color.White.copy(alpha = 0.92f),
+                        testTag = "cover_track_menu_settings",
+                        onClick = {
+                            onDismiss()
+                            onOpenPlaybackSettings()
+                        }
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun GlassSectionLabel(text: String) {
+    Text(
+        text = text,
+        color = Color.White.copy(alpha = 0.52f),
+        fontSize = 11.sp,
+        lineHeight = 14.sp,
+        fontWeight = FontWeight.Bold,
+        letterSpacing = 1.2.sp,
+        modifier = Modifier.padding(start = 6.dp, bottom = 4.dp, top = 2.dp)
+    )
+}
+
+@Composable
+private fun GlassOptionRow(
+    icon: ImageVector,
+    label: String,
+    accentColor: Color,
+    iconTint: Color = accentColor,
+    badgeText: String? = null,
+    badgeHighlight: Boolean = false,
+    testTag: String,
+    onClick: () -> Unit
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .defaultMinSize(minHeight = 48.dp)
+            .clip(RoundedCornerShape(14.dp))
+            .clickable(onClick = onClick)
+            .padding(horizontal = 6.dp, vertical = 6.dp)
+            .testTag(testTag),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Box(
+            modifier = Modifier
+                .size(34.dp)
+                .clip(CircleShape)
+                .background(accentColor.copy(alpha = 0.16f))
+                .border(0.75.dp, accentColor.copy(alpha = 0.34f), CircleShape),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = iconTint,
+                modifier = Modifier.size(18.dp)
+            )
+        }
+        Spacer(modifier = Modifier.width(12.dp))
+        Text(
+            text = label,
+            color = Color.White.copy(alpha = 0.96f),
+            fontSize = 15.sp,
+            lineHeight = 20.sp,
+            fontWeight = FontWeight.SemiBold,
+            letterSpacing = 0.1.sp,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f)
+        )
+        if (badgeText != null) {
+            Spacer(modifier = Modifier.width(8.dp))
+            val badgeAccent = if (badgeHighlight) accentColor else Color.White
+            Box(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(badgeAccent.copy(alpha = if (badgeHighlight) 0.20f else 0.08f))
+                    .border(
+                        width = 0.75.dp,
+                        color = badgeAccent.copy(alpha = if (badgeHighlight) 0.45f else 0.18f),
+                        shape = RoundedCornerShape(10.dp)
+                    )
+                    .padding(horizontal = 8.dp, vertical = 3.dp)
+            ) {
+                Text(
+                    text = badgeText,
+                    color = if (badgeHighlight) badgeAccent else Color.White.copy(alpha = 0.78f),
+                    style = TextStyle(
+                        fontSize = 12.sp,
+                        lineHeight = 14.sp,
+                        fontWeight = FontWeight.Bold,
+                        fontFeatureSettings = "tnum"
+                    ),
+                    maxLines = 1
                 )
             }
         }
@@ -996,98 +1253,162 @@ internal fun CoverScreenAddToPlaylistDialog(
     onDismiss: () -> Unit,
     onPlaylistSelected: (Long) -> Unit
 ) {
-    Dialog(onDismissRequest = onDismiss) {
-        Surface(
-            modifier = Modifier
-                .fillMaxWidth(0.95f)
-                .heightIn(max = 280.dp)
-                .clip(RoundedCornerShape(24.dp))
-                .glassEffect(RoundedCornerShape(24.dp), isOpaque = true)
-                .border(1.dp, Color.White.copy(alpha = 0.15f), RoundedCornerShape(24.dp)),
-            shape = RoundedCornerShape(24.dp),
-            color = Color.Transparent
-        ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(16.dp)
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = "ADD TO PLAYLIST",
-                        style = MaterialTheme.typography.titleSmall,
-                        fontWeight = FontWeight.Black,
-                        color = Color.White,
-                        letterSpacing = 1.sp
-                    )
-                    IconButton(
-                        onClick = onDismiss,
-                        modifier = Modifier.size(28.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Filled.Close,
-                            contentDescription = "Close",
-                            tint = Color.White.copy(alpha = 0.7f),
-                            modifier = Modifier.size(18.dp)
-                        )
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(
+            usePlatformDefaultWidth = false,
+            decorFitsSystemWindows = false
+        )
+    ) {
+        val dialogWindow = (LocalView.current.parent as? DialogWindowProvider)?.window
+        SideEffect {
+            if (dialogWindow != null) {
+                runCatching {
+                    dialogWindow.setDimAmount(0.46f)
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                        dialogWindow.addFlags(WindowManager.LayoutParams.FLAG_BLUR_BEHIND)
+                        dialogWindow.attributes = dialogWindow.attributes.apply {
+                            blurBehindRadius = 32
+                        }
                     }
                 }
+            }
+        }
 
-                Spacer(modifier = Modifier.height(10.dp))
-
-                if (playlists.isEmpty()) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .weight(1f, fill = false)
-                            .padding(vertical = 24.dp),
-                        contentAlignment = Alignment.Center
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .clickable(onClick = onDismiss)
+                .padding(horizontal = 12.dp, vertical = 14.dp),
+            contentAlignment = Alignment.BottomCenter
+        ) {
+            Surface(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(max = 320.dp)
+                    .clip(GlassSheetShape)
+                    .background(GlassCardBaseColor)
+                    .background(GlassCardSheenBrush)
+                    .border(width = 1.dp, brush = GlassCardRimBrush, shape = GlassSheetShape)
+                    .pointerInput(Unit) { detectTapGestures(onTap = {}) },
+                shape = GlassSheetShape,
+                color = Color.Transparent,
+                contentColor = Color.White,
+                shadowElevation = 0.dp
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 14.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
-                            text = "No playlists found",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = Color.White.copy(alpha = 0.5f)
+                            text = "ADD TO PLAYLIST",
+                            fontSize = 12.sp,
+                            lineHeight = 16.sp,
+                            fontWeight = FontWeight.Black,
+                            color = Color.White.copy(alpha = 0.72f),
+                            letterSpacing = 1.4.sp
                         )
-                    }
-                } else {
-                    LazyColumn(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .weight(1f, fill = false),
-                        verticalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        items(playlists, key = { it.id }) { playlist ->
-                            Row(
+                        IconButton(
+                            onClick = onDismiss,
+                            modifier = Modifier
+                                .defaultMinSize(minWidth = 44.dp, minHeight = 44.dp)
+                                .minimumInteractiveComponentSize()
+                                .size(36.dp)
+                        ) {
+                            Box(
                                 modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clip(RoundedCornerShape(12.dp))
-                                    .background(Color.White.copy(alpha = 0.05f))
-                                    .clickable {
-                                        onPlaylistSelected(playlist.id)
-                                        onDismiss()
-                                    }
-                                    .padding(horizontal = 12.dp, vertical = 10.dp),
-                                verticalAlignment = Alignment.CenterVertically
+                                    .size(30.dp)
+                                    .clip(CircleShape)
+                                    .background(Color.White.copy(alpha = 0.10f))
+                                    .border(0.75.dp, Color.White.copy(alpha = 0.22f), CircleShape),
+                                contentAlignment = Alignment.Center
                             ) {
                                 Icon(
-                                    imageVector = Icons.AutoMirrored.Filled.PlaylistPlay,
-                                    contentDescription = null,
-                                    tint = TigerNeonOrange,
-                                    modifier = Modifier.size(20.dp)
+                                    imageVector = Icons.Filled.Close,
+                                    contentDescription = "Close",
+                                    tint = Color.White.copy(alpha = 0.90f),
+                                    modifier = Modifier.size(16.dp)
                                 )
-                                Spacer(modifier = Modifier.width(10.dp))
-                                Text(
-                                    text = playlist.name,
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = Color.White,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
+                            }
+                        }
+                    }
+
+                    HorizontalDivider(
+                        modifier = Modifier.padding(vertical = 8.dp),
+                        thickness = 0.5.dp,
+                        color = Color.White.copy(alpha = 0.12f)
+                    )
+
+                    if (playlists.isEmpty()) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .weight(1f, fill = false)
+                                .padding(vertical = 24.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = "No playlists found",
+                                fontSize = 14.sp,
+                                lineHeight = 20.sp,
+                                fontWeight = FontWeight.Medium,
+                                color = Color.White.copy(alpha = 0.60f)
+                            )
+                        }
+                    } else {
+                        LazyColumn(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .weight(1f, fill = false),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            items(playlists, key = { it.id }) { playlist ->
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .defaultMinSize(minHeight = 48.dp)
+                                        .clip(RoundedCornerShape(14.dp))
+                                        .background(Color.White.copy(alpha = 0.06f))
+                                        .border(0.5.dp, Color.White.copy(alpha = 0.10f), RoundedCornerShape(14.dp))
+                                        .clickable {
+                                            onPlaylistSelected(playlist.id)
+                                            onDismiss()
+                                        }
+                                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(32.dp)
+                                            .clip(CircleShape)
+                                            .background(TigerNeonOrange.copy(alpha = 0.16f))
+                                            .border(0.75.dp, TigerNeonOrange.copy(alpha = 0.32f), CircleShape),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.AutoMirrored.Filled.PlaylistPlay,
+                                            contentDescription = null,
+                                            tint = TigerNeonOrange,
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                    }
+                                    Spacer(modifier = Modifier.width(12.dp))
+                                    Text(
+                                        text = playlist.name,
+                                        fontSize = 15.sp,
+                                        lineHeight = 20.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = Color.White.copy(alpha = 0.96f),
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
                             }
                         }
                     }

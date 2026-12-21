@@ -93,6 +93,49 @@ class CoverScreenVortexVisualizerTest {
         assertEquals("cover_screen_immersive_hint", CoverScreenTestTags.IMMERSIVE_HINT)
         assertEquals("cover_screen_like_heart_overlay", CoverScreenTestTags.LIKE_HEART_OVERLAY)
         assertEquals("cover_screen_album_art_container", CoverScreenTestTags.ALBUM_ART_CONTAINER)
+        assertEquals("cover_screen_track_options_open", CoverScreenTestTags.TRACK_OPTIONS_OPEN)
+        assertEquals("cover_screen_track_like_button", CoverScreenTestTags.TRACK_LIKE_BUTTON)
+    }
+
+    @Test
+    fun `formatPlaybackSpeedBadge formats standard and custom speeds crisply`() {
+        assertEquals("1.0×", formatPlaybackSpeedBadge(1.0f))
+        assertEquals("2.0×", formatPlaybackSpeedBadge(2.0f))
+        assertEquals("1.25×", formatPlaybackSpeedBadge(1.25f))
+        assertEquals("1.5×", formatPlaybackSpeedBadge(1.5f))
+        assertEquals("1.0×", formatPlaybackSpeedBadge(Float.NaN))
+        assertEquals("1.0×", formatPlaybackSpeedBadge(0f))
+    }
+
+    @Test
+    fun `formatSleepTimerBadge returns compact badge only when active`() {
+        assertEquals(null, formatSleepTimerBadge(null))
+        assertEquals(null, formatSleepTimerBadge(com.tigerplayer.engine.SleepTimerState()))
+        assertEquals(
+            "15m",
+            formatSleepTimerBadge(
+                com.tigerplayer.engine.SleepTimerState(
+                    mode = com.tigerplayer.engine.SleepTimerMode.DURATION,
+                    remainingMs = 15 * 60_000L
+                )
+            )
+        )
+        assertEquals(
+            "Track",
+            formatSleepTimerBadge(
+                com.tigerplayer.engine.SleepTimerState(
+                    mode = com.tigerplayer.engine.SleepTimerMode.END_OF_TRACK
+                )
+            )
+        )
+        assertEquals(
+            "Queue",
+            formatSleepTimerBadge(
+                com.tigerplayer.engine.SleepTimerState(
+                    mode = com.tigerplayer.engine.SleepTimerMode.END_OF_QUEUE
+                )
+            )
+        )
     }
 
     @Test
