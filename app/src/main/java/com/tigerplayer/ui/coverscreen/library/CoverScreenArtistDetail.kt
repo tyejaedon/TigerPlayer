@@ -94,11 +94,13 @@ internal fun CoverScreenArtistView(
     onPlayNext: (AudioTrack) -> Unit = {},
     onAddToQueue: (AudioTrack) -> Unit = {},
     onAddToPlaylist: (Long, AudioTrack) -> Unit = { _, _ -> },
+    onToggleLike: (AudioTrack) -> Unit = {},
     onGoToAlbum: (String) -> Unit = {},
     onPlayAll: (List<AudioTrack>) -> Unit = {},
     onShufflePlay: (List<AudioTrack>) -> Unit = {}
 ) {
     var optionsTrack by remember { mutableStateOf<AudioTrack?>(null) }
+    var tracksToEditTags by remember { mutableStateOf<List<AudioTrack>?>(null) }
     val view = LocalView.current
     val context = LocalContext.current
 
@@ -228,6 +230,8 @@ internal fun CoverScreenArtistView(
             onAddToQueue = { onAddToQueue(selectedTrack) },
             onAddToPlaylist = { playlistId -> onAddToPlaylist(playlistId, selectedTrack) },
             onGoToAlbum = { albumName -> onGoToAlbum(albumName) },
+            onToggleLike = { onToggleLike(selectedTrack) },
+            onEditTags = { tracksToEditTags = listOf(selectedTrack) },
             onQueueAdded = {
                 Toast.makeText(
                     context,
@@ -242,6 +246,14 @@ internal fun CoverScreenArtistView(
                     Toast.LENGTH_SHORT
                 ).show()
             }
+        )
+    }
+
+    tracksToEditTags?.let { targetTracks ->
+        com.tigerplayer.ui.library.TagEditorSheet(
+            tracks = targetTracks,
+            isCoverScreen = true,
+            onDismiss = { tracksToEditTags = null }
         )
     }
 }
@@ -659,6 +671,7 @@ fun CoverScreenArtistDetail(
     onPlayNext: (AudioTrack) -> Unit = {},
     onAddToQueue: (AudioTrack) -> Unit = {},
     onAddToPlaylist: (Long, AudioTrack) -> Unit = { _, _ -> },
+    onToggleLike: (AudioTrack) -> Unit = {},
     onGoToAlbum: (String) -> Unit = {},
     onPlayAll: (List<AudioTrack>) -> Unit = {},
     onShufflePlay: (List<AudioTrack>) -> Unit = {}
@@ -675,6 +688,7 @@ fun CoverScreenArtistDetail(
         onPlayNext = onPlayNext,
         onAddToQueue = onAddToQueue,
         onAddToPlaylist = onAddToPlaylist,
+        onToggleLike = onToggleLike,
         onGoToAlbum = onGoToAlbum,
         onPlayAll = onPlayAll,
         onShufflePlay = onShufflePlay

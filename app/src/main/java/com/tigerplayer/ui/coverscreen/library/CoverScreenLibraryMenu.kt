@@ -145,6 +145,8 @@ fun CoverScreenLibraryMenu(
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
     showSearchInitially: Boolean = false,
+    initialAlbumToOpen: String? = null,
+    onAlbumToOpenConsumed: () -> Unit = {},
     libraryViewModel: CoverScreenLibraryViewModel = hiltViewModel(),
     cloudViewModel: CloudViewModel = hiltViewModel(),
     settingsViewModel: SettingsViewModel = hiltViewModel(),
@@ -348,9 +350,16 @@ fun CoverScreenLibraryMenu(
             val goToAlbum: (String) -> Unit = { albumName ->
                 keyboardController?.hide()
                 focusManager.clearFocus()
-                val targetAlbum = filteredLocalAlbums.find { it.name.equals(albumName, ignoreCase = true) }
+                val targetAlbum = localAlbums.find { it.name.equals(albumName, ignoreCase = true) }
                     ?: CoverScreenAlbum(id = albumName, artistId = "", name = albumName, trackCount = 1)
                 selectedAlbum = targetAlbum
+            }
+
+            LaunchedEffect(initialAlbumToOpen, localAlbums) {
+                if (!initialAlbumToOpen.isNullOrBlank()) {
+                    goToAlbum(initialAlbumToOpen)
+                    onAlbumToOpenConsumed()
+                }
             }
 
             if (showSettings) {
@@ -428,6 +437,7 @@ fun CoverScreenLibraryMenu(
                     onPlayNext = playerViewModel::addNextToQueue,
                     onAddToQueue = playerViewModel::addToQueue,
                     onAddToPlaylist = { playlistId, track -> playerViewModel.addTrackToPlaylist(playlistId, track) },
+                    onToggleLike = playerViewModel::toggleTrackLikeStatus,
                     onGoToAlbum = goToAlbum,
                     onPlayAll = playerViewModel::playAll,
                     onShufflePlay = { tracksToPlay ->
@@ -479,6 +489,7 @@ fun CoverScreenLibraryMenu(
                     onPlayNext = playerViewModel::addNextToQueue,
                     onAddToQueue = playerViewModel::addToQueue,
                     onAddToPlaylist = { playlistId, track -> playerViewModel.addTrackToPlaylist(playlistId, track) },
+                    onToggleLike = playerViewModel::toggleTrackLikeStatus,
                     onRemoveFromQueue = { track ->
                         val index = playerState.queue.indexOfFirst { it.id == track.id }
                         if (index >= 0) playerViewModel.removeFromQueue(index)
@@ -748,6 +759,7 @@ fun CoverScreenLibraryMenu(
                                         onPlayNext = playerViewModel::addNextToQueue,
                                         onAddToQueue = playerViewModel::addToQueue,
                                         onAddToPlaylist = { playlistId, track -> playerViewModel.addTrackToPlaylist(playlistId, track) },
+                                        onToggleLike = playerViewModel::toggleTrackLikeStatus,
                                         onGoToAlbum = goToAlbum,
                                         onPlayAll = { tracksToPlay ->
                                             if (tracksToPlay.isNotEmpty()) {
@@ -789,6 +801,7 @@ fun CoverScreenLibraryMenu(
                                 onAddToPlaylist = { playlistId, track ->
                                     playerViewModel.addTrackToPlaylist(playlistId, track)
                                 },
+                                onToggleLike = playerViewModel::toggleTrackLikeStatus,
                                 onGoToAlbum = goToAlbum
                             )
 

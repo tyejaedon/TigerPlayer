@@ -37,6 +37,7 @@
 
     <!-- Cover Screen Status Subtitles -->
     <string name="coverscreen_action_like">Like song</string>
+    <string name="coverscreen_action_unlike">Unlike song</string>
     <string name="coverscreen_action_edit_playlist_photo">Change playlist photo</string>
     <string name="coverscreen_action_import_playlist">Import playlist</string>
     <string name="coverscreen_import_playlist_success">Imported \"%1$s\" (%2$d tracks)</string>

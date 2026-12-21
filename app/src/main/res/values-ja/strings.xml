@@ -36,6 +36,7 @@
     <string name="coverscreen_action_remove">削除</string>
 
     <string name="coverscreen_action_like">お気に入りに追加</string>
+    <string name="coverscreen_action_unlike">お気に入りから削除</string>
     <string name="coverscreen_action_edit_playlist_photo">プレイリストの画像を変更</string>
     <string name="coverscreen_action_import_playlist">プレイリストをインポート</string>
     <string name="coverscreen_import_playlist_success">プレイリスト「%1$s」をインポートしました（%2$d曲）</string>

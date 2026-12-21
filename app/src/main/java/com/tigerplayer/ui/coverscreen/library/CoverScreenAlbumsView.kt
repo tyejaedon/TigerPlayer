@@ -93,6 +93,7 @@ fun CoverScreenAlbumsView(
     onPlayNext: (AudioTrack) -> Unit = {},
     onAddToQueue: (AudioTrack) -> Unit,
     onAddToPlaylist: (Long, AudioTrack) -> Unit = { _, _ -> },
+    onToggleLike: (AudioTrack) -> Unit = {},
     onRemoveFromQueue: (AudioTrack) -> Unit,
     modifier: Modifier = Modifier,
     onPlayAll: (List<AudioTrack>) -> Unit = {
@@ -115,6 +116,7 @@ fun CoverScreenAlbumsView(
     val context = LocalContext.current
     var revealedTrackId by remember { mutableStateOf<String?>(null) }
     var optionsTrack by remember { mutableStateOf<AudioTrack?>(null) }
+    var tracksToEditTags by remember { mutableStateOf<List<AudioTrack>?>(null) }
 
     val imageModel = remember(album.artworkUrl, tracks) {
         album.artworkUrl?.takeIf { it.isNotBlank() }
@@ -421,6 +423,8 @@ fun CoverScreenAlbumsView(
                 onAddToQueue = { onAddToQueue(selectedTrack) },
                 onAddToPlaylist = { playlistId -> onAddToPlaylist(playlistId, selectedTrack) },
                 onGoToAlbum = {},
+                onToggleLike = { onToggleLike(selectedTrack) },
+                onEditTags = { tracksToEditTags = listOf(selectedTrack) },
                 onQueueAdded = {
                     Toast.makeText(
                         context,
@@ -435,6 +439,14 @@ fun CoverScreenAlbumsView(
                         Toast.LENGTH_SHORT
                     ).show()
                 }
+            )
+        }
+
+        tracksToEditTags?.let { targetTracks ->
+            com.tigerplayer.ui.library.TagEditorSheet(
+                tracks = targetTracks,
+                isCoverScreen = true,
+                onDismiss = { tracksToEditTags = null }
             )
         }
     }

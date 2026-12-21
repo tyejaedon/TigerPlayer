@@ -75,6 +75,7 @@ internal fun SongPicker(
     onPlayNext: (AudioTrack) -> Unit = {},
     onAddToQueue: (AudioTrack) -> Unit,
     onAddToPlaylist: (Long, AudioTrack) -> Unit = { _, _ -> },
+    onToggleLike: (AudioTrack) -> Unit = {},
     onGoToAlbum: (String) -> Unit = {}
 ) {
     if (tracks.isEmpty()) {
@@ -169,6 +170,7 @@ internal fun SongPicker(
         }
 
         optionsTrack?.let { selectedTrack ->
+            val context = androidx.compose.ui.platform.LocalContext.current
             SongOptionsSheet(
                 track = selectedTrack,
                 playlists = playlists,
@@ -177,7 +179,22 @@ internal fun SongPicker(
                 onAddToQueue = { onAddToQueue(selectedTrack) },
                 onAddToPlaylist = { playlistId -> onAddToPlaylist(playlistId, selectedTrack) },
                 onGoToAlbum = { albumName -> onGoToAlbum(albumName) },
-                onEditTags = { tracksToEditTags = listOf(selectedTrack) }
+                onToggleLike = { onToggleLike(selectedTrack) },
+                onEditTags = { tracksToEditTags = listOf(selectedTrack) },
+                onQueueAdded = {
+                    android.widget.Toast.makeText(
+                        context,
+                        "${it.title} added to queue",
+                        android.widget.Toast.LENGTH_SHORT
+                    ).show()
+                },
+                onPlaylistAdded = { song, playlist ->
+                    android.widget.Toast.makeText(
+                        context,
+                        "${song.title} added to ${playlist.name}",
+                        android.widget.Toast.LENGTH_SHORT
+                    ).show()
+                }
             )
         }
 
