@@ -2,16 +2,89 @@ package com.tigerplayer.engine.dsp
 
 import com.tigerplayer.engine.FilterType
 import com.tigerplayer.engine.StateVariableFilter
+import com.tigerplayer.utils.BiquadDesigner
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import kotlin.concurrent.thread
 import kotlin.math.PI
+import kotlin.math.log10
 import kotlin.math.sin
+import kotlin.math.sqrt
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class StateVariableFilterTest {
+
+    private fun measureSteadyStateGainDb(
+        type: FilterType,
+        sampleRate: Int,
+        cutoffHz: Float,
+        gainDb: Float,
+        q: Float,
+        testFreqHz: Float
+    ): Float {
+        val svf = StateVariableFilter(type, sampleRate, cutoffHz, gainDb, q)
+        val warmup = sampleRate / 2
+        val measure = sampleRate / 2
+        var inSumSq = 0.0
+        var outSumSq = 0.0
+
+        for (i in 0 until warmup + measure) {
+            val sample = sin(2.0 * PI * testFreqHz * i / sampleRate).toFloat() * 0.25f
+            val out = svf.process(sample, 0)
+            if (i >= warmup) {
+                inSumSq += sample.toDouble() * sample.toDouble()
+                outSumSq += out.toDouble() * out.toDouble()
+            }
+        }
+
+        val ratio = sqrt(outSumSq / inSumSq.coerceAtLeast(1e-18))
+        return (20.0 * log10(ratio.coerceAtLeast(1e-12))).toFloat()
+    }
+
+    @Test
+    fun `peaking filter matches BiquadDesigner full dB gain at center frequency`() {
+        val sampleRate = 48_000
+        for (gainDb in listOf(-6f, 0f, 6f, 12f)) {
+            val measured = measureSteadyStateGainDb(FilterType.PEAKING, sampleRate, 1_000f, gainDb, 1.41f, 1_000f)
+            val expected = BiquadDesigner.magnitudeAt(
+                1_000f,
+                BiquadDesigner.design(FilterType.PEAKING, 1_000f, gainDb, 1.41f, sampleRate.toFloat()),
+                sampleRate.toFloat()
+            )
+            assertEquals("PEAKING at 1kHz for ${gainDb}dB", expected, measured, 0.15f)
+        }
+    }
+
+    @Test
+    fun `low shelf matches BiquadDesigner full dB gain in passband`() {
+        val sampleRate = 48_000
+        for (gainDb in listOf(-6f, 0f, 6f)) {
+            val measured = measureSteadyStateGainDb(FilterType.LOW_SHELF, sampleRate, 350f, gainDb, 0.707f, 30f)
+            val expected = BiquadDesigner.magnitudeAt(
+                30f,
+                BiquadDesigner.design(FilterType.LOW_SHELF, 350f, gainDb, 0.707f, sampleRate.toFloat()),
+                sampleRate.toFloat()
+            )
+            assertEquals("LOW_SHELF at 30Hz for ${gainDb}dB", expected, measured, 0.2f)
+        }
+    }
+
+    @Test
+    fun `high shelf matches BiquadDesigner full dB gain in passband`() {
+        val sampleRate = 48_000
+        for (gainDb in listOf(-6f, 0f, 6f)) {
+            val measured = measureSteadyStateGainDb(FilterType.HIGH_SHELF, sampleRate, 2_000f, gainDb, 0.707f, 16_000f)
+            val expected = BiquadDesigner.magnitudeAt(
+                16_000f,
+                BiquadDesigner.design(FilterType.HIGH_SHELF, 2_000f, gainDb, 0.707f, sampleRate.toFloat()),
+                sampleRate.toFloat()
+            )
+            assertEquals("HIGH_SHELF at 16kHz for ${gainDb}dB", expected, measured, 0.2f)
+        }
+    }
 
     @Test
     fun `process handles 6-channel surround audio without throwing or leaking NaN`() {
