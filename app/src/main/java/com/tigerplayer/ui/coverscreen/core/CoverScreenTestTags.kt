@@ -55,6 +55,8 @@ object CoverScreenTestTags {
     const val TRACK_LIKE_BUTTON = "cover_screen_track_like_button"
     const val STATS_WIDGET = "cover_screen_stats_widget"
     const val STATS_CHART = "cover_screen_stats_chart"
+    fun statsFilterChip(filter: String): String =
+        "cover_screen_stats_filter_${filter.lowercase().replace(' ', '_')}"
     const val DISCOVERY_VIEW = "cover_screen_discovery_view"
     const val DISCOVERY_LIST = "cover_screen_discovery_list"
     const val DISCOVERY_EMPTY_STATE = "cover_screen_discovery_empty_state"

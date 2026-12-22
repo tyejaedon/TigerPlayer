@@ -38,6 +38,10 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
@@ -184,15 +188,21 @@ fun ExpandedStatsScreen(
 
                     Box(
                         modifier = Modifier
+                            .defaultMinSize(minHeight = 40.dp)
                             .clip(CircleShape)
                             .background(bgColor)
+                            .semantics {
+                                role = Role.Tab
+                                selected = isSelected
+                            }
                             .bounceClick {
                                 haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                 keyboardController?.hide()
                                 focusManager.clearFocus()
                                 viewModel.updateStatsFilter(filter)
                             }
-                            .padding(horizontal = 20.dp, vertical = 10.dp)
+                            .padding(horizontal = 20.dp, vertical = 10.dp),
+                        contentAlignment = Alignment.Center
                     ) {
                         Text(
                             text = filter.uppercase(),
