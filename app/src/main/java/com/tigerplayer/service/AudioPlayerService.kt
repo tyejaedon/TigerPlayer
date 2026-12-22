@@ -120,7 +120,11 @@ class AudioPlayerService : MediaLibraryService() {
     @Inject lateinit var hapticsDebugMonitor: HapticsDebugMonitor
     @Inject lateinit var navidromeUrlSigner: NavidromeUrlSigner
     @Inject lateinit var mediaBrowseTree: com.tigerplayer.engine.library.MediaBrowseTree
+    @Inject lateinit var libraryEngine: com.tigerplayer.engine.LibraryEngine
     @Inject lateinit var playbackWidgetUpdater: com.tigerplayer.widget.PlaybackWidgetUpdater
+
+    private var currentTrackLiked = false
+    private var currentLikeObserverJob: Job? = null
 
     private var isBitPerfectMode = false // Initial state to ensure first call triggers
     private var lastReplayGainMode = ReplayGainMode.OFF
@@ -195,6 +199,14 @@ class AudioPlayerService : MediaLibraryService() {
         /** Bounded MediaCodec error recovery retry budget & linear backoff base. */
         private const val MAX_CODEC_ERROR_RETRIES = 2
         private const val CODEC_RETRY_BASE_DELAY_MS = 400L
+
+        internal fun resolveLikeButtonSpec(isLiked: Boolean): Pair<Int, String> {
+            return if (isLiked) {
+                R.drawable.ic_material_favorite_on to "Unlike"
+            } else {
+                R.drawable.ic_material_favorite_off to "Like"
+            }
+        }
     }
 
     private data class AudioReactiveHapticProfileConfig(
@@ -471,6 +483,7 @@ class AudioPlayerService : MediaLibraryService() {
                 codecErrorRetryJob?.cancel()
                 codecErrorRetryJob = null
                 updateReplayGainForMediaItem(mediaItem)
+                observeCurrentTrackLikeStatus(mediaItem)
             }
             override fun onTracksChanged(tracks: androidx.media3.common.Tracks) {
                 val audioMime = player.audioFormat?.sampleMimeType
@@ -512,6 +525,7 @@ class AudioPlayerService : MediaLibraryService() {
             .build()
 
         playbackWidgetUpdater.attach(player)
+        observeCurrentTrackLikeStatus(player.currentMediaItem)
         invalidateCustomLayout()
     }
 
@@ -1245,6 +1259,38 @@ class AudioPlayerService : MediaLibraryService() {
         )
     }
 
+    private fun observeCurrentTrackLikeStatus(mediaItem: MediaItem?) {
+        currentLikeObserverJob?.cancel()
+        currentLikeObserverJob = null
+
+        val trackId = mediaItem?.mediaId?.takeIf { it.isNotBlank() }
+        if (trackId == null) {
+            if (currentTrackLiked) {
+                currentTrackLiked = false
+                invalidateCustomLayout()
+            }
+            return
+        }
+
+        val initialLiked = mediaItem.mediaMetadata.extras?.getBoolean(MediaItemConverter.META_IS_LIKED, false) ?: false
+        if (currentTrackLiked != initialLiked) {
+            currentTrackLiked = initialLiked
+            invalidateCustomLayout()
+        }
+
+        currentLikeObserverJob = serviceScope.launch {
+            libraryEngine.observeTrackLikeStatus(trackId)
+                .distinctUntilChanged()
+                .collect { persistedLiked ->
+                    val resolved = persistedLiked ?: initialLiked
+                    if (player.currentMediaItem?.mediaId == trackId && currentTrackLiked != resolved) {
+                        currentTrackLiked = resolved
+                        invalidateCustomLayout()
+                    }
+                }
+        }
+    }
+
     private fun invalidateCustomLayout() {
         mediaSession?.setCustomLayout(createCustomLayoutList())
     }
@@ -1258,9 +1304,10 @@ class AudioPlayerService : MediaLibraryService() {
             Player.REPEAT_MODE_ALL -> R.drawable.ic_material_repeat_all
             else -> R.drawable.ic_material_repeat_off
         }
+        val (likeIcon, likeLabel) = resolveLikeButtonSpec(currentTrackLiked)
 
         return listOf(
-            CommandButton.Builder().setSessionCommand(SessionCommand(CUSTOM_COMMAND_LIKE, Bundle.EMPTY)).setIconResId(R.drawable.ic_material_favorite).setDisplayName("Like").setEnabled(true).build(),
+            CommandButton.Builder().setSessionCommand(SessionCommand(CUSTOM_COMMAND_LIKE, Bundle.EMPTY)).setIconResId(likeIcon).setDisplayName(likeLabel).setEnabled(true).build(),
             CommandButton.Builder().setSessionCommand(SessionCommand(CUSTOM_COMMAND_SHUFFLE, Bundle.EMPTY)).setIconResId(shuffleIcon).setDisplayName(shuffleLabel).setEnabled(true).build(),
             CommandButton.Builder().setSessionCommand(SessionCommand(CUSTOM_COMMAND_REPEAT, Bundle.EMPTY)).setIconResId(repeatIcon).setDisplayName("Repeat").setEnabled(true).build()
         )
@@ -1358,6 +1405,8 @@ class AudioPlayerService : MediaLibraryService() {
         isPlayerReleased = true
         codecErrorRetryJob?.cancel()
         codecErrorRetryJob = null
+        currentLikeObserverJob?.cancel()
+        currentLikeObserverJob = null
         offloadTransitionJob?.cancel()
         offloadTransitionJob = null
         audioDeviceCallback?.let { callback ->
@@ -1424,6 +1473,40 @@ class AudioPlayerService : MediaLibraryService() {
 
         override fun onCustomCommand(session: MediaSession, controller: MediaSession.ControllerInfo, customCommand: SessionCommand, args: Bundle): ListenableFuture<SessionResult> {
             when (customCommand.customAction) {
+                CUSTOM_COMMAND_LIKE -> {
+                    val currentItem = player.currentMediaItem
+                        ?: return Futures.immediateFuture(SessionResult(SessionError.ERROR_BAD_VALUE))
+                    val previousLiked = currentTrackLiked
+                    val track = MediaItemConverter.toAudioTrack(currentItem).copy(isLiked = previousLiked)
+                    val optimisticLiked = !previousLiked
+                    currentTrackLiked = optimisticLiked
+                    invalidateCustomLayout()
+
+                    val future = SettableFuture.create<SessionResult>()
+                    serviceScope.launch {
+                        try {
+                            val persistedLiked = withContext(Dispatchers.IO) {
+                                libraryEngine.toggleTrackLikeStatus(track)
+                            }
+                            if (player.currentMediaItem?.mediaId == track.id) {
+                                currentTrackLiked = persistedLiked
+                                invalidateCustomLayout()
+                            }
+                            future.set(SessionResult(SessionResult.RESULT_SUCCESS))
+                        } catch (ce: CancellationException) {
+                            future.cancel(false)
+                            throw ce
+                        } catch (e: Exception) {
+                            Log.e(TAG, "Failed to toggle like for active media item", e)
+                            if (player.currentMediaItem?.mediaId == track.id) {
+                                currentTrackLiked = previousLiked
+                                invalidateCustomLayout()
+                            }
+                            future.set(SessionResult(SessionError.ERROR_UNKNOWN))
+                        }
+                    }
+                    return future
+                }
                 CUSTOM_COMMAND_SHUFFLE -> {
                     player.shuffleModeEnabled = !player.shuffleModeEnabled
                     invalidateCustomLayout()
