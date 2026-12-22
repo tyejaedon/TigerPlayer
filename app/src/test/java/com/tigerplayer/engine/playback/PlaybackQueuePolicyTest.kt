@@ -157,4 +157,25 @@ class PlaybackQueuePolicyTest {
         assertEquals(listOf("a1", "b1", "b2", "a2"), ordered.map { it.id })
         assertEquals("A1 dup", ordered.first().title)
     }
+
+    @Test
+    fun partitionUpcomingQueue_splitsAtFirstAutoQueuedItem() {
+        val u1 = track("u1", "U1", 1).copy(isAutoQueued = false)
+        val u2 = track("u2", "U2", 2).copy(isAutoQueued = false)
+        val a1 = track("a1", "A1", 3).copy(isAutoQueued = true)
+        val a2 = track("a2", "A2", 4).copy(isAutoQueued = true)
+
+        val split = PlaybackQueuePolicy.partitionUpcomingQueue(listOf(u1, u2, a1, a2))
+        assertEquals(2, split.autoplayStartOffset)
+        assertEquals(listOf("u1", "u2"), split.userUpcoming.map { it.id })
+        assertEquals(listOf("a1", "a2"), split.autoQueuedUpcoming.map { it.id })
+
+        val noAuto = PlaybackQueuePolicy.partitionUpcomingQueue(listOf(u1, u2))
+        assertEquals(-1, noAuto.autoplayStartOffset)
+        assertEquals(emptyList<AudioTrack>(), noAuto.autoQueuedUpcoming)
+
+        val allAuto = PlaybackQueuePolicy.partitionUpcomingQueue(listOf(a1, a2))
+        assertEquals(0, allAuto.autoplayStartOffset)
+        assertEquals(emptyList<AudioTrack>(), allAuto.userUpcoming)
+    }
 }

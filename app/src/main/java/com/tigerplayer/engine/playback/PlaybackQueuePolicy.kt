@@ -110,4 +110,33 @@ object PlaybackQueuePolicy {
         }
         return result
     }
+
+    /** Partition of upcoming queue tracks into user-owned items and the trailing autoplay block. */
+    data class QueuePartition(
+        val userUpcoming: List<AudioTrack>,
+        val autoQueuedUpcoming: List<AudioTrack>,
+        val autoplayStartOffset: Int
+    )
+
+    /**
+     * Splits [upcoming] tracks at the first auto-queued item.
+     *
+     * Returns [QueuePartition.autoplayStartOffset] = `-1` when no upcoming tracks are auto-queued.
+     */
+    fun partitionUpcomingQueue(upcoming: List<AudioTrack>): QueuePartition {
+        val boundaryIndex = upcoming.indexOfFirst { it.isAutoQueued }
+        return if (boundaryIndex < 0) {
+            QueuePartition(
+                userUpcoming = upcoming,
+                autoQueuedUpcoming = emptyList(),
+                autoplayStartOffset = -1
+            )
+        } else {
+            QueuePartition(
+                userUpcoming = upcoming.subList(0, boundaryIndex),
+                autoQueuedUpcoming = upcoming.subList(boundaryIndex, upcoming.size),
+                autoplayStartOffset = boundaryIndex
+            )
+        }
+    }
 }

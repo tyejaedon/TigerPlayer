@@ -16,12 +16,16 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.DragHandle
+import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import com.tigerplayer.ui.queue.AutoQueuedTag
+import com.tigerplayer.ui.queue.AutoplayBoundaryHeader
 import com.tigerplayer.ui.theme.glassEffect
 import com.tigerplayer.ui.theme.TigerNeonOrange
 import androidx.compose.runtime.LaunchedEffect
@@ -53,7 +57,12 @@ fun CoverScreenQueueView(
     onRemoveFromQueue: (Int) -> Unit,
     onMoveQueueItem: (Int, Int) -> Unit,
     onClearQueue: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    infinitePlayEnabled: Boolean = true,
+    onToggleAutoplay: (() -> Unit)? = null,
+    onRefreshAutoplay: (() -> Unit)? = null,
+    onClearAutoplay: (() -> Unit)? = null,
+    onPromoteAutoQueuedItem: ((Int) -> Unit)? = null
 ) {
     val view = LocalView.current
     var localQueue by remember(queue) { mutableStateOf(queue) }
@@ -66,6 +75,13 @@ fun CoverScreenQueueView(
     LaunchedEffect(queue, dragStartIndex) {
         if (dragStartIndex == -1) localQueue = queue
     }
+
+    val autoplayStartIndex = remember(localQueue, currentIndex) {
+        val searchFrom = (currentIndex + 1).coerceAtLeast(0)
+        (searchFrom until localQueue.size).firstOrNull { localQueue[it].isAutoQueued } ?: -1
+    }
+    val hasAutoQueuedItems = autoplayStartIndex >= 0
+    val showAutoplayControls = onToggleAutoplay != null && onRefreshAutoplay != null && onClearAutoplay != null
 
     Column(
         modifier = modifier
@@ -126,6 +142,18 @@ fun CoverScreenQueueView(
                     val latestIndex by rememberUpdatedState(index)
                     val isCurrent = index == currentIndex || track.id == currentTrackId
                     val isDragging = dragStartIndex >= 0 && dragCurrentIndex == index
+
+                    if (showAutoplayControls && index == autoplayStartIndex) {
+                        AutoplayBoundaryHeader(
+                            isEnabled = infinitePlayEnabled,
+                            hasAutoQueuedItems = hasAutoQueuedItems,
+                            onToggleEnabled = onToggleAutoplay,
+                            onRefresh = onRefreshAutoplay,
+                            onClearAutoplay = onClearAutoplay,
+                            compact = true
+                        )
+                    }
+
                     val swipeThreshold = 72.dp
                     val swipeModifier = Modifier.pointerInput(track.id, index) {
                         var horizontalDistance = 0f
@@ -202,6 +230,7 @@ fun CoverScreenQueueView(
                             )
                             .background(
                                 if (isCurrent) com.tigerplayer.ui.theme.TigerNeonOrange.copy(alpha = 0.2f)
+                                else if (track.isAutoQueued) Color(0xFF9B8CFF).copy(alpha = 0.14f)
                                 else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.62f)
                             )
                             .then(swipeModifier)
@@ -215,17 +244,40 @@ fun CoverScreenQueueView(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = track.title,
-                                style = MaterialTheme.typography.bodyMedium,
-                                maxLines = 1
-                            )
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(5.dp)
+                            ) {
+                                Text(
+                                    text = track.title,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    maxLines = 1,
+                                    modifier = Modifier.weight(1f, fill = false)
+                                )
+                                if (track.isAutoQueued && !isCurrent) {
+                                    AutoQueuedTag(accentColor = Color(0xFF9B8CFF))
+                                }
+                            }
                             Text(
                                 text = track.artist,
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 maxLines = 1
                             )
+                        }
+                        if (track.isAutoQueued && !isCurrent && onPromoteAutoQueuedItem != null) {
+                            IconButton(
+                                onClick = {
+                                    view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+                                    onPromoteAutoQueuedItem(index)
+                                }
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Add,
+                                    contentDescription = "Keep in queue",
+                                    tint = Color(0xFF00E5FF)
+                                )
+                            }
                         }
                         Icon(
                             imageVector = Icons.Filled.DragHandle,
@@ -242,6 +294,19 @@ fun CoverScreenQueueView(
                             } else {
                                 MaterialTheme.colorScheme.onSurfaceVariant
                             }
+                        )
+                    }
+                }
+
+                if (showAutoplayControls && !hasAutoQueuedItems) {
+                    item(key = "coverscreen_autoplay_footer") {
+                        AutoplayBoundaryHeader(
+                            isEnabled = infinitePlayEnabled,
+                            hasAutoQueuedItems = false,
+                            onToggleEnabled = onToggleAutoplay,
+                            onRefresh = onRefreshAutoplay,
+                            onClearAutoplay = onClearAutoplay,
+                            compact = true
                         )
                     }
                 }

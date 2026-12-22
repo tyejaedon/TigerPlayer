@@ -1210,6 +1210,94 @@ class MediaControllerManager @Inject constructor(
         }
     }
 
+    /**
+     * Promotes an auto-queued item at [index] into the user-owned queue by clearing
+     * [META_IS_AUTO_QUEUED] and moving it immediately before any remaining autoplay tail.
+     */
+    fun promoteAutoQueuedItem(index: Int) {
+        withActiveController(supersededByPlaylistReplace = true) { controller ->
+            if (index !in 0 until controller.mediaItemCount) return@withActiveController
+            val existingItem = controller.getMediaItemAt(index)
+            val isAutoQueued = existingItem.mediaMetadata.extras
+                ?.getBoolean(META_IS_AUTO_QUEUED, false) == true
+            if (!isAutoQueued) return@withActiveController
+
+            val promotedTrack = mediaItemToAudioTrack(existingItem).copy(isAutoQueued = false)
+            val promotedItem = createMediaItem(promotedTrack)
+
+            val flags = List(controller.mediaItemCount) { idx ->
+                controller.getMediaItemAt(idx).mediaMetadata.extras
+                    ?.getBoolean(META_IS_AUTO_QUEUED, false) == true
+            }
+            val targetIndex = com.tigerplayer.engine.playback.PlaybackQueuePolicy
+                .findUserQueueInsertIndex(flags, controller.currentMediaItemIndex)
+
+            controller.replaceMediaItem(index, promotedItem)
+            if (index > targetIndex) {
+                controller.moveMediaItem(index, targetIndex)
+            }
+            updateCurrentQueuePointer(controller)
+            _mediaControllerState.tryEmit(Unit)
+            saveCurrentState()
+        }
+    }
+
+    /** Removes all upcoming auto-queued recommendation items without touching user-queued items. */
+    fun clearAutoplay() {
+        infinitePlayJob?.cancel()
+        withActiveController(supersededByPlaylistReplace = true) { controller ->
+            val currentIndex = controller.currentMediaItemIndex
+            var removedAny = false
+            for (index in (controller.mediaItemCount - 1) downTo (currentIndex + 1).coerceAtLeast(0)) {
+                val isAuto = controller.getMediaItemAt(index).mediaMetadata.extras
+                    ?.getBoolean(META_IS_AUTO_QUEUED, false) == true
+                if (isAuto) {
+                    controller.removeMediaItem(index)
+                    removedAny = true
+                }
+            }
+            if (removedAny) {
+                updateCurrentQueuePointer(controller)
+                _mediaControllerState.tryEmit(Unit)
+                saveCurrentState()
+            }
+        }
+    }
+
+    /** Clears existing upcoming autoplay items and regenerates recommendations from current seeds. */
+    fun refreshAutoplay() {
+        infinitePlayJob?.cancel()
+        withActiveController(supersededByPlaylistReplace = true) { controller ->
+            val currentIndex = controller.currentMediaItemIndex
+            for (index in (controller.mediaItemCount - 1) downTo (currentIndex + 1).coerceAtLeast(0)) {
+                val isAuto = controller.getMediaItemAt(index).mediaMetadata.extras
+                    ?.getBoolean(META_IS_AUTO_QUEUED, false) == true
+                if (isAuto) {
+                    controller.removeMediaItem(index)
+                }
+            }
+            updateCurrentQueuePointer(controller)
+            _mediaControllerState.tryEmit(Unit)
+            saveCurrentState()
+            if (_infinitePlayEnabled.value) {
+                maybeScheduleInfinitePlay(controller.currentMediaItem?.mediaId, forceRefresh = true)
+            }
+        }
+    }
+
+    /** Toggles Autoplay Radio and persists the choice in [SettingsDataStore]. */
+    fun setInfinitePlayEnabled(enabled: Boolean) {
+        _infinitePlayEnabled.value = enabled
+        managerScope.launch {
+            settingsDataStore.setInfinitePlayEnabled(enabled)
+        }
+        if (!enabled) {
+            infinitePlayJob?.cancel()
+        } else {
+            maybeScheduleInfinitePlay(mediaController?.currentMediaItem?.mediaId)
+        }
+    }
+
     fun moveQueueItem(fromIndex: Int, toIndex: Int) {
         withActiveController(supersededByPlaylistReplace = true) { controller ->
             if (fromIndex in 0 until controller.mediaItemCount && toIndex in 0 until controller.mediaItemCount) {

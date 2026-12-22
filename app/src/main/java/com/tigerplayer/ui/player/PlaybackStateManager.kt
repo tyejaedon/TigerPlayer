@@ -566,6 +566,24 @@ class PlaybackStateManager(
         playbackEngine.playQueueItem(index)
     }
 
+    val infinitePlayEnabled: StateFlow<Boolean> = playbackEngine.infinitePlayEnabled
+
+    fun promoteAutoQueuedItem(index: Int) {
+        playbackEngine.promoteAutoQueuedItem(index)
+    }
+
+    fun clearAutoplay() {
+        playbackEngine.clearAutoplay()
+    }
+
+    fun refreshAutoplay() {
+        playbackEngine.refreshAutoplay()
+    }
+
+    fun setInfinitePlayEnabled(enabled: Boolean) {
+        playbackEngine.setInfinitePlayEnabled(enabled)
+    }
+
     fun setMainViewState(state: MainViewState) {
         _playbackState.update { it.copy(mainViewState = state) }
     }

@@ -507,6 +507,24 @@ class PlayerViewModel @Inject constructor(
         playbackStateManager.playQueueItem(index)
     }
 
+    val infinitePlayEnabled: StateFlow<Boolean> = playbackStateManager.infinitePlayEnabled
+
+    fun promoteAutoQueuedItem(index: Int) {
+        playbackStateManager.promoteAutoQueuedItem(index)
+    }
+
+    fun clearAutoplay() {
+        playbackStateManager.clearAutoplay()
+    }
+
+    fun refreshAutoplay() {
+        playbackStateManager.refreshAutoplay()
+    }
+
+    fun setInfinitePlayEnabled(enabled: Boolean) {
+        playbackStateManager.setInfinitePlayEnabled(enabled)
+    }
+
     fun setMainViewState(state: MainViewState) {
         playbackStateManager.setMainViewState(state)
     }
