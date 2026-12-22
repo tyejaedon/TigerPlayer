@@ -3,6 +3,7 @@ package com.tigerplayer.engine
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.pow
+import kotlin.math.sqrt
 import kotlin.math.tan
 
 /**
@@ -55,11 +56,22 @@ class StateVariableFilter(
         val safeRate = sampleRate.coerceAtLeast(8_000)
         val f = freq.coerceIn(20f, (safeRate / 2f) * 0.9f)
         val qVal = q.coerceIn(0.1f, 10f)
-        val gain = 10f.pow(gainDb / 40f)
+        val amp = 10f.pow(gainDb / 40f)
+        val gBase = tan(PI.toFloat() * f / safeRate.toFloat())
+        val sqrtAmp = sqrt(amp)
+        val gScaled = when (type) {
+            FilterType.LOW_SHELF -> gBase / sqrtAmp
+            FilterType.HIGH_SHELF -> gBase * sqrtAmp
+            FilterType.PEAKING -> gBase
+        }
+        val kScaled = when (type) {
+            FilterType.PEAKING -> 1f / (qVal * amp)
+            FilterType.LOW_SHELF, FilterType.HIGH_SHELF -> 1f / qVal
+        }
         return FilterTargets(
-            g = tan(PI.toFloat() * f / safeRate.toFloat()),
-            k = 1f / qVal,
-            a = gain
+            g = gScaled,
+            k = kScaled,
+            a = amp
         )
     }
 
@@ -126,16 +138,22 @@ class StateVariableFilter(
         ic1eq[channel] = 2f * v1 - ic1eq[channel]
         ic2eq[channel] = 2f * v2 - ic2eq[channel]
 
+        val aSq = a * a
         return when (type) {
             FilterType.LOW_SHELF -> {
-                sample + (a - 1f) * v2
+                val m1 = k * (a - 1f)
+                val m2 = aSq - 1f
+                sample + m1 * v1 + m2 * v2
             }
             FilterType.PEAKING -> {
-                sample + k * (a - 1f) * v1
+                val m1 = k * (aSq - 1f)
+                sample + m1 * v1
             }
             FilterType.HIGH_SHELF -> {
-                val hp = sample - k * v1 - v2
-                sample + (a - 1f) * hp
+                val m0 = aSq
+                val m1 = k * (1f - a) * a
+                val m2 = 1f - aSq
+                m0 * sample + m1 * v1 + m2 * v2
             }
         }
     }

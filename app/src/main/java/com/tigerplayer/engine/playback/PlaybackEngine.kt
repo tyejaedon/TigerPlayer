@@ -179,22 +179,51 @@ class PlaybackEngine @Inject constructor(
 
     /** Inserts a track to play next in the local queue. */
     fun playNext(track: AudioTrack) {
+        playNextBatch(listOf(track))
+    }
+
+    /** Inserts a batch of tracks to play next in the local queue while preserving order. */
+    fun playNextBatch(tracks: List<AudioTrack>) {
+        val localTracks = filterQueueableTracks(tracks)
+        if (localTracks.isEmpty()) return
+        mediaControllerManager.playNextBatch(localTracks)
+    }
+
+    /** Adds a track to the end of the user-owned portion of the local queue. */
+    fun addToQueue(track: AudioTrack) {
+        addBatchToQueue(listOf(track))
+    }
+
+    /** Adds a batch of tracks to the end of the user-owned portion of the local queue. */
+    fun addBatchToQueue(tracks: List<AudioTrack>) {
+        val localTracks = filterQueueableTracks(tracks)
+        if (localTracks.isEmpty()) return
+        mediaControllerManager.addBatchToQueue(localTracks)
+    }
+
+    /**
+     * Replaces only the currently playing queue item in place while keeping all
+     * preexisting items before and after it intact.
+     */
+    fun replaceCurrentAndPlay(track: AudioTrack) {
         val isSpotify = track.id.startsWith("spotify:")
         if (isSpotify) {
-            Log.w("TigerPlayer", "Spotify queueing requires extended API access.")
+            mediaControllerManager.pause()
+            spotifyRepository.playUri(track.id, track)
         } else {
-            mediaControllerManager.playNext(track)
+            if (spotifyRepository.spotifyPlaybackState.value?.isPlaying == true) {
+                spotifyRepository.pause()
+            }
+            mediaControllerManager.replaceCurrentAndPlay(track)
         }
     }
 
-    /** Adds a track to the end of the local queue. */
-    fun addToQueue(track: AudioTrack) {
-        val isSpotify = track.id.startsWith("spotify:")
-        if (isSpotify) {
+    private fun filterQueueableTracks(tracks: List<AudioTrack>): List<AudioTrack> {
+        val (spotifyTracks, queueableTracks) = tracks.partition { it.id.startsWith("spotify:") }
+        if (spotifyTracks.isNotEmpty()) {
             Log.w("TigerPlayer", "Spotify queueing requires extended API access.")
-        } else {
-            mediaControllerManager.addToQueue(track)
         }
+        return queueableTracks
     }
 
     /** Removes a queue item at the specified [index]. */
@@ -215,5 +244,28 @@ class PlaybackEngine @Inject constructor(
     /** Moves a queue item from [fromIndex] to [toIndex]. */
     fun moveQueueItem(fromIndex: Int, toIndex: Int) {
         mediaControllerManager.moveQueueItem(fromIndex, toIndex)
+    }
+
+    /** Observable toggle state for Autoplay / Infinite Play. */
+    val infinitePlayEnabled: StateFlow<Boolean> = mediaControllerManager.infinitePlayEnabled
+
+    /** Promotes an auto-queued item into the user-owned queue. */
+    fun promoteAutoQueuedItem(index: Int) {
+        mediaControllerManager.promoteAutoQueuedItem(index)
+    }
+
+    /** Clears all upcoming auto-queued tracks. */
+    fun clearAutoplay() {
+        mediaControllerManager.clearAutoplay()
+    }
+
+    /** Regenerates upcoming auto-queued tracks. */
+    fun refreshAutoplay() {
+        mediaControllerManager.refreshAutoplay()
+    }
+
+    /** Enables or disables Autoplay Radio. */
+    fun setInfinitePlayEnabled(enabled: Boolean) {
+        mediaControllerManager.setInfinitePlayEnabled(enabled)
     }
 }

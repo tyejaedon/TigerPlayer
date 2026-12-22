@@ -36,6 +36,7 @@
     <string name="coverscreen_action_remove">Retirer</string>
 
     <string name="coverscreen_action_like">Ajouter aux coups de cœur</string>
+    <string name="coverscreen_action_unlike">Retirer des coups de cœur</string>
     <string name="coverscreen_action_edit_playlist_photo">Modifier la photo de la playlist</string>
     <string name="coverscreen_action_import_playlist">Importer une playlist</string>
     <string name="coverscreen_import_playlist_success">Playlist \"%1$s\" importée (%2$d pistes)</string>

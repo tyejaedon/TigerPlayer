@@ -78,11 +78,7 @@ class SkipPreviousAction : ActionCallback {
         parameters: ActionParameters
     ) {
         executeMediaCommand(context) { controller ->
-            if (controller.hasPreviousMediaItem()) {
-                controller.seekToPreviousMediaItem()
-            } else {
-                controller.seekToPrevious()
-            }
+            controller.seekToPrevious()
             if (!controller.isPlaying && controller.mediaItemCount > 0) {
                 controller.play()
             }

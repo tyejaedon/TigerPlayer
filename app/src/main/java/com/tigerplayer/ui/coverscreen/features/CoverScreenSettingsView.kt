@@ -740,6 +740,38 @@ fun CoverScreenSettingsView(
                             accent = accent
                         )
 
+                        HorizontalDivider(
+                            modifier = Modifier.padding(horizontal = 14.dp),
+                            thickness = 0.5.dp,
+                            color = Color.White.copy(alpha = 0.08f)
+                        )
+
+                        // Queue Album From Selected Track
+                        CoverSettingsSwitchRow(
+                            headline = "Queue Album From Track",
+                            supporting = "On: queue to end of album · Off: replace current song only",
+                            icon = Icons.Rounded.Memory,
+                            checked = settingsState.queueAlbumFromSelectedTrack,
+                            onCheckedChange = { viewModel.setQueueAlbumFromSelectedTrack(it) },
+                            accent = accent
+                        )
+
+                        HorizontalDivider(
+                            modifier = Modifier.padding(horizontal = 14.dp),
+                            thickness = 0.5.dp,
+                            color = Color.White.copy(alpha = 0.08f)
+                        )
+
+                        // Autoplay Radio
+                        CoverSettingsSwitchRow(
+                            headline = "Autoplay Radio",
+                            supporting = "Queue recommended tracks when your queue finishes",
+                            icon = Icons.Rounded.Memory,
+                            checked = settingsState.infinitePlayEnabled,
+                            onCheckedChange = { viewModel.setInfinitePlayEnabled(it) },
+                            accent = accent
+                        )
+
                         // Equalizer / AutoEQ Entry Point (parity with SettingScreen)
                         if (onOpenEqualizer != null) {
                             HorizontalDivider(

@@ -402,6 +402,40 @@ fun SettingsScreen(
                     colors = ListItemDefaults.colors(containerColor = Color.Transparent)
                 )
 
+                HorizontalDivider(Modifier.padding(horizontal = 16.dp), thickness = 0.5.dp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f))
+
+                ListItem(
+                    headlineContent = { Text("QUEUE ALBUM FROM TRACK", fontWeight = FontWeight.Bold) },
+                    supportingContent = {
+                        Text("On: queues from selected track to end of album. Off: replaces only the playing track in the current queue.")
+                    },
+                    leadingContent = { Icon(Icons.Rounded.Memory, null, tint = accent) },
+                    trailingContent = {
+                        Switch(
+                            checked = settings.queueAlbumFromSelectedTrack,
+                            onCheckedChange = viewModel::setQueueAlbumFromSelectedTrack
+                        )
+                    },
+                    colors = ListItemDefaults.colors(containerColor = Color.Transparent)
+                )
+
+                HorizontalDivider(Modifier.padding(horizontal = 16.dp), thickness = 0.5.dp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f))
+
+                ListItem(
+                    headlineContent = { Text("AUTOPLAY RADIO", fontWeight = FontWeight.Bold) },
+                    supportingContent = {
+                        Text("Automatically queue recommended tracks when your queue runs out")
+                    },
+                    leadingContent = { Icon(Icons.Rounded.Memory, null, tint = accent) },
+                    trailingContent = {
+                        Switch(
+                            checked = settings.infinitePlayEnabled,
+                            onCheckedChange = viewModel::setInfinitePlayEnabled
+                        )
+                    },
+                    colors = ListItemDefaults.colors(containerColor = Color.Transparent)
+                )
+
                 if (onOpenEqualizer != null) {
                     ListItem(
                         headlineContent = { Text("STUDIO EQUALIZER & AUTOEQ", fontWeight = FontWeight.Bold) },

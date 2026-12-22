@@ -1,5 +1,6 @@
 package com.tigerplayer.ui.theme
 
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.PaddingValues
@@ -24,6 +25,13 @@ fun GlassCardContainer(
         modifier = modifier
             .clip(shape)
             .glassEffect(shape = shape)
+            .then(
+                if (borderWidth > 0.dp) {
+                    Modifier.border(borderWidth, MaterialTheme.colorScheme.onSurface.copy(alpha = 0.10f), shape)
+                } else {
+                    Modifier
+                }
+            )
             .padding(contentPadding),
         content = content
     )

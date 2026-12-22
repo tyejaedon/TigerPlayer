@@ -97,6 +97,7 @@ fun CoverScreenMiniHub(
 
     var libraryVisible by remember { mutableStateOf(false) }
     var searchOnLibraryOpen by remember { mutableStateOf(false) }
+    var initialAlbumToOpen by remember { mutableStateOf<String?>(null) }
     var queueVisible by remember { mutableStateOf(false) }
     var playbackSettingsVisible by remember { mutableStateOf(false) }
     var nexusVisible by remember { mutableStateOf(false) }
@@ -408,8 +409,27 @@ fun CoverScreenMiniHub(
                             onDoubleTapAlbumArt = {
                                 track?.let { currentTrack ->
                                     view.performHapticFeedback(HapticFeedbackConstants.CONFIRM)
-                                    playerViewModel.likeTrack(currentTrack)
+                                    playerViewModel.toggleTrackLikeStatus(currentTrack)
                                 }
+                            },
+                            onToggleLike = {
+                                track?.let { currentTrack ->
+                                    view.performHapticFeedback(HapticFeedbackConstants.CONFIRM)
+                                    playerViewModel.toggleTrackLikeStatus(currentTrack)
+                                }
+                            },
+                            onAddToQueue = {
+                                track?.let { currentTrack ->
+                                    view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+                                    playerViewModel.addToQueue(currentTrack)
+                                }
+                            },
+                            onGoToAlbum = { albumName ->
+                                view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+                                queueVisible = false
+                                searchOnLibraryOpen = false
+                                initialAlbumToOpen = albumName
+                                libraryVisible = true
                             },
                             onOpenQueue = {
                                 view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
@@ -419,6 +439,7 @@ fun CoverScreenMiniHub(
                                 view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
                                 queueVisible = false
                                 searchOnLibraryOpen = false
+                                initialAlbumToOpen = null
                                 libraryVisible = true
                             },
                             onOpenPlaybackSettings = {
@@ -503,8 +524,27 @@ fun CoverScreenMiniHub(
                         onDoubleTapAlbumArt = {
                             track?.let { currentTrack ->
                                 view.performHapticFeedback(HapticFeedbackConstants.CONFIRM)
-                                playerViewModel.likeTrack(currentTrack)
+                                playerViewModel.toggleTrackLikeStatus(currentTrack)
                             }
+                        },
+                        onToggleLike = {
+                            track?.let { currentTrack ->
+                                view.performHapticFeedback(HapticFeedbackConstants.CONFIRM)
+                                playerViewModel.toggleTrackLikeStatus(currentTrack)
+                            }
+                        },
+                        onAddToQueue = {
+                            track?.let { currentTrack ->
+                                view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+                                playerViewModel.addToQueue(currentTrack)
+                            }
+                        },
+                        onGoToAlbum = { albumName ->
+                            view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+                            queueVisible = false
+                            searchOnLibraryOpen = false
+                            initialAlbumToOpen = albumName
+                            libraryVisible = true
                         },
                         onOpenQueue = {
                             view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
@@ -514,6 +554,7 @@ fun CoverScreenMiniHub(
                             view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
                             queueVisible = false
                             searchOnLibraryOpen = false
+                            initialAlbumToOpen = null
                             libraryVisible = true
                         },
                         onOpenPlaybackSettings = {
@@ -633,7 +674,9 @@ fun CoverScreenMiniHub(
             onDismissQueue = { queueVisible = false },
             libraryVisible = libraryVisible,
             searchOnLibraryOpen = searchOnLibraryOpen,
-            onDismissLibrary = { libraryVisible = false; searchOnLibraryOpen = false },
+            initialAlbumToOpen = initialAlbumToOpen,
+            onAlbumToOpenConsumed = { initialAlbumToOpen = null },
+            onDismissLibrary = { libraryVisible = false; searchOnLibraryOpen = false; initialAlbumToOpen = null },
             playbackSettingsVisible = playbackSettingsVisible,
             onDismissPlaybackSettings = { playbackSettingsVisible = false },
             onOpenPrism = { playbackSettingsVisible = false; prismVisible = true },

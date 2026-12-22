@@ -133,6 +133,7 @@ object BiquadDesigner {
         }
 
         var maxGainDb = 0f
+        var bestFreq = minEvalFreq
 
         // 1. Evaluate at the center frequency and immediate sidebands of each active node
         for (node in activeNodes) {
@@ -148,6 +149,7 @@ object BiquadDesigner {
                 val gain = compositeAt(f)
                 if (gain > maxGainDb) {
                     maxGainDb = gain
+                    bestFreq = f
                 }
             }
         }
@@ -160,6 +162,7 @@ object BiquadDesigner {
                 val gain = compositeAt(fMid)
                 if (gain > maxGainDb) {
                     maxGainDb = gain
+                    bestFreq = fMid
                 }
             }
         }
@@ -170,7 +173,6 @@ object BiquadDesigner {
         val maxLog = log10(maxEvalFreq.toDouble())
         val stepLog = (maxLog - minLog) / numPoints
 
-        var bestFreq = minEvalFreq
         for (i in 0..numPoints) {
             val f = 10.0.pow(minLog + i * stepLog).toFloat()
             val gain = compositeAt(f)

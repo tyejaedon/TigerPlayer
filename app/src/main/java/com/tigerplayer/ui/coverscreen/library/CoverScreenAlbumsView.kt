@@ -93,6 +93,7 @@ fun CoverScreenAlbumsView(
     onPlayNext: (AudioTrack) -> Unit = {},
     onAddToQueue: (AudioTrack) -> Unit,
     onAddToPlaylist: (Long, AudioTrack) -> Unit = { _, _ -> },
+    onToggleLike: (AudioTrack) -> Unit = {},
     onRemoveFromQueue: (AudioTrack) -> Unit,
     modifier: Modifier = Modifier,
     onPlayAll: (List<AudioTrack>) -> Unit = {
@@ -103,6 +104,10 @@ fun CoverScreenAlbumsView(
     },
     currentTrackId: String? = null,
     isPlaying: Boolean = false,
+    onPlayTrackAtIndex: ((List<AudioTrack>, Int) -> Unit)? = null,
+    onPlayNextAlbum: ((List<AudioTrack>) -> Unit)? = null,
+    onAddAlbumToQueue: ((List<AudioTrack>) -> Unit)? = null,
+    onShuffleToQueue: ((List<AudioTrack>) -> Unit)? = null,
     onShufflePlay: (List<AudioTrack>) -> Unit = {
         if (it.isNotEmpty()) {
             val shuffled = it.shuffled()
@@ -115,6 +120,7 @@ fun CoverScreenAlbumsView(
     val context = LocalContext.current
     var revealedTrackId by remember { mutableStateOf<String?>(null) }
     var optionsTrack by remember { mutableStateOf<AudioTrack?>(null) }
+    var tracksToEditTags by remember { mutableStateOf<List<AudioTrack>?>(null) }
 
     val imageModel = remember(album.artworkUrl, tracks) {
         album.artworkUrl?.takeIf { it.isNotBlank() }
@@ -372,7 +378,7 @@ fun CoverScreenAlbumsView(
                         isOptionsExpanded = optionsTrack?.id == track.id,
                         onPlay = {
                             view.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
-                            onPlayTrack(track)
+                            onPlayTrackAtIndex?.invoke(tracks, index) ?: onPlayTrack(track)
                         },
                         onAddToQueue = {
                             view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
@@ -401,6 +407,24 @@ fun CoverScreenAlbumsView(
                         onShufflePlay(tracks)
                     }
                 },
+                onPlayNextAlbum = onPlayNextAlbum?.let { action ->
+                    {
+                        view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+                        action(tracks)
+                    }
+                },
+                onAddAlbumToQueue = onAddAlbumToQueue?.let { action ->
+                    {
+                        view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+                        action(tracks)
+                    }
+                },
+                onShuffleToQueue = onShuffleToQueue?.let { action ->
+                    {
+                        view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+                        action(tracks)
+                    }
+                },
                 playButtonText = "START RITUAL",
                 shuffleDescription = "Shuffle Album",
                 playTestTag = CoverScreenTestTags.PLAY_ALL,
@@ -421,6 +445,8 @@ fun CoverScreenAlbumsView(
                 onAddToQueue = { onAddToQueue(selectedTrack) },
                 onAddToPlaylist = { playlistId -> onAddToPlaylist(playlistId, selectedTrack) },
                 onGoToAlbum = {},
+                onToggleLike = { onToggleLike(selectedTrack) },
+                onEditTags = { tracksToEditTags = listOf(selectedTrack) },
                 onQueueAdded = {
                     Toast.makeText(
                         context,
@@ -435,6 +461,14 @@ fun CoverScreenAlbumsView(
                         Toast.LENGTH_SHORT
                     ).show()
                 }
+            )
+        }
+
+        tracksToEditTags?.let { targetTracks ->
+            com.tigerplayer.ui.library.TagEditorSheet(
+                tracks = targetTracks,
+                isCoverScreen = true,
+                onDismiss = { tracksToEditTags = null }
             )
         }
     }
