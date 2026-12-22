@@ -193,6 +193,8 @@ class MetadataEngine @Inject constructor(
                     .catch {
                         try {
                             emit(mediaDataRepository.getArtistDetails(track.artist).first())
+                        } catch (e: CancellationException) {
+                            throw e
                         } catch (e: Exception) { /* Silent fail */ }
                     }
                     .collect { details ->
@@ -233,6 +235,8 @@ class MetadataEngine @Inject constructor(
                         .catch {
                             try {
                                 emit(mediaDataRepository.getArtistDetails(name).first())
+                            } catch (e: CancellationException) {
+                                throw e
                             } catch (e: Exception) { /* Silent fail */ }
                         }
                         .collect()
