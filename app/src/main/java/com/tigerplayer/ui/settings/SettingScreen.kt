@@ -48,6 +48,7 @@ import androidx.compose.material.icons.rounded.Headset
 import androidx.compose.material.icons.rounded.Memory
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.PhoneAndroid
+import androidx.compose.material.icons.rounded.ViewCarousel
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Restore
 import androidx.compose.material.icons.rounded.SaveAlt
@@ -297,6 +298,19 @@ fun SettingsScreen(
                         Switch(
                             checked = settings.coverScreenPreviewMode,
                             onCheckedChange = viewModel::setCoverScreenPreviewMode
+                        )
+                    },
+                    colors = ListItemDefaults.colors(containerColor = Color.Transparent)
+                )
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.25f))
+                ListItem(
+                    headlineContent = { Text("ALBUM COVER FLOW", fontWeight = FontWeight.Bold) },
+                    supportingContent = { Text("Show 3D iPod-style carousel instead of grid on cover screen Albums") },
+                    leadingContent = { Icon(Icons.Rounded.ViewCarousel, null, tint = accent) },
+                    trailingContent = {
+                        Switch(
+                            checked = settings.coverScreenAlbumCarousel,
+                            onCheckedChange = viewModel::setCoverScreenAlbumCarousel
                         )
                     },
                     colors = ListItemDefaults.colors(containerColor = Color.Transparent)

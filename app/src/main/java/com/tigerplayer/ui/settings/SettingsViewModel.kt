@@ -329,6 +329,10 @@ class SettingsViewModel @Inject constructor(
         viewModelScope.launch { settingsDataStore.setCoverScreenPreviewMode(enabled) }
     }
 
+    fun setCoverScreenAlbumCarousel(enabled: Boolean) {
+        viewModelScope.launch { settingsDataStore.setCoverScreenAlbumCarousel(enabled) }
+    }
+
     fun setFetchOnlineArtwork(enabled: Boolean) {
         viewModelScope.launch { settingsDataStore.setFetchOnlineArtwork(enabled) }
     }

@@ -103,7 +103,8 @@ data class PlayerUiState(
     val mainViewState: MainViewState = MainViewState.ARTWORK,
     val connectedBluetoothDevice: BluetoothDeviceInfo = BluetoothDeviceInfo(),
     val spotifyReauthRequired: Boolean = false,
-    val queueAlbumFromSelectedTrack: Boolean = true
+    val queueAlbumFromSelectedTrack: Boolean = true,
+    val coverScreenAlbumCarousel: Boolean = true
 )
 
 /**
@@ -329,7 +330,8 @@ class PlayerViewModel @Inject constructor(
                 _uiState.update { state ->
                     state.copy(
                         waveformSensitivity = settings.waveformSensitivity,
-                        queueAlbumFromSelectedTrack = settings.queueAlbumFromSelectedTrack
+                        queueAlbumFromSelectedTrack = settings.queueAlbumFromSelectedTrack,
+                        coverScreenAlbumCarousel = settings.coverScreenAlbumCarousel
                     )
                 }
             }

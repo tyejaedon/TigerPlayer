@@ -169,6 +169,10 @@ fun CoverScreenLibraryMenu(
     val selectedTab by libraryViewModel.selectedTab.collectAsStateWithLifecycle()
     val artistGridState = androidx.compose.foundation.lazy.grid.rememberLazyGridState()
     val albumGridState = androidx.compose.foundation.lazy.grid.rememberLazyGridState()
+    var savedAlbumCarouselPage by rememberSaveable { androidx.compose.runtime.mutableIntStateOf(0) }
+    var savedAlbumCarouselAnchorId by rememberSaveable { mutableStateOf<String?>(null) }
+    var savedPlaylistCarouselPage by rememberSaveable { androidx.compose.runtime.mutableIntStateOf(0) }
+    var savedPlaylistCarouselAnchorId by rememberSaveable { mutableStateOf<String?>(null) }
     val songListState = androidx.compose.foundation.lazy.rememberLazyListState()
     var showSettings by remember { mutableStateOf(false) }
     var selectedAlbum by remember { mutableStateOf<CoverScreenAlbum?>(null) }
@@ -809,6 +813,13 @@ fun CoverScreenLibraryMenu(
                             CoverScreenLibraryTab.ALBUMS -> AlbumPicker(
                                 albums = filteredLocalAlbums,
                                 state = albumGridState,
+                                useCarousel = playerState.coverScreenAlbumCarousel,
+                                initialCarouselPage = savedAlbumCarouselPage,
+                                initialCarouselAnchorId = savedAlbumCarouselAnchorId,
+                                onCarouselPositionChanged = { index, anchorId ->
+                                    savedAlbumCarouselPage = index
+                                    savedAlbumCarouselAnchorId = anchorId
+                                },
                                 onAlbumSelected = { selectedAlbum = it },
                                 onPlayAlbums = { selected ->
                                     val byKey = playerState.allTracks.groupBy {
@@ -911,6 +922,12 @@ fun CoverScreenLibraryMenu(
                                 onCreateSmartPlaylist = {
                                     editingSmartPlaylist = null
                                     showSmartBuilder = true
+                                },
+                                initialCarouselPage = savedPlaylistCarouselPage,
+                                initialCarouselAnchorId = savedPlaylistCarouselAnchorId,
+                                onCarouselPositionChanged = { index, anchorId ->
+                                    savedPlaylistCarouselPage = index
+                                    savedPlaylistCarouselAnchorId = anchorId
                                 }
                             )
 
