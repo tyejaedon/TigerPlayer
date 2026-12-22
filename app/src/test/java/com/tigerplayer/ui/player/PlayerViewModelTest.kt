@@ -302,6 +302,58 @@ class PlayerViewModelTest {
     }
 
     @Test
+    fun `toggleTrackLikeStatus uses authoritative currentTrack state instead of stale caller snapshot`() = runTest(dispatcher) {
+        val likedTrack = mockk<AudioTrack>(relaxed = true) {
+            every { id } returns "track_toggle_1"
+            every { isLiked } returns true
+            every { copy(isLiked = false) } returns mockk {
+                every { id } returns "track_toggle_1"
+                every { isLiked } returns false
+            }
+        }
+        val staleUnlikedSnapshot = mockk<AudioTrack>(relaxed = true) {
+            every { id } returns "track_toggle_1"
+            every { isLiked } returns false
+        }
+        val stateFlow = MutableStateFlow(PlaybackState(currentTrack = likedTrack))
+        every { playbackStateManager.playbackState } returns stateFlow
+        coEvery { libraryEngine.toggleTrackLikeStatus(likedTrack) } returns false
+
+        val viewModel = viewModel()
+        advanceUntilIdle()
+
+        viewModel.toggleTrackLikeStatus(staleUnlikedSnapshot)
+        advanceUntilIdle()
+
+        coVerify(exactly = 1) { libraryEngine.toggleTrackLikeStatus(likedTrack) }
+        assertEquals(false, viewModel.uiState.value.currentTrack?.isLiked)
+    }
+
+    @Test
+    fun `toggleTrackLikeStatus rolls back optimistic update when libraryEngine throws`() = runTest(dispatcher) {
+        val initialTrack = mockk<AudioTrack>(relaxed = true) {
+            every { id } returns "track_toggle_err"
+            every { isLiked } returns false
+            every { copy(isLiked = true) } returns mockk {
+                every { id } returns "track_toggle_err"
+                every { isLiked } returns true
+            }
+        }
+        val stateFlow = MutableStateFlow(PlaybackState(currentTrack = initialTrack))
+        every { playbackStateManager.playbackState } returns stateFlow
+        coEvery { libraryEngine.toggleTrackLikeStatus(initialTrack) } throws RuntimeException("DB write failed")
+
+        val viewModel = viewModel()
+        advanceUntilIdle()
+
+        viewModel.toggleTrackLikeStatus(initialTrack)
+        advanceUntilIdle()
+
+        assertEquals(false, viewModel.uiState.value.currentTrack?.isLiked)
+        verify(atLeast = 1) { playbackStateManager.updateCurrentTrack(initialTrack) }
+    }
+
+    @Test
     fun `adjustLyricsOffset and resetLyricsOffset update manual offset state`() = runTest(dispatcher) {
         val viewModel = viewModel()
         advanceUntilIdle()

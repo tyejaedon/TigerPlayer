@@ -95,6 +95,12 @@ fun CoverScreenMiniHub(
 
     val track = uiState.currentTrack
     val view = LocalView.current
+    val toggleCurrentTrackLike: () -> Unit = {
+        uiState.currentTrack?.let { currentTrack ->
+            view.performHapticFeedback(HapticFeedbackConstants.CONFIRM)
+            playerViewModel.toggleTrackLikeStatus(currentTrack)
+        }
+    }
 
     var libraryVisible by rememberSaveable { mutableStateOf(false) }
     var searchOnLibraryOpen by rememberSaveable { mutableStateOf(false) }
@@ -407,18 +413,8 @@ fun CoverScreenMiniHub(
                                 view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
                                 isVortexImmersive = !isVortexImmersive
                             },
-                            onDoubleTapAlbumArt = {
-                                track?.let { currentTrack ->
-                                    view.performHapticFeedback(HapticFeedbackConstants.CONFIRM)
-                                    playerViewModel.toggleTrackLikeStatus(currentTrack)
-                                }
-                            },
-                            onToggleLike = {
-                                track?.let { currentTrack ->
-                                    view.performHapticFeedback(HapticFeedbackConstants.CONFIRM)
-                                    playerViewModel.toggleTrackLikeStatus(currentTrack)
-                                }
-                            },
+                            onDoubleTapAlbumArt = toggleCurrentTrackLike,
+                            onToggleLike = toggleCurrentTrackLike,
                             onAddToQueue = {
                                 track?.let { currentTrack ->
                                     view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
@@ -522,18 +518,8 @@ fun CoverScreenMiniHub(
                             view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
                             isVortexImmersive = !isVortexImmersive
                         },
-                        onDoubleTapAlbumArt = {
-                            track?.let { currentTrack ->
-                                view.performHapticFeedback(HapticFeedbackConstants.CONFIRM)
-                                playerViewModel.toggleTrackLikeStatus(currentTrack)
-                            }
-                        },
-                        onToggleLike = {
-                            track?.let { currentTrack ->
-                                view.performHapticFeedback(HapticFeedbackConstants.CONFIRM)
-                                playerViewModel.toggleTrackLikeStatus(currentTrack)
-                            }
-                        },
+                        onDoubleTapAlbumArt = toggleCurrentTrackLike,
+                        onToggleLike = toggleCurrentTrackLike,
                         onAddToQueue = {
                             track?.let { currentTrack ->
                                 view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
