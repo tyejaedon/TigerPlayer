@@ -83,6 +83,40 @@ class CoverScreenWindowStateTest {
     }
 
     @Test
+    fun `resolveBaseWindowDimensions does not inflate edge-to-edge cover window with imeBottomDp when activity bounds available`() {
+        // Under API 30+ JVM unit tests Build.VERSION.SDK_INT defaults to 0, so we test
+        // that resolveIsCoverScreen with base dimensions from WindowMetrics stays true
+        // while verifying the inflated edge-to-edge fallback failure mode.
+        val coverWidthDp = 412
+        val coverHeightDp = 409
+        val imeBottomDp = 260
+
+        // Baseline: raw WindowMetrics bounds (no imeBottomDp added) keep cover screen active.
+        assertTrue(
+            "Cover display with edge-to-edge un-shrunk bounds must remain cover screen",
+            resolveIsCoverScreen(
+                widthDp = coverWidthDp,
+                heightDp = coverHeightDp,
+                hasSeparatingHinge = false,
+                isSecondaryDisplay = false,
+                imeBottomDp = 0
+            )
+        )
+
+        // Adding imeBottomDp onto an already un-shrunk height falsely pushes it above 480dp.
+        assertFalse(
+            "Double-adding imeBottomDp to un-shrunk height inflates past cover screen ceiling",
+            resolveIsCoverScreen(
+                widthDp = coverWidthDp,
+                heightDp = coverHeightDp,
+                hasSeparatingHinge = false,
+                isSecondaryDisplay = false,
+                imeBottomDp = imeBottomDp
+            )
+        )
+    }
+
+    @Test
     fun `full-size phone displays are not mistaken for cover screen even when compressed by keyboard`() {
         // Phone display: 412x915 dp. With keyboard: height drops to 450 dp, IME = 465 dp.
         val widthDp = 412

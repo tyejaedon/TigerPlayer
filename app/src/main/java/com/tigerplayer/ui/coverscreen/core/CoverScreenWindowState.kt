@@ -141,8 +141,11 @@ internal fun resolveIsCoverScreen(
 
 /**
  * Computes base display/window dimensions in dp immune to soft keyboard (IME) resizing.
- * Un-insetted height is computed by adding the IME keyboard inset to the configuration height,
- * preserving exact window dimensions without inflating to the maximum unfolded display bounds.
+ *
+ * On API 30+, reads [android.view.WindowMetrics.getBounds] directly so edge-to-edge windows
+ * whose `configuration.screenHeightDp` does not shrink when the IME opens are not falsely
+ * inflated by adding `imeBottomDp`. Falls back to `configurationHeightDp + imeBottomDp` on
+ * API 29 or when no [Activity] window is available.
  */
 internal fun resolveBaseWindowDimensions(
     activity: Activity? = null,
@@ -151,6 +154,14 @@ internal fun resolveBaseWindowDimensions(
     density: Float = 1f,
     imeBottomDp: Int = 0
 ): Pair<Int, Int> {
+    if (activity != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && density > 0f) {
+        val bounds = runCatching { activity.windowManager.currentWindowMetrics.bounds }.getOrNull()
+        if (bounds != null && bounds.width() > 0 && bounds.height() > 0) {
+            val metricsWidthDp = (bounds.width() / density).toInt()
+            val metricsHeightDp = (bounds.height() / density).toInt()
+            return Pair(metricsWidthDp, metricsHeightDp)
+        }
+    }
     val uninsettedHeight = configurationHeightDp + imeBottomDp
     return Pair(configurationWidthDp, uninsettedHeight)
 }

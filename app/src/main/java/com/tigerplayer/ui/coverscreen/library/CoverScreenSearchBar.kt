@@ -69,7 +69,6 @@ fun CoverScreenSearchBar(
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .imePadding()
     ) {
         Row(
             modifier = Modifier
