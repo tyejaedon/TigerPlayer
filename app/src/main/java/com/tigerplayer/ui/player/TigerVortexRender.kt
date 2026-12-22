@@ -36,11 +36,15 @@ fun FluidVortexRenderer(
 ) {
     // Remember the renderer instance so we can update it without recreating it
     val renderer = remember { TigerVortexRenderer() }
+    var surfaceView by remember { mutableStateOf<GLSurfaceView?>(null) }
 
-    // THE RELEASE RITUAL: Ensures GPU resources are freed when the player collapses
+    // Ensure GPU resources are freed on the EGL thread when the player collapses
     DisposableEffect(Unit) {
         onDispose {
-            renderer.release()
+            surfaceView?.queueEvent {
+                renderer.release()
+            }
+            surfaceView = null
         }
     }
 
@@ -80,6 +84,7 @@ fun FluidVortexRenderer(
                 
                 setRenderer(renderer)
                 renderMode = GLSurfaceView.RENDERMODE_CONTINUOUSLY
+                surfaceView = this
             }
         },
         modifier = modifier,
@@ -123,7 +128,7 @@ class TigerVortexRenderer : GLSurfaceView.Renderer {
     // Audio Snapshots (Thread-Safe)
     private val reactiveData = AtomicReference(ReactiveSnapshot())
     private var currentAmplitude = 0f
-    private var targetAmplitude = 0f
+    @Volatile private var targetAmplitude = 0f
 
     data class ReactiveSnapshot(
         val bass: Float = 0f,
@@ -151,6 +156,10 @@ class TigerVortexRenderer : GLSurfaceView.Renderer {
         .apply { position(0) }
 
     fun setTargetAmplitude(amplitude: Float) {
+        if (amplitude <= 0.005f) {
+            this.targetAmplitude = 0f
+            return
+        }
         // AUTO-UPSCALE: Ensure visuals are impactful even for quiet recordings
         val threshold = 0.25f
         val gain = if (amplitude < threshold) (threshold / amplitude.coerceAtLeast(0.01f)) else 1.0f
