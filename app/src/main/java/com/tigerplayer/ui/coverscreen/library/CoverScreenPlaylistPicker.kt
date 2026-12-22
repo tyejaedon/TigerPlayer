@@ -35,12 +35,14 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -69,6 +71,7 @@ import com.tigerplayer.ui.library.summarize
 import com.tigerplayer.ui.theme.aardBlue
 import com.tigerplayer.ui.theme.bounceClick
 import com.tigerplayer.ui.theme.glassEffect
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 import kotlin.math.absoluteValue
 import kotlin.math.roundToInt
@@ -87,7 +90,10 @@ internal fun LocalPlaylistPicker(
     onCreatePlaylist: (String) -> Unit = {},
     smartPlaylists: List<SmartPlaylist> = emptyList(),
     onSmartPlaylistSelected: (SmartPlaylist) -> Unit = {},
-    onCreateSmartPlaylist: () -> Unit = {}
+    onCreateSmartPlaylist: () -> Unit = {},
+    initialCarouselPage: Int = 0,
+    initialCarouselAnchorId: String? = null,
+    onCarouselPositionChanged: (index: Int, anchorId: String?) -> Unit = { _, _ -> }
 ) {
     var showCreateDialog by remember { mutableStateOf(false) }
 
@@ -171,11 +177,38 @@ internal fun LocalPlaylistPicker(
         val cardWidth = 154.dp
         val horizontalPadding = ((totalWidth - cardWidth) / 2).coerceAtLeast(20.dp)
 
+        val itemIds = remember(carouselItems) {
+            carouselItems.map { item ->
+                when (item) {
+                    is CoverPlaylistCarouselItem.Regular -> "playlist_${item.playlist.id}"
+                    is CoverPlaylistCarouselItem.Smart -> "smart_${item.smartPlaylist.id}"
+                }
+            }
+        }
+        val resolvedInitialPage = remember(itemIds, initialCarouselAnchorId, initialCarouselPage) {
+            resolveCarouselIndex(itemIds, initialCarouselAnchorId, initialCarouselPage)
+        }
         val pagerState = rememberPagerState(
-            initialPage = 0,
+            initialPage = resolvedInitialPage,
             pageCount = { carouselItems.size }
         )
         val coroutineScope = rememberCoroutineScope()
+
+        LaunchedEffect(itemIds) {
+            val target = resolveCarouselIndex(itemIds, initialCarouselAnchorId, pagerState.currentPage)
+            if (target != pagerState.currentPage && target in carouselItems.indices) {
+                pagerState.scrollToPage(target)
+            }
+        }
+
+        LaunchedEffect(pagerState, itemIds) {
+            snapshotFlow { pagerState.settledPage }
+                .distinctUntilChanged()
+                .collect { settled ->
+                    val clamped = settled.coerceIn(0, carouselItems.lastIndex.coerceAtLeast(0))
+                    onCarouselPositionChanged(clamped, itemIds.getOrNull(clamped))
+                }
+        }
 
         // 3D Horizontal Wheel Carousel
         HorizontalPager(

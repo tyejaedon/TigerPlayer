@@ -130,6 +130,7 @@ data class TigerSettingsState(
     val coverScreenVolume: Float = 1f,
     val coverScreenEqPreset: CoverScreenEqPreset = CoverScreenEqPreset.NEURAL_ADAPTIVE,
     val coverScreenPreviewMode: Boolean = false,
+    val coverScreenAlbumCarousel: Boolean = true,
     val fetchOnlineArtwork: Boolean = true,
     val autoApplyDeviceEq: Boolean = true,
     val autoDetectAutoEq: Boolean = true,
@@ -186,6 +187,7 @@ class SettingsDataStore @Inject constructor(
                 CoverScreenEqPreset.NEURAL_ADAPTIVE
             ),
             coverScreenPreviewMode = prefs[COVER_SCREEN_PREVIEW_MODE] ?: false,
+            coverScreenAlbumCarousel = prefs[COVER_SCREEN_ALBUM_CAROUSEL] ?: true,
             fetchOnlineArtwork = prefs[FETCH_ONLINE_ARTWORK] ?: true,
             autoApplyDeviceEq = prefs[AUTO_APPLY_DEVICE_EQ] ?: true,
             autoDetectAutoEq = prefs[AUTO_DETECT_AUTOEQ] ?: true,
@@ -304,6 +306,10 @@ class SettingsDataStore @Inject constructor(
         dataStore.edit { it[COVER_SCREEN_PREVIEW_MODE] = enabled }
     }
 
+    suspend fun setCoverScreenAlbumCarousel(enabled: Boolean) {
+        dataStore.edit { it[COVER_SCREEN_ALBUM_CAROUSEL] = enabled }
+    }
+
     suspend fun setFetchOnlineArtwork(enabled: Boolean) {
         dataStore.edit { it[FETCH_ONLINE_ARTWORK] = enabled }
     }
@@ -388,6 +394,7 @@ class SettingsDataStore @Inject constructor(
         val COVER_SCREEN_VOLUME = floatPreferencesKey("cover_screen_volume")
         val COVER_SCREEN_EQ_PRESET = stringPreferencesKey("cover_screen_eq_preset")
         val COVER_SCREEN_PREVIEW_MODE = booleanPreferencesKey("cover_screen_preview_mode")
+        val COVER_SCREEN_ALBUM_CAROUSEL = booleanPreferencesKey("cover_screen_album_carousel")
         val FETCH_ONLINE_ARTWORK = booleanPreferencesKey("fetch_online_artwork")
         val AUTO_APPLY_DEVICE_EQ = booleanPreferencesKey("auto_apply_device_eq")
         val AUTO_DETECT_AUTOEQ = booleanPreferencesKey("auto_detect_autoeq")

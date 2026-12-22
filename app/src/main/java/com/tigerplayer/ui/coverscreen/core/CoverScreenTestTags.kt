@@ -89,6 +89,8 @@ object CoverScreenTestTags {
     fun removeTrack(id: String): String = "cover_screen_remove_track_$id"
     const val PLAYLIST_CAROUSEL = "cover_screen_playlist_carousel"
     const val PLAYLIST_SLIDER = "cover_screen_playlist_slider"
+    const val ALBUM_CAROUSEL = "cover_screen_album_carousel"
+    const val ALBUM_SLIDER = "cover_screen_album_slider"
     fun libraryTab(tab: String): String = "cover_screen_library_tab_$tab"
     fun libraryAlbum(id: String): String = "cover_screen_library_album_$id"
     fun localPlaylist(id: Long): String = "cover_screen_local_playlist_$id"
@@ -164,5 +166,6 @@ object CoverScreenTestTags {
     const val SETTINGS_LOGOUT_CONFIRM = "cover_screen_settings_logout_confirm"
     const val SETTINGS_LOGOUT_CANCEL = "cover_screen_settings_logout_cancel"
     const val SETTINGS_HAPTICS_DEBUG = "cover_screen_settings_haptics_debug"
+    const val SETTINGS_ALBUM_CAROUSEL = "cover_screen_settings_album_carousel"
     fun removeFolder(uriString: String): String = "cover_screen_remove_folder_$uriString"
 }

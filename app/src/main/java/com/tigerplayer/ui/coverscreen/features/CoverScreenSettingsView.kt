@@ -554,6 +554,19 @@ fun CoverScreenSettingsView(
                             onCheckedChange = { viewModel.setCoverScreenPreviewMode(it) },
                             accent = accent
                         )
+                        HorizontalDivider(
+                            color = Color.White.copy(alpha = 0.08f),
+                            modifier = Modifier.padding(horizontal = 14.dp)
+                        )
+                        CoverSettingsSwitchRow(
+                            headline = "Album Cover Flow",
+                            supporting = "3D iPod-style carousel instead of grid in Albums",
+                            icon = Icons.Rounded.Palette,
+                            checked = settingsState.coverScreenAlbumCarousel,
+                            onCheckedChange = { viewModel.setCoverScreenAlbumCarousel(it) },
+                            accent = accent,
+                            modifier = Modifier.testTag(CoverScreenTestTags.SETTINGS_ALBUM_CAROUSEL)
+                        )
                     }
                 }
 
