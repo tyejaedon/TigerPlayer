@@ -105,4 +105,11 @@ class BiquadDesignerTest {
         val peak = BiquadDesigner.calculateCompositePeakGainDb(nodes, sampleRate)
         assertTrue("Shelf peak should be around 3.5 dB (actual=$peak)", peak in 3.4f..3.6f)
     }
+
+    @Test
+    fun calculateCompositePeakGainDb_withHighQOffGridNode_refinesAccurately() {
+        val node = AcousticNode("narrow", "High-Q Off-Grid", FilterType.PEAKING, 1_733f, 9.0f, 10.0f)
+        val peak = BiquadDesigner.calculateCompositePeakGainDb(listOf(node), sampleRate)
+        assertEquals(9.0f, peak, 0.05f)
+    }
 }

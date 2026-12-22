@@ -37,7 +37,7 @@ import kotlin.math.*
  * 2. Parametric Equalizer via Cytotoxic State Variable Filters (SVF).
  * 3. Acoustic Environment modeling (Studio Bypass, Vinyl Warmth with Wow/LFO, Concert Hall Schroeder Reverb).
  * 4. Prism 3-stem isolator (Linkwitz-Riley 4th order crossovers separating Vocals, Beats, and Instruments).
- * 5. Sample-rate aware look-ahead peak limiter and AGC prevent clipping.
+ * 5. Sample-rate aware zero-latency true-peak limiter and AGC prevent clipping.
  * 6. Real-time 6-band bandpass/FFT spectral analysis emitting [AudioReactiveFrame] via StateFlow.
  *
  * @param context Application context used for querying hardware audio output routes.
@@ -357,7 +357,9 @@ class AdaptiveDspEngine @Inject constructor(
                 it.productName?.contains("Samsung", ignoreCase = true) == true
         }
 
-        isHeadphones = hasWiredOrUsbRoute || (isBluetoothRoute && isSamsungOutput)
+        val isBluetoothHeadphoneRoute = activeDevices.any { isBluetoothHeadphoneDevice(it.type) }
+
+        isHeadphones = hasWiredOrUsbRoute || isBluetoothHeadphoneRoute
 
         val sampleRate = getSampleRate()
         updateLimiterCoefficients(sampleRate)
@@ -413,6 +415,13 @@ class AdaptiveDspEngine @Inject constructor(
             (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
                 (type == AudioDeviceInfo.TYPE_BLE_HEADSET ||
                     type == AudioDeviceInfo.TYPE_BLE_SPEAKER))
+    }
+
+    private fun isBluetoothHeadphoneDevice(type: Int): Boolean {
+        return type == AudioDeviceInfo.TYPE_BLUETOOTH_A2DP ||
+            type == AudioDeviceInfo.TYPE_BLUETOOTH_SCO ||
+            (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
+                type == AudioDeviceInfo.TYPE_BLE_HEADSET)
     }
 
     private fun resolveOutputRouteLabel(
@@ -1262,7 +1271,7 @@ class AdaptiveDspEngine @Inject constructor(
     }
 
     /**
-     * Flushes internal processor state (filters, look-ahead buffers, reverb, and AGC envelope).
+     * Flushes internal processor state (filters, delay buffers, reverb, and AGC envelope).
      */
     @Suppress("DEPRECATION", "OVERRIDE_DEPRECATION")
     override fun flush() {
