@@ -842,7 +842,7 @@ internal fun CoverScreenPlayerOptionsSheet(
                                 overflow = TextOverflow.Ellipsis
                             )
                             Text(
-                                text = track.artist.uppercase(Locale.getDefault()),
+                                text = track.artist.uppercase(LocalConfiguration.current.locales[0]),
                                 color = Color.White.copy(alpha = 0.68f),
                                 fontSize = 12.sp,
                                 lineHeight = 16.sp,
