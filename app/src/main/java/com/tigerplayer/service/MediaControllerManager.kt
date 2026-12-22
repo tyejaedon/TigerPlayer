@@ -115,6 +115,7 @@ class MediaControllerManager @Inject constructor(
         const val META_REPLAYGAIN_ALBUM_DB = "tp_meta_rg_album_db"
         const val META_REPLAYGAIN_TRACK_PEAK = "tp_meta_rg_track_peak"
         const val META_REPLAYGAIN_ALBUM_PEAK = "tp_meta_rg_album_peak"
+        const val META_IS_AUTO_QUEUED = MediaItemConverter.META_IS_AUTO_QUEUED
     }
 
     private data class PendingControllerAction(
@@ -1055,34 +1056,96 @@ class MediaControllerManager @Inject constructor(
     }
 
     fun playNext(track: AudioTrack) {
-        withActiveController(supersededByPlaylistReplace = true) { controller ->
-            val newItem = createMediaItem(track)
+        playNextBatch(listOf(track))
+    }
 
-            if (controller.mediaItemCount == 0) {
-                controller.setMediaItem(newItem)
-                controller.prepare()
-                controller.play()
-            } else {
-                val insertIndex = (controller.currentMediaItemIndex + 1).coerceAtMost(controller.mediaItemCount)
-                controller.addMediaItem(insertIndex, newItem)
+    /**
+     * Atomically inserts [tracks] immediately after the current media item, preserving their order.
+     * User-queued items are always marked with isAutoQueued = false.
+     */
+    fun playNextBatch(tracks: List<AudioTrack>) {
+        if (tracks.isEmpty()) return
+        managerScope.launch {
+            val mediaItems = withContext(Dispatchers.Default) {
+                tracks.map { createMediaItem(it.copy(isAutoQueued = false)) }
             }
-            updateCurrentQueuePointer(controller)
-            _mediaControllerState.tryEmit(Unit)
-            saveCurrentState()
+            withActiveController(supersededByPlaylistReplace = true) { controller ->
+                if (controller.mediaItemCount == 0) {
+                    controller.setMediaItems(mediaItems, 0, C.TIME_UNSET)
+                    controller.prepare()
+                    controller.play()
+                } else {
+                    val insertIndex = (controller.currentMediaItemIndex + 1)
+                        .coerceIn(0, controller.mediaItemCount)
+                    controller.addMediaItems(insertIndex, mediaItems)
+                }
+                updateCurrentQueuePointer(controller)
+                _mediaControllerState.tryEmit(Unit)
+                saveCurrentState()
+            }
         }
     }
 
     fun addToQueue(track: AudioTrack) {
-        withActiveController(supersededByPlaylistReplace = true) { controller ->
-            val newItem = createMediaItem(track)
+        addBatchToQueue(listOf(track))
+    }
 
+    /**
+     * Atomically appends [tracks] to the end of the user-owned portion of the queue
+     * (immediately before any auto-queued recommendations).
+     */
+    fun addBatchToQueue(tracks: List<AudioTrack>) {
+        if (tracks.isEmpty()) return
+        managerScope.launch {
+            val mediaItems = withContext(Dispatchers.Default) {
+                tracks.map { createMediaItem(it.copy(isAutoQueued = false)) }
+            }
+            withActiveController(supersededByPlaylistReplace = true) { controller ->
+                if (controller.mediaItemCount == 0) {
+                    controller.setMediaItems(mediaItems, 0, C.TIME_UNSET)
+                    controller.prepare()
+                    controller.play()
+                } else {
+                    val autoQueuedFlags = List(controller.mediaItemCount) { index ->
+                        controller.getMediaItemAt(index).mediaMetadata.extras
+                            ?.getBoolean(META_IS_AUTO_QUEUED, false) == true
+                    }
+                    val insertIndex = com.tigerplayer.engine.playback.PlaybackQueuePolicy
+                        .findUserQueueInsertIndex(
+                            isAutoQueuedFlags = autoQueuedFlags,
+                            currentIndex = controller.currentMediaItemIndex
+                        )
+                    controller.addMediaItems(insertIndex, mediaItems)
+                }
+                updateCurrentQueuePointer(controller)
+                _mediaControllerState.tryEmit(Unit)
+                saveCurrentState()
+            }
+        }
+    }
+
+    /**
+     * Replaces only the currently playing queue node in place and starts playing it,
+     * preserving all preexisting queue items before and after the current index.
+     */
+    fun replaceCurrentAndPlay(track: AudioTrack) {
+        val normalizedTrack = track.copy(isAutoQueued = false)
+        val newItem = createMediaItem(normalizedTrack)
+        withActiveController(supersededByPlaylistReplace = true) { controller ->
+            resetFlowStatePipeline(restoreFullVolume = true)
             if (controller.mediaItemCount == 0) {
                 controller.setMediaItem(newItem)
                 controller.prepare()
                 controller.play()
             } else {
-                controller.addMediaItem(controller.mediaItemCount, newItem)
+                val currentIndex = controller.currentMediaItemIndex
+                    .coerceIn(0, controller.mediaItemCount - 1)
+                controller.replaceMediaItem(currentIndex, newItem)
+                controller.seekTo(currentIndex, 0L)
+                controller.prepare()
+                controller.play()
             }
+            _currentPosition.value = 0L
             updateCurrentQueuePointer(controller)
             _mediaControllerState.tryEmit(Unit)
             saveCurrentState()
@@ -1169,7 +1232,8 @@ class MediaControllerManager @Inject constructor(
                 Uri.encode(if (extras?.containsKey(META_REPLAYGAIN_TRACK_DB) == true) extras.getDouble(META_REPLAYGAIN_TRACK_DB).toString() else ""),
                 Uri.encode(if (extras?.containsKey(META_REPLAYGAIN_ALBUM_DB) == true) extras.getDouble(META_REPLAYGAIN_ALBUM_DB).toString() else ""),
                 Uri.encode(if (extras?.containsKey(META_REPLAYGAIN_TRACK_PEAK) == true) extras.getDouble(META_REPLAYGAIN_TRACK_PEAK).toString() else ""),
-                Uri.encode(if (extras?.containsKey(META_REPLAYGAIN_ALBUM_PEAK) == true) extras.getDouble(META_REPLAYGAIN_ALBUM_PEAK).toString() else "")
+                Uri.encode(if (extras?.containsKey(META_REPLAYGAIN_ALBUM_PEAK) == true) extras.getDouble(META_REPLAYGAIN_ALBUM_PEAK).toString() else ""),
+                Uri.encode((extras?.getBoolean(META_IS_AUTO_QUEUED, false) ?: false).toString())
             ).joinToString(QUEUE_FIELD_SEPARATOR)
         }
     }
@@ -1208,6 +1272,7 @@ class MediaControllerManager @Inject constructor(
                 val replayGainAlbumDb = fields.getOrNull(19)?.let(Uri::decode)?.toDoubleOrNull()
                 val replayGainTrackPeak = fields.getOrNull(20)?.let(Uri::decode)?.toDoubleOrNull()
                 val replayGainAlbumPeak = fields.getOrNull(21)?.let(Uri::decode)?.toDoubleOrNull()
+                val isAutoQueued = fields.getOrNull(22)?.let(Uri::decode)?.toBooleanStrictOrNull() ?: false
 
                 AudioTrack(
                     id = id,
@@ -1231,7 +1296,8 @@ class MediaControllerManager @Inject constructor(
                     replayGainTrackDb = replayGainTrackDb,
                     replayGainAlbumDb = replayGainAlbumDb,
                     replayGainTrackPeak = replayGainTrackPeak,
-                    replayGainAlbumPeak = replayGainAlbumPeak
+                    replayGainAlbumPeak = replayGainAlbumPeak,
+                    isAutoQueued = isAutoQueued
                 )
             }
     }
@@ -1418,10 +1484,21 @@ class MediaControllerManager @Inject constructor(
 
     fun skipToPrevious() {
         resetFlowStatePipeline(restoreFullVolume = true)
-        withActiveController(supersededByPlaylistReplace = true) {
-            it.seekToPreviousMediaItem()
-            updateCurrentQueuePointer(it)
-            _isPlaying.value = it.isPlaying
+        withActiveController(supersededByPlaylistReplace = true) { controller ->
+            if (controller.mediaItemCount == 0) return@withActiveController
+            val shouldRestart = com.tigerplayer.engine.playback.PlaybackQueuePolicy
+                .shouldRestartCurrentTrack(
+                    positionMs = controller.currentPosition,
+                    hasPrevious = controller.hasPreviousMediaItem()
+                )
+            if (shouldRestart) {
+                controller.seekTo(0L)
+                _currentPosition.value = 0L
+            } else {
+                controller.seekToPreviousMediaItem()
+            }
+            updateCurrentQueuePointer(controller)
+            _isPlaying.value = controller.isPlaying
         }
     }
 

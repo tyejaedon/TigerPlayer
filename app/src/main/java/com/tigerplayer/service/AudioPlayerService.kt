@@ -305,6 +305,9 @@ class AudioPlayerService : MediaLibraryService() {
             .setAudioAttributes(audioAttributes, true)
             .setHandleAudioBecomingNoisy(true)
             .setWakeMode(C.WAKE_MODE_NETWORK)
+            .setMaxSeekToPreviousPositionMs(
+                com.tigerplayer.engine.playback.PlaybackQueuePolicy.PREVIOUS_RESTART_THRESHOLD_MS
+            )
             .build()
 
         if (initialDecision.requestDirectPcm && initialRoute.second != null) {

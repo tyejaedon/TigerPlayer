@@ -69,7 +69,13 @@ class PlaybackViewModel @Inject constructor(
 
     fun addToQueue(track: AudioTrack) = playbackStateManager.addToQueue(track)
 
+    fun addBatchToQueue(tracks: List<AudioTrack>) = playbackStateManager.addBatchToQueue(tracks)
+
     fun addNextToQueue(track: AudioTrack) = playbackStateManager.addNextToQueue(track)
+
+    fun playNextBatch(tracks: List<AudioTrack>) = playbackStateManager.playNextBatch(tracks)
+
+    fun replaceCurrentAndPlay(track: AudioTrack) = playbackStateManager.replaceCurrentAndPlay(track)
 
     fun removeFromQueue(index: Int) = playbackStateManager.removeFromQueue(index)
 

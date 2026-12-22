@@ -39,7 +39,10 @@ data class AudioTrack(
     // --- Artwork Negative Cache & Embedded Detection (issue #64) ---
     val artworkLookupFailedAt: Long = 0L,
     val artworkLookupAttempts: Int = 0,
-    val hasEmbeddedArtwork: Boolean? = null
+    val hasEmbeddedArtwork: Boolean? = null,
+
+    // --- Queue ownership boundary (issue #518) ---
+    val isAutoQueued: Boolean = false
 ) {
     constructor(
         id: String,

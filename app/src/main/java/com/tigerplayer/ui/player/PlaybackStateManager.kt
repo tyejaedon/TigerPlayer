@@ -560,8 +560,21 @@ class PlaybackStateManager(
         playbackEngine.addToQueue(track)
     }
 
+    fun addBatchToQueue(tracks: List<AudioTrack>) {
+        playbackEngine.addBatchToQueue(tracks)
+    }
+
     fun addNextToQueue(track: AudioTrack) {
         playbackEngine.playNext(track)
+    }
+
+    fun playNextBatch(tracks: List<AudioTrack>) {
+        playbackEngine.playNextBatch(tracks)
+    }
+
+    fun replaceCurrentAndPlay(track: AudioTrack) {
+        _activeSource.value = if (track.id.startsWith("spotify:")) MediaSource.SPOTIFY else MediaSource.LOCAL
+        playbackEngine.replaceCurrentAndPlay(track)
     }
 
     fun removeFromQueue(index: Int) {
