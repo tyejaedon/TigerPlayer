@@ -150,17 +150,19 @@ private fun CoverScreenEqualizerLayout(
         modifier = Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(horizontal = 10.dp, vertical = 6.dp)
+            .padding(start = 12.dp, end = 12.dp, top = 12.dp, bottom = 24.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         // 1. Top Header Bar
         Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(bottom = 4.dp),
+            modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
-            Column(modifier = Modifier.weight(1f)) {
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Box(
                         modifier = Modifier
@@ -185,30 +187,38 @@ private fun CoverScreenEqualizerLayout(
                         )
                     }
                 }
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                Box(
+                    modifier = Modifier
+                        .defaultMinSize(minHeight = 36.dp)
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(Color.White.copy(alpha = 0.06f))
+                        .clickable(onClick = onOpenAudioDevices)
+                        .padding(horizontal = 8.dp, vertical = 6.dp)
+                        .testTag("CoverEqOpenDevicesButton"),
+                    contentAlignment = Alignment.CenterStart
                 ) {
                     Text(
                         text = "TARGET: ${state.connectedDeviceName.ifBlank { "SPEAKER / WIRED" }.uppercase(Locale.US)} ➔",
                         style = MaterialTheme.typography.labelSmall,
-                        color = Color.White.copy(alpha = 0.6f),
-                        fontSize = 9.sp,
+                        color = Color.White.copy(alpha = 0.78f),
+                        fontSize = 10.sp,
                         maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier
-                            .clickable(onClick = onOpenAudioDevices)
-                            .testTag("CoverEqOpenDevicesButton")
+                        overflow = TextOverflow.Ellipsis
                     )
                 }
             }
 
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            Spacer(modifier = Modifier.width(8.dp))
+
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
                 Switch(
                     checked = state.isEqEnabled,
                     onCheckedChange = viewModel::toggleMasterEq,
                     modifier = Modifier
-                        .scale(0.75f)
+                        .scale(0.85f)
                         .testTag("EqMasterSwitch"),
                     colors = SwitchDefaults.colors(
                         checkedThumbColor = Color.White,
@@ -222,14 +232,15 @@ private fun CoverScreenEqualizerLayout(
                     IconButton(
                         onClick = onClose,
                         modifier = Modifier
-                            .size(30.dp)
+                            .defaultMinSize(minWidth = 44.dp, minHeight = 44.dp)
+                            .size(44.dp)
                             .testTag("EqCloseButton")
                     ) {
                         Icon(
                             imageVector = Icons.Default.Close,
                             contentDescription = "Close EQ",
                             tint = Color.White,
-                            modifier = Modifier.size(16.dp)
+                            modifier = Modifier.size(20.dp)
                         )
                     }
                 }
@@ -238,8 +249,6 @@ private fun CoverScreenEqualizerLayout(
 
         // DSP Signal Chain Pill (Parity with MainAppStudioEqualizerLayout)
         DspSignalChainPill(state = state)
-
-        Spacer(modifier = Modifier.height(6.dp))
 
         TwoWayEngineSourceSwitcher(
             activeSource = state.activeEngineSource,
@@ -251,8 +260,7 @@ private fun CoverScreenEqualizerLayout(
                 } else {
                     viewModel.resetToFlat()
                 }
-            },
-            modifier = Modifier.padding(bottom = 6.dp)
+            }
         )
 
         // 2. Frequency Response Curve Preview (Interactive, Parity with Main Screen)
@@ -338,19 +346,17 @@ private fun CoverScreenEqualizerLayout(
             }
         }
 
-        Spacer(modifier = Modifier.height(6.dp))
-
         // AutoEq Headphone Catalog, Restore & Remove Bar + Band Mode Selector
         val isCoverAutoEqModified = state.isAutoEqModified && state.autoEqModel != null
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Box(
                 modifier = Modifier
                     .weight(1.2f)
-                    .height(38.dp)
+                    .height(48.dp)
                     .glassEffect(RoundedCornerShape(12.dp))
                     .border(
                         1.dp,
@@ -366,7 +372,7 @@ private fun CoverScreenEqualizerLayout(
                             onOpenAutoEq()
                         }
                     }
-                    .padding(horizontal = 8.dp),
+                    .padding(horizontal = 10.dp),
                 contentAlignment = Alignment.CenterStart
             ) {
                 Row(
@@ -382,7 +388,7 @@ private fun CoverScreenEqualizerLayout(
                             imageVector = if (isCoverAutoEqModified) Icons.Default.RestartAlt else Icons.Default.Headphones,
                             contentDescription = null,
                             tint = if (isCoverAutoEqModified) TigerNeonOrange else TigerCyberCyan,
-                            modifier = Modifier.size(14.dp)
+                            modifier = Modifier.size(16.dp)
                         )
                         Spacer(modifier = Modifier.width(6.dp))
                         Text(
@@ -394,7 +400,7 @@ private fun CoverScreenEqualizerLayout(
                             style = MaterialTheme.typography.labelSmall,
                             fontWeight = FontWeight.Bold,
                             color = if (isCoverAutoEqModified) TigerNeonOrange else if (state.autoEqModel != null) TigerCyberCyan else Color.White,
-                            fontSize = 10.sp,
+                            fontSize = 11.sp,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
@@ -404,14 +410,15 @@ private fun CoverScreenEqualizerLayout(
                         IconButton(
                             onClick = viewModel::removeAutoEqProfile,
                             modifier = Modifier
-                                .size(24.dp)
+                                .defaultMinSize(minWidth = 40.dp, minHeight = 40.dp)
+                                .size(40.dp)
                                 .testTag("EqRemoveAutoEqButton")
                         ) {
                             Icon(
                                 imageVector = Icons.Default.Close,
                                 contentDescription = "Disable AutoEq",
                                 tint = TigerNeonOrange,
-                                modifier = Modifier.size(14.dp)
+                                modifier = Modifier.size(18.dp)
                             )
                         }
                     } else {
@@ -420,7 +427,7 @@ private fun CoverScreenEqualizerLayout(
                             style = MaterialTheme.typography.labelSmall,
                             fontWeight = FontWeight.Black,
                             color = TigerCyberCyan,
-                            fontSize = 9.sp
+                            fontSize = 10.sp
                         )
                     }
                 }
@@ -430,15 +437,15 @@ private fun CoverScreenEqualizerLayout(
             Box(
                 modifier = Modifier
                     .weight(0.8f)
-                    .height(38.dp)
+                    .height(48.dp)
                     .glassEffect(RoundedCornerShape(12.dp))
                     .border(1.dp, Color.White.copy(alpha = 0.08f), RoundedCornerShape(12.dp))
-                    .padding(3.dp),
+                    .padding(4.dp),
                 contentAlignment = Alignment.Center
             ) {
                 Row(
                     modifier = Modifier.fillMaxSize(),
-                    horizontalArrangement = Arrangement.spacedBy(2.dp),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     EqualizerBandMode.entries.forEach { mode ->
@@ -455,9 +462,9 @@ private fun CoverScreenEqualizerLayout(
                         ) {
                             Text(
                                 text = if (mode == EqualizerBandMode.FIVE_BAND) "5-Band" else "10-Band",
-                                fontSize = 9.sp,
+                                fontSize = 10.sp,
                                 fontWeight = FontWeight.Bold,
-                                color = if (selected) Color.White else Color.White.copy(alpha = 0.6f),
+                                color = if (selected) Color.White else Color.White.copy(alpha = 0.7f),
                                 maxLines = 1
                             )
                         }
@@ -466,53 +473,50 @@ private fun CoverScreenEqualizerLayout(
             }
         }
 
-        Spacer(modifier = Modifier.height(6.dp))
-
         // Preamp & Headroom Bar (Parity with Main Screen)
         Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .glassEffect(RoundedCornerShape(12.dp))
-                .padding(horizontal = 10.dp, vertical = 4.dp),
+                .padding(horizontal = 12.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
                 text = "PREAMP",
                 style = MaterialTheme.typography.labelSmall,
                 fontWeight = FontWeight.Bold,
-                color = Color.White.copy(alpha = 0.6f),
-                fontSize = 9.sp
+                color = Color.White.copy(alpha = 0.7f),
+                fontSize = 10.sp
             )
-            Spacer(modifier = Modifier.width(8.dp))
+            Spacer(modifier = Modifier.width(10.dp))
             Slider(
                 value = state.preampDb,
                 onValueChange = viewModel::setPreamp,
                 valueRange = -15f..6f,
                 modifier = Modifier
                     .weight(1f)
-                    .height(26.dp)
+                    .height(40.dp)
                     .testTag("CoverEqPreampSlider"),
                 colors = SliderDefaults.colors(
                     thumbColor = TigerCyberCyan,
                     activeTrackColor = TigerCyberCyan
                 )
             )
-            Spacer(modifier = Modifier.width(8.dp))
+            Spacer(modifier = Modifier.width(10.dp))
             Text(
                 text = String.format(Locale.US, "%+.1f dB", state.preampDb),
                 style = MaterialTheme.typography.labelSmall,
                 fontWeight = FontWeight.Bold,
-                fontSize = 10.sp,
+                fontSize = 11.sp,
                 color = if (state.preampDb > 0f) TigerNeonOrange else Color.White
             )
         }
 
-        Spacer(modifier = Modifier.height(6.dp))
-
         // 3. Band Selector & Fine-Tune Cards
         LazyRow(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            contentPadding = PaddingValues(vertical = 2.dp)
         ) {
             itemsIndexed(
                 items = state.bands,
@@ -522,20 +526,20 @@ private fun CoverScreenEqualizerLayout(
 
                 Box(
                     modifier = Modifier
-                        .width(76.dp)
-                        .height(156.dp)
+                        .width(92.dp)
+                        .height(206.dp)
                         .bounceClick { viewModel.setSelectedBand(index) }
                         .testTag("EqBandCard_$index")
-                        .glassEffect(RoundedCornerShape(12.dp))
+                        .glassEffect(RoundedCornerShape(14.dp))
                         .then(
-                            if (isSelected) Modifier.border(1.5.dp, TigerCyberCyan, RoundedCornerShape(12.dp))
-                            else Modifier.border(0.5.dp, Color.White.copy(alpha = 0.12f), RoundedCornerShape(12.dp))
+                            if (isSelected) Modifier.border(1.5.dp, TigerCyberCyan, RoundedCornerShape(14.dp))
+                            else Modifier.border(0.75.dp, Color.White.copy(alpha = 0.14f), RoundedCornerShape(14.dp))
                         )
                 ) {
                     Column(
                         modifier = Modifier
                             .fillMaxSize()
-                            .padding(vertical = 8.dp, horizontal = 4.dp),
+                            .padding(vertical = 10.dp, horizontal = 6.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.SpaceBetween
                     ) {
@@ -544,7 +548,7 @@ private fun CoverScreenEqualizerLayout(
                             style = MaterialTheme.typography.labelSmall,
                             fontWeight = FontWeight.Bold,
                             color = if (band.isEnabled) band.color else Color.Gray,
-                            fontSize = 10.sp
+                            fontSize = 11.sp
                         )
 
                         Text(
@@ -552,61 +556,71 @@ private fun CoverScreenEqualizerLayout(
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.Black,
                             color = if (band.isEnabled) Color.White else Color.Gray,
-                            fontSize = 13.sp
+                            fontSize = 14.sp
                         )
 
                         IconButton(
                             onClick = { viewModel.stepBandGain(index, 0.5f) },
                             modifier = Modifier
-                                .size(26.dp)
-                                .background(Color.White.copy(alpha = 0.08f), CircleShape)
+                                .defaultMinSize(minWidth = 40.dp, minHeight = 40.dp)
+                                .size(40.dp)
+                                .background(Color.White.copy(alpha = 0.10f), CircleShape)
                                 .testTag("EqBandInc_$index")
                         ) {
                             Icon(
                                 imageVector = Icons.Default.Add,
                                 contentDescription = "Boost",
                                 tint = Color.White,
-                                modifier = Modifier.size(14.dp)
+                                modifier = Modifier.size(18.dp)
                             )
                         }
 
                         IconButton(
                             onClick = { viewModel.stepBandGain(index, -0.5f) },
                             modifier = Modifier
-                                .size(26.dp)
-                                .background(Color.White.copy(alpha = 0.08f), CircleShape)
+                                .defaultMinSize(minWidth = 40.dp, minHeight = 40.dp)
+                                .size(40.dp)
+                                .background(Color.White.copy(alpha = 0.10f), CircleShape)
                                 .testTag("EqBandDec_$index")
                         ) {
                             Icon(
                                 imageVector = Icons.Default.Remove,
                                 contentDescription = "Cut",
                                 tint = Color.White,
-                                modifier = Modifier.size(14.dp)
+                                modifier = Modifier.size(18.dp)
                             )
                         }
 
-                        Text(
-                            text = if (band.isEnabled) "ON" else "BYP",
-                            color = if (band.isEnabled) EmeraldNeon else Color.Gray,
-                            fontSize = 9.sp,
-                            fontWeight = FontWeight.Bold,
+                        Box(
                             modifier = Modifier
+                                .fillMaxWidth()
+                                .defaultMinSize(minHeight = 34.dp)
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(
+                                    if (band.isEnabled) EmeraldNeon.copy(alpha = 0.16f)
+                                    else Color.White.copy(alpha = 0.06f)
+                                )
                                 .clickable { viewModel.toggleBandEnabled(index) }
-                                .padding(horizontal = 4.dp, vertical = 1.dp)
-                                .testTag("EqBandToggle_$index")
-                        )
+                                .testTag("EqBandToggle_$index"),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = if (band.isEnabled) "ON" else "BYP",
+                                color = if (band.isEnabled) EmeraldNeon else Color.Gray,
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
                     }
                 }
             }
         }
 
-        Spacer(modifier = Modifier.height(6.dp))
-
         // Precision Faders Overlay Trigger (Parity with Main Screen)
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(36.dp)
+                .height(48.dp)
                 .background(
                     brush = Brush.horizontalGradient(
                         colors = listOf(
@@ -615,14 +629,14 @@ private fun CoverScreenEqualizerLayout(
                             TigerCyberCyan.copy(alpha = 0.22f)
                         )
                     ),
-                    shape = RoundedCornerShape(18.dp)
+                    shape = RoundedCornerShape(24.dp)
                 )
                 .border(
                     width = 1.dp,
                     brush = Brush.horizontalGradient(
                         colors = listOf(TigerCyberCyan, TigerNeonOrange, TigerCyberCyan)
                     ),
-                    shape = RoundedCornerShape(18.dp)
+                    shape = RoundedCornerShape(24.dp)
                 )
                 .bounceClick { showFaderOverlay = true }
                 .testTag("CoverTuneFrequencyBandsButton"),
@@ -636,73 +650,72 @@ private fun CoverScreenEqualizerLayout(
                     imageVector = Icons.Default.GraphicEq,
                     contentDescription = null,
                     tint = TigerCyberCyan,
-                    modifier = Modifier.size(16.dp)
+                    modifier = Modifier.size(18.dp)
                 )
-                Spacer(modifier = Modifier.width(6.dp))
+                Spacer(modifier = Modifier.width(8.dp))
                 Text(
                     text = "TUNE FREQUENCY BANDS",
                     style = MaterialTheme.typography.labelSmall,
                     fontWeight = FontWeight.Black,
                     color = Color.White,
-                    letterSpacing = 1.sp
+                    letterSpacing = 1.sp,
+                    fontSize = 11.sp
                 )
             }
         }
-
-        Spacer(modifier = Modifier.height(6.dp))
 
         // 4. Quick Presets & AutoEq Bar
         Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Button(
                 onClick = onOpenAutoEq,
                 colors = ButtonDefaults.buttonColors(containerColor = TigerCyberCyan),
-                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp),
                 modifier = Modifier
-                    .height(30.dp)
+                    .height(40.dp)
                     .testTag("EqAutoEqButton")
             ) {
                 Icon(
                     imageVector = Icons.Default.Headphones,
                     contentDescription = null,
                     tint = Color.Black,
-                    modifier = Modifier.size(12.dp)
+                    modifier = Modifier.size(14.dp)
                 )
-                Spacer(modifier = Modifier.width(4.dp))
-                Text("AutoEq", color = Color.Black, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                Spacer(modifier = Modifier.width(6.dp))
+                Text("AutoEq", color = Color.Black, fontSize = 11.sp, fontWeight = FontWeight.Bold)
             }
 
             if (isCoverAutoEqModified) {
                 Button(
                     onClick = viewModel::restoreAutoEqProfile,
                     colors = ButtonDefaults.buttonColors(containerColor = TigerNeonOrange),
-                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp),
                     modifier = Modifier
-                        .height(30.dp)
+                        .height(40.dp)
                         .testTag("EqRestoreAutoEqButton")
                 ) {
                     Icon(
                         imageVector = Icons.Default.RestartAlt,
                         contentDescription = null,
                         tint = Color.White,
-                        modifier = Modifier.size(12.dp)
+                        modifier = Modifier.size(14.dp)
                     )
-                    Spacer(modifier = Modifier.width(4.dp))
-                    Text("Restore", color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text("Restore", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                 }
             }
 
             if (state.autoEqModel != null) {
                 OutlinedButton(
                     onClick = viewModel::removeAutoEqProfile,
-                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
                     modifier = Modifier
-                        .height(30.dp)
+                        .height(40.dp)
                         .testTag("EqDisableAutoEqButton"),
                     border = BorderStroke(1.dp, TigerNeonOrange.copy(alpha = 0.6f))
                 ) {
@@ -710,36 +723,36 @@ private fun CoverScreenEqualizerLayout(
                         imageVector = Icons.Default.Close,
                         contentDescription = null,
                         tint = TigerNeonOrange,
-                        modifier = Modifier.size(12.dp)
+                        modifier = Modifier.size(14.dp)
                     )
-                    Spacer(modifier = Modifier.width(3.dp))
-                    Text("Disable AutoEq", color = TigerNeonOrange, fontSize = 10.sp)
+                    Spacer(modifier = Modifier.width(4.dp))
+                    Text("Disable AutoEq", color = TigerNeonOrange, fontSize = 11.sp)
                 }
             }
 
             if (state.connectedDeviceName.isNotBlank()) {
                 OutlinedButton(
                     onClick = viewModel::autoMatchConnectedDevice,
-                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
-                    modifier = Modifier.height(30.dp),
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                    modifier = Modifier.height(40.dp),
                     border = BorderStroke(1.dp, TigerCyberCyan.copy(alpha = 0.5f))
                 ) {
                     Icon(
                         imageVector = Icons.Default.AutoFixHigh,
                         contentDescription = null,
                         tint = TigerCyberCyan,
-                        modifier = Modifier.size(12.dp)
+                        modifier = Modifier.size(14.dp)
                     )
-                    Spacer(modifier = Modifier.width(3.dp))
-                    Text("Match", color = TigerCyberCyan, fontSize = 10.sp)
+                    Spacer(modifier = Modifier.width(4.dp))
+                    Text("Match", color = TigerCyberCyan, fontSize = 11.sp)
                 }
             }
 
             OutlinedButton(
                 onClick = viewModel::resetToFlat,
-                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
+                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
                 modifier = Modifier
-                    .height(30.dp)
+                    .height(40.dp)
                     .testTag("EqResetFlatButton"),
                 border = BorderStroke(1.dp, Color.White.copy(alpha = 0.3f))
             ) {
@@ -747,10 +760,10 @@ private fun CoverScreenEqualizerLayout(
                     imageVector = Icons.Default.RestartAlt,
                     contentDescription = null,
                     tint = Color.White,
-                    modifier = Modifier.size(12.dp)
+                    modifier = Modifier.size(14.dp)
                 )
-                Spacer(modifier = Modifier.width(3.dp))
-                Text("Flat", color = Color.White, fontSize = 10.sp)
+                Spacer(modifier = Modifier.width(4.dp))
+                Text("Flat", color = Color.White, fontSize = 11.sp)
             }
 
             EqualizerPresets.ALL_PRESETS.forEach { presetName ->
@@ -758,8 +771,8 @@ private fun CoverScreenEqualizerLayout(
                 FilterChip(
                     selected = isSelected,
                     onClick = { viewModel.applyPreset(presetName) },
-                    label = { Text(presetName, fontSize = 10.sp) },
-                    modifier = Modifier.height(30.dp),
+                    label = { Text(presetName, fontSize = 11.sp) },
+                    modifier = Modifier.height(40.dp),
                     colors = FilterChipDefaults.filterChipColors(
                         selectedContainerColor = TigerNeonOrange,
                         selectedLabelColor = Color.White,

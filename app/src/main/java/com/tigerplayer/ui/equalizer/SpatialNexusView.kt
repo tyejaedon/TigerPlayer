@@ -1,6 +1,8 @@
 package com.tigerplayer.ui.equalizer
 
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.GraphicEq
@@ -33,45 +35,57 @@ fun SpatialNexusView(
             .testTag("SpatialNexusView"),
         containerColor = MaterialTheme.colorScheme.background
     ) { padding ->
-        Column(modifier = Modifier.fillMaxSize().padding(padding).padding(16.dp)) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(padding)
+                .verticalScroll(rememberScrollState())
+                .padding(start = 12.dp, end = 12.dp, top = 12.dp, bottom = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
             // Header
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(
-                            imageVector = Icons.Default.GraphicEq,
-                            contentDescription = null,
-                            tint = TigerCyberCyan,
-                            modifier = Modifier.size(24.dp)
-                        )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text(
-                            text = "SPATIAL NEXUS",
-                            style = MaterialTheme.typography.titleLarge,
-                            fontWeight = FontWeight.Black,
-                            color = Color.White,
-                            letterSpacing = 1.2.sp
-                        )
-                    }
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.GraphicEq,
+                        contentDescription = null,
+                        tint = TigerCyberCyan,
+                        modifier = Modifier.size(22.dp)
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        text = "SPATIAL NEXUS",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Black,
+                        color = Color.White,
+                        letterSpacing = 1.2.sp
+                    )
                 }
                 if (onClose != null) {
-                    IconButton(onClick = onClose) {
+                    IconButton(
+                        onClick = onClose,
+                        modifier = Modifier
+                            .defaultMinSize(minWidth = 44.dp, minHeight = 44.dp)
+                            .size(44.dp)
+                    ) {
                         Icon(
                             imageVector = Icons.Default.Close,
                             contentDescription = "Close",
-                            tint = Color.White
+                            tint = Color.White,
+                            modifier = Modifier.size(20.dp)
                         )
                     }
                 }
             }
 
-            Spacer(modifier = Modifier.height(10.dp))
             DspSignalChainPill(state = uiState)
-            Spacer(modifier = Modifier.height(10.dp))
 
             TwoWayEngineSourceSwitcher(
                 activeSource = uiState.activeEngineSource,
@@ -79,29 +93,32 @@ fun SpatialNexusView(
                 allowToggleOff = true,
                 onToggleOff = { viewModel.setActiveEngineSource(EqualizerEngineSource.PARAMETRIC_BANDS) }
             )
-            Spacer(modifier = Modifier.height(10.dp))
+
             NexusSpatialCanvas(
                 nodes = uiState.spatialNodes,
                 curvePoints = uiState.frequencyCurvePoints,
                 audioFrame = uiState.audioReactiveFrame,
                 modifier = Modifier
-                    .weight(1f)
-                    .fillMaxWidth(),
+                    .fillMaxWidth()
+                    .height(220.dp),
                 onNodeDragged = viewModel::moveSpatialNode
             )
-            Text(
-                text = "ALIGNMENTS",
-                style = MaterialTheme.typography.labelSmall,
-                color = Color.White.copy(alpha = 0.56f),
-                fontWeight = FontWeight.Black,
-                letterSpacing = 2.sp,
-                modifier = Modifier.padding(start = 8.dp, top = 8.dp, bottom = 4.dp)
-            )
-            NexusMoodPresetSelector(
-                presets = com.tigerplayer.data.local.CoverScreenEqPreset.entries.map { it.displayName },
-                selected = uiState.spatialMood,
-                onSelectMood = viewModel::setSpatialMoodPreset
-            )
+
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                    text = "ALIGNMENTS",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = Color.White.copy(alpha = 0.65f),
+                    fontWeight = FontWeight.Black,
+                    letterSpacing = 2.sp,
+                    modifier = Modifier.padding(start = 6.dp)
+                )
+                NexusMoodPresetSelector(
+                    presets = com.tigerplayer.data.local.CoverScreenEqPreset.entries.map { it.displayName },
+                    selected = uiState.spatialMood,
+                    onSelectMood = viewModel::setSpatialMoodPreset
+                )
+            }
         }
     }
 }
