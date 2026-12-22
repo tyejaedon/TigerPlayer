@@ -285,12 +285,11 @@ internal fun CoverScreenMediaCycleViewport(
                 // Dot 1: Album Artwork
                 0 -> {
                     var showLikedHeart by remember { mutableStateOf(false) }
-                    var overlayShowsLiked by remember { mutableStateOf(true) }
                     val heartScale = remember { androidx.compose.animation.core.Animatable(0.4f) }
                     val heartAlpha = remember { androidx.compose.animation.core.Animatable(0f) }
                     val coroutineScope = rememberCoroutineScope()
                     var heartAnimJob by remember { mutableStateOf<Job?>(null) }
-                    val currentIsLiked by rememberUpdatedState(track?.isLiked == true)
+                    val isLiked = track?.isLiked == true
                     val currentOnDoubleTapArt by rememberUpdatedState(onDoubleTapAlbumArt)
                     val currentOnToggleImmersive by rememberUpdatedState(onToggleVortexImmersive)
 
@@ -301,7 +300,6 @@ internal fun CoverScreenMediaCycleViewport(
                             .pointerInput(track?.id) {
                                 detectTapGestures(
                                     onDoubleTap = {
-                                        overlayShowsLiked = !currentIsLiked
                                         currentOnDoubleTapArt()
                                         heartAnimJob?.cancel()
                                         heartAnimJob = coroutineScope.launch {
@@ -354,11 +352,11 @@ internal fun CoverScreenMediaCycleViewport(
                                 contentAlignment = Alignment.Center
                             ) {
                                 Icon(
-                                    imageVector = if (overlayShowsLiked) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
+                                    imageVector = if (isLiked) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
                                     contentDescription = stringResource(
-                                        if (overlayShowsLiked) R.string.coverscreen_action_like else R.string.coverscreen_action_unlike
+                                        if (isLiked) R.string.coverscreen_action_unlike else R.string.coverscreen_action_like
                                     ),
-                                    tint = if (overlayShowsLiked) TigerNeonRed else Color.White.copy(alpha = 0.9f),
+                                    tint = if (isLiked) TigerNeonRed else Color.White.copy(alpha = 0.9f),
                                     modifier = Modifier
                                         .size(64.dp)
                                         .scale(heartScale.value)

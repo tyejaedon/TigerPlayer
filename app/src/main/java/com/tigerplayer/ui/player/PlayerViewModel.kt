@@ -2,6 +2,7 @@ package com.tigerplayer.ui.player
 
 import android.content.Context
 import android.net.Uri
+import android.util.Log
 import androidx.compose.ui.graphics.Color
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -28,6 +29,7 @@ import com.tigerplayer.ui.home.HomeUiState
 import com.tigerplayer.utils.BluetoothDeviceInfo
 import com.tigerplayer.utils.BluetoothDeviceManager
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.FlowPreview
@@ -667,14 +669,33 @@ class PlayerViewModel @Inject constructor(
     }
 
     fun toggleTrackLikeStatus(track: AudioTrack) {
-        viewModelScope.launch {
-            val isLiked = libraryEngine.toggleTrackLikeStatus(track)
-            val updatedTrack = track.copy(isLiked = isLiked)
+        val authoritativeTrack = _uiState.value.currentTrack?.takeIf { it.id == track.id } ?: track
+        val optimisticLiked = !authoritativeTrack.isLiked
+        val optimisticTrack = authoritativeTrack.copy(isLiked = optimisticLiked)
 
-            if (_uiState.value.currentTrack?.id == track.id) {
-                _uiState.update { it.copy(currentTrack = updatedTrack) }
+        if (_uiState.value.currentTrack?.id == authoritativeTrack.id) {
+            _uiState.update { it.copy(currentTrack = optimisticTrack) }
+        }
+        playbackStateManager.updateCurrentTrack(optimisticTrack)
+
+        viewModelScope.launch {
+            try {
+                val persistedLiked = libraryEngine.toggleTrackLikeStatus(authoritativeTrack)
+                val persistedTrack = authoritativeTrack.copy(isLiked = persistedLiked)
+
+                if (_uiState.value.currentTrack?.id == authoritativeTrack.id) {
+                    _uiState.update { it.copy(currentTrack = persistedTrack) }
+                }
+                playbackStateManager.updateCurrentTrack(persistedTrack)
+            } catch (ce: CancellationException) {
+                throw ce
+            } catch (e: Exception) {
+                if (_uiState.value.currentTrack?.id == authoritativeTrack.id) {
+                    _uiState.update { it.copy(currentTrack = authoritativeTrack) }
+                }
+                playbackStateManager.updateCurrentTrack(authoritativeTrack)
+                runCatching { Log.e("PlayerViewModel", "Failed to toggle track like status", e) }
             }
-            playbackStateManager.updateCurrentTrack(updatedTrack)
         }
     }
 
