@@ -476,8 +476,13 @@ class PlaybackStateManager(
         playbackEngine.setPlaylistAndPlay(tracks, startIndex)
     }
 
+    fun disableShuffleAndRepeat() {
+        playbackEngine.disableShuffleAndRepeat()
+    }
+
     fun playAll(tracks: List<AudioTrack>) {
         if (tracks.isEmpty()) return
+        disableShuffleAndRepeat()
         setPlaylistAndPlay(tracks, 0)
     }
 

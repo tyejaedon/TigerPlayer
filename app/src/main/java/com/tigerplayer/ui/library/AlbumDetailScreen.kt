@@ -484,7 +484,7 @@ fun AlbumDetailsScreen(
         // --- 4. FLOATING 3D GLASS CONTROL DOCK ---
         FloatingRitualControlDock(
             accentColor = accentColor,
-            onPlayClick = { viewModel.setPlaylistAndPlay(albumTracks, 0) },
+            onPlayClick = { viewModel.playAll(albumTracks) },
             onShuffleClick = {
                 if (albumTracks.isNotEmpty()) {
                     viewModel.setPlaylistAndPlay(albumTracks.shuffled(), 0)

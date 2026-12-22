@@ -207,6 +207,14 @@ class AudioPlayerService : MediaLibraryService() {
                 R.drawable.ic_material_favorite_off to "Like"
             }
         }
+
+        internal fun resolveShuffleButtonSpec(shuffleEnabled: Boolean): Pair<Int, String> {
+            return if (shuffleEnabled) {
+                R.drawable.ic_material_shuffle_on to "Shuffle on"
+            } else {
+                R.drawable.ic_material_shuffle_off to "Shuffle off"
+            }
+        }
     }
 
     private data class AudioReactiveHapticProfileConfig(
@@ -1299,9 +1307,7 @@ class AudioPlayerService : MediaLibraryService() {
     }
 
     private fun createCustomLayoutList(): List<CommandButton> {
-        val shuffleEnabled = player.shuffleModeEnabled
-        val shuffleIcon = if (shuffleEnabled) R.drawable.ic_material_shuffle_on else R.drawable.ic_material_shuffle_off
-        val shuffleLabel = if (shuffleEnabled) "Shuffle enabled" else "Shuffle disabled"
+        val (shuffleIcon, shuffleLabel) = resolveShuffleButtonSpec(player.shuffleModeEnabled)
         val repeatIcon = when (player.repeatMode) {
             Player.REPEAT_MODE_ONE -> R.drawable.ic_material_repeat_one
             Player.REPEAT_MODE_ALL -> R.drawable.ic_material_repeat_all

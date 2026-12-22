@@ -821,7 +821,7 @@ fun CoverScreenLibraryMenu(
                                         tracksByAlbumKey = byKey
                                     )
                                     if (ordered.isNotEmpty()) {
-                                        playerViewModel.setPlaylistAndPlay(ordered, 0)
+                                        playerViewModel.playAll(ordered)
                                     } else {
                                         android.widget.Toast.makeText(context, "Spotify albums cannot be queued", android.widget.Toast.LENGTH_SHORT).show()
                                     }

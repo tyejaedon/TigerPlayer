@@ -160,6 +160,12 @@ class PlaybackEngine @Inject constructor(
         }
     }
 
+    /** Turns off shuffle and repeat once (e.g. when starting an album or ritual). */
+    fun disableShuffleAndRepeat() {
+        mediaControllerManager.setShuffleModeEnabled(false)
+        mediaControllerManager.setRepeatMode(androidx.media3.common.Player.REPEAT_MODE_OFF)
+    }
+
     /** Sets the active playlist and starts playback from [startIndex]. */
     fun setPlaylistAndPlay(tracks: List<AudioTrack>, startIndex: Int = 0) {
         mediaControllerManager.setPlaylistAndPlay(tracks, startIndex)

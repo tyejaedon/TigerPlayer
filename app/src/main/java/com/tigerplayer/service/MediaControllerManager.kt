@@ -1575,6 +1575,28 @@ class MediaControllerManager @Inject constructor(
         }
     }
 
+    fun setShuffleModeEnabled(enabled: Boolean) {
+        synchronized(connectionLock) {
+            shuffleModeGeneration++
+        }
+        withActiveController {
+            if (it.shuffleModeEnabled != enabled) {
+                it.shuffleModeEnabled = enabled
+            }
+        }
+    }
+
+    fun setRepeatMode(repeatMode: Int) {
+        synchronized(connectionLock) {
+            repeatModeGeneration++
+        }
+        withActiveController {
+            if (it.repeatMode != repeatMode) {
+                it.repeatMode = repeatMode
+            }
+        }
+    }
+
     // --- PLAYBACK CONTROLS ---
 
     fun resume(fallbackTrack: AudioTrack? = null) {

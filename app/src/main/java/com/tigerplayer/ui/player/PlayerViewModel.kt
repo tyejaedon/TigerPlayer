@@ -480,6 +480,7 @@ class PlayerViewModel @Inject constructor(
         if (albumTracks.isEmpty()) return
         val safeIndex = selectedIndex.coerceIn(0, albumTracks.lastIndex)
         if (_uiState.value.queueAlbumFromSelectedTrack) {
+            playbackStateManager.disableShuffleAndRepeat()
             val slice = com.tigerplayer.engine.playback.PlaybackQueuePolicy.resolveAlbumQueueSlice(
                 albumTracks = albumTracks,
                 selectedIndex = safeIndex,
