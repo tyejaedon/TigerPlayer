@@ -32,6 +32,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -95,9 +96,9 @@ fun CoverScreenMiniHub(
     val track = uiState.currentTrack
     val view = LocalView.current
 
-    var libraryVisible by remember { mutableStateOf(false) }
-    var searchOnLibraryOpen by remember { mutableStateOf(false) }
-    var initialAlbumToOpen by remember { mutableStateOf<String?>(null) }
+    var libraryVisible by rememberSaveable { mutableStateOf(false) }
+    var searchOnLibraryOpen by rememberSaveable { mutableStateOf(false) }
+    var initialAlbumToOpen by rememberSaveable { mutableStateOf<String?>(null) }
     var queueVisible by remember { mutableStateOf(false) }
     var playbackSettingsVisible by remember { mutableStateOf(false) }
     var nexusVisible by remember { mutableStateOf(false) }

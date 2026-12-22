@@ -45,6 +45,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
@@ -214,8 +215,8 @@ fun CoverScreenLibraryMenu(
         }
         playlistToEdit = null
     }
-    var searchActive by remember { mutableStateOf(showSearchInitially) }
-    var searchQuery by remember { mutableStateOf("") }
+    var searchActive by rememberSaveable { mutableStateOf(showSearchInitially) }
+    var searchQuery by rememberSaveable { mutableStateOf("") }
     var debouncedSearchQuery by remember { mutableStateOf("") }
     var voiceSearchError by remember { mutableStateOf<String?>(null) }
     val voiceSearchNoSpeechError = stringResource(R.string.coverscreen_voice_search_no_speech)
