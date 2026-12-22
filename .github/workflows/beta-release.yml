@@ -53,16 +53,30 @@ jobs:
         with:
           cache-read-only: "false"
 
-      - name: Configure secrets.properties placeholder
+      - name: Configure secrets.properties
         shell: bash
+        env:
+          SPOTIFY_CLIENT_ID: ${{ secrets.SPOTIFY_CLIENT_ID }}
+          LASTFM_API_KEY: ${{ secrets.LASTFM_API_KEY }}
+          LASTFM_API_SECRET: ${{ secrets.LASTFM_API_SECRET }}
+          YOUTUBE_API_KEY: ${{ secrets.YOUTUBE_API_KEY }}
         run: |
+          set -euo pipefail
           chmod +x ./gradlew
-          cat > secrets.properties <<'EOF'
-          SPOTIFY_CLIENT_ID=MISSING_ID
-          LASTFM_API_KEY=MISSING_API_KEY
-          LASTFM_API_SECRET=MISSING_API_SECRET
-          YOUTUBE_API_KEY=MISSING_YOUTUBE_KEY
-          EOF
+          {
+            printf 'SPOTIFY_CLIENT_ID=%s\n' "${SPOTIFY_CLIENT_ID:-MISSING_ID}"
+            printf 'LASTFM_API_KEY=%s\n' "${LASTFM_API_KEY:-MISSING_API_KEY}"
+            printf 'LASTFM_API_SECRET=%s\n' "${LASTFM_API_SECRET:-MISSING_API_SECRET}"
+            printf 'YOUTUBE_API_KEY=%s\n' "${YOUTUBE_API_KEY:-MISSING_YOUTUBE_KEY}"
+          } > secrets.properties
+
+          for key in SPOTIFY_CLIENT_ID LASTFM_API_KEY LASTFM_API_SECRET YOUTUBE_API_KEY; do
+            if [[ -n "${!key:-}" ]]; then
+              echo "secrets.properties: ${key}=configured"
+            else
+              echo "secrets.properties: ${key}=missing (using placeholder)"
+            fi
+          done
 
       - name: Resolve Beta Versioning
         id: versioning
