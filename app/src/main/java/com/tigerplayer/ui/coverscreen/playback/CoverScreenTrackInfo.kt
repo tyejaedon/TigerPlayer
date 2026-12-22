@@ -96,6 +96,15 @@ import com.tigerplayer.engine.SleepTimerState
 import com.tigerplayer.ui.player.LyricsDisplay
 import com.tigerplayer.ui.player.PlaybackRateDialog
 import com.tigerplayer.ui.player.SleepTimerSheet
+import android.widget.Toast
+import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.material.icons.rounded.FavoriteBorder
+import androidx.compose.material3.minimumInteractiveComponentSize
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.semantics.semantics
+import com.tigerplayer.ui.library.SongOptionsSheet
 import com.tigerplayer.ui.theme.TigerNeonOrange
 
 /**
@@ -264,10 +273,14 @@ internal fun CoverScreenMediaCycleViewport(
                 // Dot 1: Album Artwork
                 0 -> {
                     var showLikedHeart by remember { mutableStateOf(false) }
+                    var overlayShowsLiked by remember { mutableStateOf(true) }
                     val heartScale = remember { androidx.compose.animation.core.Animatable(0.4f) }
                     val heartAlpha = remember { androidx.compose.animation.core.Animatable(0f) }
                     val coroutineScope = rememberCoroutineScope()
                     var heartAnimJob by remember { mutableStateOf<Job?>(null) }
+                    val currentIsLiked by rememberUpdatedState(track?.isLiked == true)
+                    val currentOnDoubleTapArt by rememberUpdatedState(onDoubleTapAlbumArt)
+                    val currentOnToggleImmersive by rememberUpdatedState(onToggleVortexImmersive)
 
                     Box(
                         modifier = Modifier
@@ -276,7 +289,8 @@ internal fun CoverScreenMediaCycleViewport(
                             .pointerInput(track?.id) {
                                 detectTapGestures(
                                     onDoubleTap = {
-                                        onDoubleTapAlbumArt()
+                                        overlayShowsLiked = !currentIsLiked
+                                        currentOnDoubleTapArt()
                                         heartAnimJob?.cancel()
                                         heartAnimJob = coroutineScope.launch {
                                             showLikedHeart = true
@@ -299,7 +313,7 @@ internal fun CoverScreenMediaCycleViewport(
                                         }
                                     },
                                     onLongPress = {
-                                        onToggleVortexImmersive()
+                                        currentOnToggleImmersive()
                                     }
                                 )
                             },
@@ -328,9 +342,11 @@ internal fun CoverScreenMediaCycleViewport(
                                 contentAlignment = Alignment.Center
                             ) {
                                 Icon(
-                                    imageVector = Icons.Rounded.Favorite,
-                                    contentDescription = stringResource(R.string.coverscreen_action_like),
-                                    tint = TigerNeonRed,
+                                    imageVector = if (overlayShowsLiked) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
+                                    contentDescription = stringResource(
+                                        if (overlayShowsLiked) R.string.coverscreen_action_like else R.string.coverscreen_action_unlike
+                                    ),
+                                    tint = if (overlayShowsLiked) TigerNeonRed else Color.White.copy(alpha = 0.9f),
                                     modifier = Modifier
                                         .size(64.dp)
                                         .scale(heartScale.value)
@@ -342,16 +358,19 @@ internal fun CoverScreenMediaCycleViewport(
                 }
                 // Dot 2: Lyrics View
                 else -> {
+                    val currentOnDoubleTapLyrics by rememberUpdatedState(onDoubleTapLyrics)
+                    val currentOnToggleImmersive by rememberUpdatedState(onToggleVortexImmersive)
+
                     Box(
                         modifier = Modifier
                             .fillMaxSize()
                             .clip(RoundedCornerShape(20.dp))
                             .glassEffect(RoundedCornerShape(20.dp))
                             .padding(8.dp)
-                            .pointerInput(Unit) {
+                            .pointerInput(track?.id) {
                                 detectTapGestures(
-                                    onDoubleTap = { onDoubleTapLyrics() },
-                                    onLongPress = { onToggleVortexImmersive() }
+                                    onDoubleTap = { currentOnDoubleTapLyrics() },
+                                    onLongPress = { currentOnToggleImmersive() }
                                 )
                             },
                         contentAlignment = Alignment.Center
@@ -384,6 +403,9 @@ internal fun CoverScreenTrackDashboard(
     isVortexImmersive: Boolean = false,
     onToggleVortexImmersive: () -> Unit = {},
     onDoubleTapAlbumArt: () -> Unit = {},
+    onToggleLike: (() -> Unit)? = null,
+    onAddToQueue: (() -> Unit)? = null,
+    onGoToAlbum: ((String) -> Unit)? = null,
     onOpenQueue: () -> Unit = {},
     onOpenLibrary: () -> Unit = {},
     onOpenPlaybackSettings: () -> Unit = {},
@@ -402,6 +424,7 @@ internal fun CoverScreenTrackDashboard(
     onSeek: ((Long) -> Unit)? = null,
     screenHeightDp: Dp = LocalConfiguration.current.screenHeightDp.dp
 ) {
+    val context = LocalContext.current
     val isTight = screenHeightDp > 0.dp && screenHeightDp <= 360.dp
     val spacerHeight = when {
         isLarge -> 10.dp
@@ -426,9 +449,49 @@ internal fun CoverScreenTrackDashboard(
     // View index: 0 = Album (dot 1), 1 = Lyrics (dot 2)
     var currentViewIndex by remember { mutableIntStateOf(0) }
 
+    var showOptionsSheet by remember { mutableStateOf(false) }
     var showPlaybackRateDialog by remember { mutableStateOf(false) }
     var showSleepTimerSheet by remember { mutableStateOf(false) }
     var showPlaylistSelector by remember { mutableStateOf(false) }
+    var showTagEditor by remember { mutableStateOf(false) }
+
+    val effectiveToggleLike: () -> Unit = onToggleLike ?: onDoubleTapAlbumArt
+
+    if (showOptionsSheet && track != null) {
+        SongOptionsSheet(
+            track = track,
+            playlists = playlists,
+            iconTintOverride = Color.White,
+            showPlayNext = false,
+            showAddToQueue = onAddToQueue != null,
+            showGoToAlbum = onGoToAlbum != null,
+            onDismiss = { showOptionsSheet = false },
+            onPlayNext = {},
+            onAddToQueue = { onAddToQueue?.invoke() },
+            onAddToPlaylist = { playlistId -> onAddToPlaylist?.invoke(playlistId) },
+            onGoToAlbum = { albumName -> onGoToAlbum?.invoke(albumName) },
+            onToggleLike = effectiveToggleLike,
+            onOpenQueue = onOpenQueue,
+            onOpenPlaybackSpeed = { showPlaybackRateDialog = true },
+            onOpenSleepTimer = { showSleepTimerSheet = true },
+            onOpenPlaybackSettings = onOpenPlaybackSettings,
+            onEditTags = if (track.isLocal && !track.isRemote) ({ showTagEditor = true }) else null,
+            onQueueAdded = { added ->
+                Toast.makeText(context, "${added.title} added to queue", Toast.LENGTH_SHORT).show()
+            },
+            onPlaylistAdded = { song, playlist ->
+                Toast.makeText(context, "${song.title} added to ${playlist.name}", Toast.LENGTH_SHORT).show()
+            }
+        )
+    }
+
+    if (showTagEditor && track != null && track.isLocal && !track.isRemote) {
+        com.tigerplayer.ui.library.TagEditorSheet(
+            tracks = listOf(track),
+            isCoverScreen = true,
+            onDismiss = { showTagEditor = false }
+        )
+    }
 
     CoverScreenTrackActionDialogs(
         showPlaybackRateDialog = showPlaybackRateDialog,
@@ -463,12 +526,9 @@ internal fun CoverScreenTrackDashboard(
             isVortexImmersive = isVortexImmersive,
             currentViewIndex = currentViewIndex,
             onViewIndexChanged = { currentViewIndex = it },
-            onOpenQueue = onOpenQueue,
-            onOpenLibrary = onOpenLibrary,
-            onOpenPlaybackSettings = onOpenPlaybackSettings,
-            onShowPlaylistSelector = { showPlaylistSelector = true },
-            onShowPlaybackRateDialog = { showPlaybackRateDialog = true },
-            onShowSleepTimerSheet = { showSleepTimerSheet = true }
+            onShowOptions = { showOptionsSheet = true },
+            onToggleLike = effectiveToggleLike,
+            onOpenLibrary = onOpenLibrary
         )
 
         if (!isVortexImmersive) {
@@ -485,8 +545,8 @@ internal fun CoverScreenTrackDashboard(
                 targetHeight = targetHeight,
                 targetArtHeight = targetHeight,
                 onToggleVortexImmersive = onToggleVortexImmersive,
-                onDoubleTapAlbumArt = onDoubleTapAlbumArt,
-                onDoubleTapLyrics = onDoubleTapAlbumArt,
+                onDoubleTapAlbumArt = effectiveToggleLike,
+                onDoubleTapLyrics = effectiveToggleLike,
                 onSeek = onSeek,
                 modifier = Modifier.onGloballyPositioned {
                     onMediaCyclePositioned(it.boundsInRoot())
@@ -512,35 +572,41 @@ internal fun CoverScreenTrackHeader(
     isVortexImmersive: Boolean,
     currentViewIndex: Int,
     onViewIndexChanged: (Int) -> Unit,
-    onOpenQueue: () -> Unit,
+    onShowOptions: () -> Unit,
+    onToggleLike: () -> Unit,
     onOpenLibrary: () -> Unit,
-    onOpenPlaybackSettings: () -> Unit,
-    onShowPlaylistSelector: () -> Unit,
-    onShowPlaybackRateDialog: () -> Unit,
-    onShowSleepTimerSheet: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    var showTagEditor by remember { mutableStateOf(false) }
+    val likeLabel = stringResource(R.string.coverscreen_action_like)
+    val unlikeLabel = stringResource(R.string.coverscreen_action_unlike)
+    val isLiked = track?.isLiked == true
 
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = 4.dp),
+            .padding(horizontal = 2.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween
     ) {
         if (!isVortexImmersive) {
-            CoverScreenTrackOverflowMenu(
-                canEditTags = track?.isLocal == true && !track.isRemote,
-                onOpenQueue = onOpenQueue,
-                onOpenPlaybackSettings = onOpenPlaybackSettings,
-                onShowPlaylistSelector = onShowPlaylistSelector,
-                onShowPlaybackRateDialog = onShowPlaybackRateDialog,
-                onShowSleepTimerSheet = onShowSleepTimerSheet,
-                onEditTags = { showTagEditor = true }
-            )
+            IconButton(
+                onClick = onShowOptions,
+                enabled = track != null,
+                modifier = Modifier
+                    .defaultMinSize(minWidth = 44.dp, minHeight = 44.dp)
+                    .minimumInteractiveComponentSize()
+                    .size(36.dp)
+                    .testTag(CoverScreenTestTags.TRACK_OPTIONS_OPEN)
+            ) {
+                Icon(
+                    imageVector = Icons.Filled.MoreVert,
+                    contentDescription = "Track options",
+                    tint = Color.White.copy(alpha = if (track != null) 0.9f else 0.4f),
+                    modifier = Modifier.size(20.dp)
+                )
+            }
         } else {
-            Spacer(modifier = Modifier.size(32.dp))
+            Spacer(modifier = Modifier.size(36.dp))
         }
 
         CoverScreenTrackMetadataArea(
@@ -551,35 +617,48 @@ internal fun CoverScreenTrackHeader(
             onViewIndexChanged = onViewIndexChanged,
             modifier = Modifier
                 .weight(1f)
-                .padding(horizontal = 6.dp)
+                .padding(horizontal = 4.dp)
         )
 
         if (!isVortexImmersive) {
-            IconButton(
-                onClick = onOpenLibrary,
-                modifier = Modifier
-                    .size(32.dp)
-                    .testTag(CoverScreenTestTags.LIBRARY_OPEN)
-            ) {
-                Icon(
-                    imageVector = Icons.Filled.LibraryMusic,
-                    contentDescription = stringResource(R.string.coverscreen_action_library),
-                    tint = Color.White.copy(alpha = 0.85f),
-                    modifier = Modifier.size(20.dp)
-                )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                IconButton(
+                    onClick = onToggleLike,
+                    enabled = track != null,
+                    modifier = Modifier
+                        .defaultMinSize(minWidth = 40.dp, minHeight = 40.dp)
+                        .minimumInteractiveComponentSize()
+                        .size(36.dp)
+                        .semantics {
+                            stateDescription = if (isLiked) "Liked" else "Not liked"
+                        }
+                        .testTag(CoverScreenTestTags.TRACK_LIKE_BUTTON)
+                ) {
+                    Icon(
+                        imageVector = if (isLiked) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
+                        contentDescription = if (isLiked) unlikeLabel else likeLabel,
+                        tint = if (isLiked) TigerNeonRed else Color.White.copy(alpha = if (track != null) 0.85f else 0.35f),
+                        modifier = Modifier.size(20.dp)
+                    )
+                }
+                IconButton(
+                    onClick = onOpenLibrary,
+                    modifier = Modifier
+                        .defaultMinSize(minWidth = 40.dp, minHeight = 40.dp)
+                        .minimumInteractiveComponentSize()
+                        .size(36.dp)
+                        .testTag(CoverScreenTestTags.LIBRARY_OPEN)
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.LibraryMusic,
+                        contentDescription = stringResource(R.string.coverscreen_action_library),
+                        tint = Color.White.copy(alpha = 0.85f),
+                        modifier = Modifier.size(20.dp)
+                    )
+                }
             }
         } else {
-            Spacer(modifier = Modifier.size(32.dp))
-        }
-    }
-
-    if (showTagEditor) {
-        track?.let { localTrack ->
-            com.tigerplayer.ui.library.TagEditorSheet(
-                tracks = listOf(localTrack),
-                isCoverScreen = true,
-                onDismiss = { showTagEditor = false }
-            )
+            Spacer(modifier = Modifier.size(36.dp))
         }
     }
 }

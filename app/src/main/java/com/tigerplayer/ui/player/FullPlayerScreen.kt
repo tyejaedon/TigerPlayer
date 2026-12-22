@@ -536,6 +536,9 @@ fun FullPlayerScreen(
                     onGoToAlbum = { albumName ->
                         onNavigateToAlbum(albumName)
                     },
+                    onToggleLike = {
+                        viewModel.toggleTrackLikeStatus(selectedTrack)
+                    },
                     onEditTags = {
                         tracksToEditTags = listOf(selectedTrack)
                     },

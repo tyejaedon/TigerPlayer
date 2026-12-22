@@ -37,6 +37,7 @@
 
     <!-- Cover Screen Status Subtitles -->
     <string name="coverscreen_action_like">Titel zu Lieblingssongs hinzufügen</string>
+    <string name="coverscreen_action_unlike">Aus Lieblingssongs entfernen</string>
     <string name="coverscreen_action_edit_playlist_photo">Playlist-Foto ändern</string>
     <string name="coverscreen_action_import_playlist">Playlist importieren</string>
     <string name="coverscreen_import_playlist_success">Playlist \"%1$s\" importiert (%2$d Titel)</string>

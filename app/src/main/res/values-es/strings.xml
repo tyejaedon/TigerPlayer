@@ -36,6 +36,7 @@
     <string name="coverscreen_action_remove">Quitar</string>
 
     <string name="coverscreen_action_like">Marcar como me gusta</string>
+    <string name="coverscreen_action_unlike">Quitar de me gusta</string>
     <string name="coverscreen_action_edit_playlist_photo">Cambiar foto de la lista</string>
     <string name="coverscreen_action_import_playlist">Importar lista</string>
     <string name="coverscreen_import_playlist_success">Lista \"%1$s\" importada (%2$d pistas)</string>

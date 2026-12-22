@@ -131,6 +131,7 @@ fun CoverScreenPlaylistDetailView(
     onPlayNext: (AudioTrack) -> Unit = {},
     onAddToQueue: (AudioTrack) -> Unit,
     onAddToPlaylist: (Long, AudioTrack) -> Unit = { _, _ -> },
+    onToggleLike: (AudioTrack) -> Unit = {},
     onGoToAlbum: (String) -> Unit = {},
     onPlayAll: (List<AudioTrack>) -> Unit,
     onShufflePlay: (List<AudioTrack>) -> Unit,
@@ -155,6 +156,7 @@ fun CoverScreenPlaylistDetailView(
     var showDeleteDialog by remember { mutableStateOf(false) }
     var showOverflowMenu by remember { mutableStateOf(false) }
     var trackForOptions by remember { mutableStateOf<AudioTrack?>(null) }
+    var tracksToEditTags by remember { mutableStateOf<List<AudioTrack>?>(null) }
 
     // Reorder dragging state
     var dragStartIndex by remember { mutableIntStateOf(-1) }
@@ -644,6 +646,9 @@ fun CoverScreenPlaylistDetailView(
             onAddToQueue = { onAddToQueue(track) },
             onAddToPlaylist = { playlistId -> onAddToPlaylist(playlistId, track) },
             onGoToAlbum = { albumName -> onGoToAlbum(albumName) },
+            onToggleLike = { onToggleLike(track) },
+            onRemoveFromPlaylist = if (!isLikedPlaylist) ({ onRemoveTrack(track) }) else null,
+            onEditTags = { tracksToEditTags = listOf(track) },
             onQueueAdded = {
                 Toast.makeText(
                     context,
@@ -658,6 +663,14 @@ fun CoverScreenPlaylistDetailView(
                     Toast.LENGTH_SHORT
                 ).show()
             }
+        )
+    }
+
+    tracksToEditTags?.let { targetTracks ->
+        com.tigerplayer.ui.library.TagEditorSheet(
+            tracks = targetTracks,
+            isCoverScreen = true,
+            onDismiss = { tracksToEditTags = null }
         )
     }
 }
