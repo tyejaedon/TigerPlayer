@@ -104,5 +104,17 @@ class MediaItemConverterTest {
         assertEquals(track.replayGainAlbumDb, restored.replayGainAlbumDb)
         assertEquals(track.replayGainTrackPeak, restored.replayGainTrackPeak)
         assertEquals(track.replayGainAlbumPeak, restored.replayGainAlbumPeak)
+        assertEquals(track.isAutoQueued, restored.isAutoQueued)
+    }
+
+    @Test
+    fun isAutoQueuedFlag_roundTripsThroughMediaItemExtras() {
+        val autoQueuedItem = MediaItemConverter.toMediaItem(track.copy(isAutoQueued = true))
+        assertTrue(autoQueuedItem.mediaMetadata.extras!!.getBoolean(MediaItemConverter.META_IS_AUTO_QUEUED))
+        assertTrue(MediaItemConverter.toAudioTrack(autoQueuedItem).isAutoQueued)
+
+        val userQueuedItem = MediaItemConverter.toMediaItem(track.copy(isAutoQueued = false))
+        assertFalse(userQueuedItem.mediaMetadata.extras!!.getBoolean(MediaItemConverter.META_IS_AUTO_QUEUED))
+        assertFalse(MediaItemConverter.toAudioTrack(userQueuedItem).isAutoQueued)
     }
 }

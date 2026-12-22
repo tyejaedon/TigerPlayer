@@ -346,6 +346,34 @@ class PlaybackStateManager(
             }
         }
 
+        // 14. Reactive liked status synchronization (keeps Main Player & Cover Screen in sync with notification actions)
+        scope.launch {
+            @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+            _playbackState
+                .map { it.currentTrack?.id }
+                .distinctUntilChanged()
+                .flatMapLatest { trackId ->
+                    if (trackId.isNullOrBlank()) {
+                        flowOf(null to null)
+                    } else {
+                        audioRepository.observeTrackLikeStatus(trackId)
+                            .distinctUntilChanged()
+                            .map { isLiked -> trackId to isLiked }
+                    }
+                }
+                .collect { (trackId, persistedLiked) ->
+                    if (trackId == null || persistedLiked == null) return@collect
+                    _playbackState.update { state ->
+                        val active = state.currentTrack
+                        if (active != null && active.id == trackId && active.isLiked != persistedLiked) {
+                            state.copy(currentTrack = active.copy(isLiked = persistedLiked))
+                        } else {
+                            state
+                        }
+                    }
+                }
+        }
+
         // 14. Metadata bindings
         scope.launch {
             metadataEngine.currentLyrics.collect { lyrics ->
@@ -532,8 +560,21 @@ class PlaybackStateManager(
         playbackEngine.addToQueue(track)
     }
 
+    fun addBatchToQueue(tracks: List<AudioTrack>) {
+        playbackEngine.addBatchToQueue(tracks)
+    }
+
     fun addNextToQueue(track: AudioTrack) {
         playbackEngine.playNext(track)
+    }
+
+    fun playNextBatch(tracks: List<AudioTrack>) {
+        playbackEngine.playNextBatch(tracks)
+    }
+
+    fun replaceCurrentAndPlay(track: AudioTrack) {
+        _activeSource.value = if (track.id.startsWith("spotify:")) MediaSource.SPOTIFY else MediaSource.LOCAL
+        playbackEngine.replaceCurrentAndPlay(track)
     }
 
     fun removeFromQueue(index: Int) {

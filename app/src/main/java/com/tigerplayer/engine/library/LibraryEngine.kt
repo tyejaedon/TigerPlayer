@@ -328,6 +328,11 @@ class LibraryEngine @Inject constructor(
         return newState
     }
 
+    /** Observes reactive liked state changes for a specific track ID from persistent storage. */
+    fun observeTrackLikeStatus(trackId: String): Flow<Boolean?> {
+        return audioRepository.observeTrackLikeStatus(trackId)
+    }
+
     /** Returns a flow tracking local audio media store scan progress. */
     fun getLocalAudioScanFlow(forceRefresh: Boolean = false): Flow<com.tigerplayer.data.source.LocalAudioDataSource.ScanStatus> {
         return audioRepository.getLocalTracksWithProgress(forceRefresh)

@@ -70,8 +70,6 @@ internal class SchroederHallProcessor {
     private var combR: Array<FloatArray> = emptyArray()
     private var combIndexL = IntArray(0)
     private var combIndexR = IntArray(0)
-    private var combStoreL = FloatArray(0)
-    private var combStoreR = FloatArray(0)
 
     // REVERB DAMPING: One-pole LPF states per comb filter
     private var combDampL = FloatArray(0)
@@ -116,8 +114,6 @@ internal class SchroederHallProcessor {
         combR = Array(combMs.size) { i -> FloatArray(((safeRate * (combMs[i] + 0.8f)) / 1000f).toInt().coerceAtLeast(1)) }
         combIndexL = IntArray(combMs.size)
         combIndexR = IntArray(combMs.size)
-        combStoreL = FloatArray(combMs.size)
-        combStoreR = FloatArray(combMs.size)
         combDampL = FloatArray(combMs.size)
         combDampR = FloatArray(combMs.size)
 
@@ -233,8 +229,6 @@ internal class SchroederHallProcessor {
         allPassR.forEach { it.fill(0f) }
         combIndexL.fill(0)
         combIndexR.fill(0)
-        combStoreL.fill(0f)
-        combStoreR.fill(0f)
         combDampL.fill(0f)
         combDampR.fill(0f)
         allPassIndexL.fill(0)
@@ -341,8 +335,9 @@ internal class SchroederHallProcessor {
             val buffer = allPass[i]
             val idx = allPassIndices[i]
             val delayed = buffer[idx]
-            buffer[idx] = flushDenormal(output + delayed * 0.5f)
-            output = flushDenormal(delayed - output)
+            val next = output + delayed * 0.5f
+            buffer[idx] = flushDenormal(next)
+            output = flushDenormal(delayed - next * 0.5f)
             allPassIndices[i] = (idx + 1) % buffer.size
         }
 

@@ -186,4 +186,24 @@ class SchroederHallProcessorTest {
         assertEquals(0f, processor.outL, 1e-6f)
         assertEquals(0f, processor.outR, 1e-6f)
     }
+
+    @Test
+    fun tailDiffusion_headphoneAndSpeakerPresetsStayBoundedAndFinite() {
+        val sampleRate = 48_000
+        for (isSpeaker in listOf(true, false)) {
+            val processor = SchroederHallProcessor().apply { configure(sampleRate) }
+            var peakTail = 0f
+            for (i in 0 until sampleRate) {
+                val input = if (i == 0) 1.0f else 0.0f
+                processor.process(input, input, channels = 2, isBuiltInSpeaker = isSpeaker)
+                assertTrue("Tail must be finite (speaker=$isSpeaker, i=$i)", processor.lastTailL.isFinite() && processor.lastTailR.isFinite())
+                val absTail = maxOf(abs(processor.lastTailL), abs(processor.lastTailR))
+                if (absTail > peakTail) peakTail = absTail
+            }
+            assertTrue(
+                "Repaired unity-gain all-pass should keep impulse tail peak well bounded (speaker=$isSpeaker, peak=$peakTail)",
+                peakTail in 0.05f..0.75f
+            )
+        }
+    }
 }

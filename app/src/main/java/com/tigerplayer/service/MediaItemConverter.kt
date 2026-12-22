@@ -31,6 +31,7 @@ object MediaItemConverter {
     const val META_REPLAYGAIN_ALBUM_DB = "tp_meta_rg_album_db"
     const val META_REPLAYGAIN_TRACK_PEAK = "tp_meta_rg_track_peak"
     const val META_REPLAYGAIN_ALBUM_PEAK = "tp_meta_rg_album_peak"
+    const val META_IS_AUTO_QUEUED = "tp_meta_is_auto_queued"
 
     /**
      * Converts an [AudioTrack] into a playable Media3 [MediaItem] with full metadata
@@ -81,6 +82,7 @@ object MediaItemConverter {
             track.replayGainAlbumDb?.let { putDouble(META_REPLAYGAIN_ALBUM_DB, it) }
             track.replayGainTrackPeak?.let { putDouble(META_REPLAYGAIN_TRACK_PEAK, it) }
             track.replayGainAlbumPeak?.let { putDouble(META_REPLAYGAIN_ALBUM_PEAK, it) }
+            putBoolean(META_IS_AUTO_QUEUED, track.isAutoQueued)
         }
     }
 
@@ -118,7 +120,8 @@ object MediaItemConverter {
             replayGainTrackDb = if (extras?.containsKey(META_REPLAYGAIN_TRACK_DB) == true) extras.getDouble(META_REPLAYGAIN_TRACK_DB) else null,
             replayGainAlbumDb = if (extras?.containsKey(META_REPLAYGAIN_ALBUM_DB) == true) extras.getDouble(META_REPLAYGAIN_ALBUM_DB) else null,
             replayGainTrackPeak = if (extras?.containsKey(META_REPLAYGAIN_TRACK_PEAK) == true) extras.getDouble(META_REPLAYGAIN_TRACK_PEAK) else null,
-            replayGainAlbumPeak = if (extras?.containsKey(META_REPLAYGAIN_ALBUM_PEAK) == true) extras.getDouble(META_REPLAYGAIN_ALBUM_PEAK) else null
+            replayGainAlbumPeak = if (extras?.containsKey(META_REPLAYGAIN_ALBUM_PEAK) == true) extras.getDouble(META_REPLAYGAIN_ALBUM_PEAK) else null,
+            isAutoQueued = extras?.getBoolean(META_IS_AUTO_QUEUED, false) ?: false
         )
     }
 }

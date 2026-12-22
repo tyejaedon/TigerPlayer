@@ -7,7 +7,6 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
@@ -16,6 +15,11 @@ import androidx.compose.ui.draw.*
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.onLongClick
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 
 // ------------------------------
@@ -25,6 +29,8 @@ fun Modifier.bounceClick(onClick: () -> Unit): Modifier = bounceClick(onClick = 
 
 fun Modifier.bounceClick(onClick: () -> Unit, onLongClick: (() -> Unit)?): Modifier = composed {
     var isPressed by remember { mutableStateOf(false) }
+    val currentOnClick by rememberUpdatedState(onClick)
+    val currentOnLongClick by rememberUpdatedState(onLongClick)
 
     val scale by animateFloatAsState(
         targetValue = if (isPressed) 0.95f else 1f,
@@ -40,6 +46,19 @@ fun Modifier.bounceClick(onClick: () -> Unit, onLongClick: (() -> Unit)?): Modif
             scaleX = scale
             scaleY = scale
         }
+        .semantics(mergeDescendants = true) {
+            role = Role.Button
+            this.onClick {
+                currentOnClick()
+                true
+            }
+            if (currentOnLongClick != null) {
+                this.onLongClick {
+                    currentOnLongClick?.invoke()
+                    true
+                }
+            }
+        }
         // 🔥 THE CRASH FIX: Bypasses the broken Foundation `clickable` node
         // causing the "getPan" crash by using lower-level raw pointer inputs.
         .pointerInput(Unit) {
@@ -50,10 +69,10 @@ fun Modifier.bounceClick(onClick: () -> Unit, onLongClick: (() -> Unit)?): Modif
                     isPressed = false
                 },
                 onTap = {
-                    onClick()
+                    currentOnClick()
                 },
                 onLongPress = {
-                    onLongClick?.invoke()
+                    currentOnLongClick?.invoke()
                 }
             )
         }
@@ -67,13 +86,13 @@ fun Modifier.glassEffect(
     isOpaque: Boolean = false,
     opaqueAlpha: Float? = null
 ) = this.composed {
-    val isSystemDark = isSystemInDarkTheme()
-    val tint = if (isSystemDark) Color.White else Color.Black
+    val isDarkTheme = MaterialTheme.colorScheme.background.luminance() < 0.5f
+    val tint = if (isDarkTheme) Color.White else Color.Black
 
     if (isOpaque) {
-        val glassBg = if (isSystemDark) Color(0xFF13141C) else Color(0xFFEBF0F5)
-        val topAlpha = opaqueAlpha ?: if (isSystemDark) 0.94f else 0.90f
-        val bottomAlpha = opaqueAlpha?.times(0.93f) ?: if (isSystemDark) 0.88f else 0.84f
+        val glassBg = if (isDarkTheme) Color(0xFF13141C) else Color(0xFFEBF0F5)
+        val topAlpha = opaqueAlpha ?: if (isDarkTheme) 0.94f else 0.90f
+        val bottomAlpha = opaqueAlpha?.times(0.93f) ?: if (isDarkTheme) 0.88f else 0.84f
 
         this
             .clip(shape)
@@ -88,7 +107,7 @@ fun Modifier.glassEffect(
             .background(
                 Brush.verticalGradient(
                     listOf(
-                        tint.copy(alpha = if (isSystemDark) 0.06f else 0.03f),
+                        tint.copy(alpha = if (isDarkTheme) 0.06f else 0.03f),
                         Color.Transparent
                     )
                 )
@@ -99,8 +118,8 @@ fun Modifier.glassEffect(
             .background(
                 Brush.verticalGradient(
                     listOf(
-                        tint.copy(alpha = if (isSystemDark) 0.08f else 0.04f),
-                        tint.copy(alpha = if (isSystemDark) 0.02f else 0.01f)
+                        tint.copy(alpha = if (isDarkTheme) 0.08f else 0.04f),
+                        tint.copy(alpha = if (isDarkTheme) 0.02f else 0.01f)
                     )
                 )
             )

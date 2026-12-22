@@ -391,6 +391,10 @@ class AudioRepository @Inject constructor(
         tigerDao.updateTrackLikeStatus(trackId, isLiked)
     }
 
+    fun observeTrackLikeStatus(trackId: String): Flow<Boolean?> {
+        return tigerDao.observeTrackLikeStatus(trackId)
+    }
+
     /**
      * Persists updated high-resolution artwork URI in Room and resets negative cache tracking.
      * Called when artwork is asynchronously fetched by MetadataEngine.
