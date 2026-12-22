@@ -42,7 +42,18 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import com.tigerplayer.R
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import com.tigerplayer.data.model.AudioTrack
+import com.tigerplayer.engine.playback.PlaybackQueuePolicy
+import com.tigerplayer.ui.library.MultiAlbumSelectionBar
+import com.tigerplayer.ui.library.SelectionOrderBadge
 import com.tigerplayer.ui.theme.aardBlue
 import com.tigerplayer.ui.theme.bounceClick
 import com.tigerplayer.ui.theme.glassEffect
@@ -52,42 +63,115 @@ import com.tigerplayer.utils.ArtistUtils
 internal fun AlbumPicker(
     albums: List<CoverScreenAlbum>,
     state: androidx.compose.foundation.lazy.grid.LazyGridState = androidx.compose.foundation.lazy.grid.rememberLazyGridState(),
-    onAlbumSelected: (CoverScreenAlbum) -> Unit
+    onAlbumSelected: (CoverScreenAlbum) -> Unit,
+    onPlayAlbums: ((List<CoverScreenAlbum>) -> Unit)? = null,
+    onPlayAlbumsNext: ((List<CoverScreenAlbum>) -> Unit)? = null,
+    onQueueAlbums: ((List<CoverScreenAlbum>) -> Unit)? = null
 ) {
+    val haptic = LocalHapticFeedback.current
+    val supportsMultiSelect = onPlayAlbums != null || onPlayAlbumsNext != null || onQueueAlbums != null
+    var selectedAlbumKeys by remember { mutableStateOf<List<String>>(emptyList()) }
+
     if (albums.isEmpty()) {
         EmptyLibraryMessage(stringResource(R.string.coverscreen_empty_albums))
     } else {
-        LazyVerticalGrid(
-            state = state,
-            columns = GridCells.Adaptive(minSize = 136.dp),
-            contentPadding = PaddingValues(12.dp),
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            items(albums, key = CoverScreenAlbum::id) { album ->
-                CoverScreenAlbumCard(
-                    album = album,
-                    modifier = Modifier.testTag(CoverScreenTestTags.libraryAlbum(album.id)),
-                    onClick = { onAlbumSelected(album) }
+        Box(modifier = Modifier.fillMaxSize()) {
+            LazyVerticalGrid(
+                state = state,
+                columns = GridCells.Adaptive(minSize = 136.dp),
+                contentPadding = PaddingValues(
+                    start = 12.dp,
+                    end = 12.dp,
+                    top = 12.dp,
+                    bottom = if (selectedAlbumKeys.isNotEmpty()) 76.dp else 12.dp
+                ),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                items(albums, key = CoverScreenAlbum::id) { album ->
+                    val albumKey = PlaybackQueuePolicy.normalizeAlbumKey(album.name)
+                    val orderIndex = selectedAlbumKeys.indexOf(albumKey).takeIf { it >= 0 }?.plus(1)
+                    CoverScreenAlbumCard(
+                        album = album,
+                        selectionOrder = orderIndex,
+                        modifier = Modifier.testTag(CoverScreenTestTags.libraryAlbum(album.id)),
+                        onLongClick = if (supportsMultiSelect) {
+                            {
+                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                selectedAlbumKeys = PlaybackQueuePolicy.toggleOrderedSelection(selectedAlbumKeys, albumKey)
+                            }
+                        } else null,
+                        onClick = {
+                            if (selectedAlbumKeys.isNotEmpty()) {
+                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                selectedAlbumKeys = PlaybackQueuePolicy.toggleOrderedSelection(selectedAlbumKeys, albumKey)
+                            } else {
+                                onAlbumSelected(album)
+                            }
+                        }
+                    )
+                }
+            }
+
+            if (selectedAlbumKeys.isNotEmpty()) {
+                val selectedAlbums = remember(selectedAlbumKeys, albums) {
+                    val byKey = albums.associateBy { PlaybackQueuePolicy.normalizeAlbumKey(it.name) }
+                    selectedAlbumKeys.mapNotNull { byKey[it] }
+                }
+                MultiAlbumSelectionBar(
+                    selectedCount = selectedAlbums.size,
+                    accentColor = MaterialTheme.aardBlue,
+                    onPlay = {
+                        onPlayAlbums?.invoke(selectedAlbums)
+                        selectedAlbumKeys = emptyList()
+                    },
+                    onPlayNext = {
+                        onPlayAlbumsNext?.invoke(selectedAlbums)
+                        selectedAlbumKeys = emptyList()
+                    },
+                    onAddToQueue = {
+                        onQueueAlbums?.invoke(selectedAlbums)
+                        selectedAlbumKeys = emptyList()
+                    },
+                    onClear = { selectedAlbumKeys = emptyList() },
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .padding(horizontal = 10.dp, vertical = 10.dp)
                 )
             }
         }
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 internal fun CoverScreenAlbumCard(
     album: CoverScreenAlbum,
     modifier: Modifier = Modifier,
+    selectionOrder: Int? = null,
+    onLongClick: (() -> Unit)? = null,
     onClick: () -> Unit
 ) {
-    val description = "Album ${album.name}, ${album.trackCount} tracks"
+    val isSelected = selectionOrder != null
+    val description = if (selectionOrder != null) {
+        "Album ${album.name}, selected #$selectionOrder, ${album.trackCount} tracks"
+    } else {
+        "Album ${album.name}, ${album.trackCount} tracks"
+    }
+    val clickModifier = if (onLongClick != null) {
+        Modifier.combinedClickable(
+            onClick = onClick,
+            onLongClick = onLongClick
+        )
+    } else {
+        Modifier.bounceClick(onClick = onClick)
+    }
     Column(
         modifier = modifier
             .fillMaxWidth()
             .defaultMinSize(minHeight = 48.dp)
             .minimumInteractiveComponentSize()
-            .bounceClick(onClick = onClick)
+            .then(clickModifier)
             .semantics {
                 role = Role.Button
                 contentDescription = description
@@ -112,13 +196,22 @@ internal fun CoverScreenAlbumCard(
                 .clip(RoundedCornerShape(18.dp))
                 .glassEffect(RoundedCornerShape(18.dp))
                 .border(
-                    width = 1.dp,
-                    brush = Brush.verticalGradient(
-                        listOf(
-                            Color.White.copy(alpha = 0.35f),
-                            Color.White.copy(alpha = 0.08f)
+                    width = if (isSelected) 2.dp else 1.dp,
+                    brush = if (isSelected) {
+                        Brush.verticalGradient(
+                            listOf(
+                                MaterialTheme.aardBlue,
+                                MaterialTheme.aardBlue.copy(alpha = 0.7f)
+                            )
                         )
-                    ),
+                    } else {
+                        Brush.verticalGradient(
+                            listOf(
+                                Color.White.copy(alpha = 0.35f),
+                                Color.White.copy(alpha = 0.08f)
+                            )
+                        )
+                    },
                     shape = RoundedCornerShape(18.dp)
                 )
                 .background(MaterialTheme.colorScheme.surfaceVariant)
@@ -143,6 +236,16 @@ internal fun CoverScreenAlbumCard(
                         )
                     )
             )
+
+            if (selectionOrder != null) {
+                SelectionOrderBadge(
+                    orderNumber = selectionOrder,
+                    accentColor = MaterialTheme.aardBlue,
+                    modifier = Modifier
+                        .align(Alignment.TopStart)
+                        .padding(8.dp)
+                )
+            }
 
             // Track count pill badge
             Box(

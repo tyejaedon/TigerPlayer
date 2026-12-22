@@ -121,4 +121,40 @@ class PlaybackQueuePolicyTest {
             PlaybackQueuePolicy.resolveAlbumQueueSlice(album, selectedIndex = 99, queueFromSelectedOnly = true).map { it.id }
         )
     }
+
+    @Test
+    fun toggleOrderedSelection_preservesOrderAndRenumbersOnRemoval() {
+        var selection = emptyList<String>()
+        selection = PlaybackQueuePolicy.toggleOrderedSelection(selection, "album_a")
+        selection = PlaybackQueuePolicy.toggleOrderedSelection(selection, "album_b")
+        selection = PlaybackQueuePolicy.toggleOrderedSelection(selection, "album_c")
+        assertEquals(listOf("album_a", "album_b", "album_c"), selection)
+
+        selection = PlaybackQueuePolicy.toggleOrderedSelection(selection, "album_b")
+        assertEquals(listOf("album_a", "album_c"), selection)
+    }
+
+    @Test
+    fun resolveOrderedAlbumTracks_preservesAlbumOrderSortsTracksDedupsAndSkipsSpotify() {
+        val byAlbum = mapOf(
+            "first" to listOf(
+                track("a2", "A2", 2),
+                track("spotify:track:999", "Spotify Track", 1),
+                track("a1", "A1", 1)
+            ),
+            "second" to listOf(
+                track("b2", "B2", 2),
+                track("a1", "A1 dup", 1),
+                track("b1", "B1", 1)
+            )
+        )
+
+        val ordered = PlaybackQueuePolicy.resolveOrderedAlbumTracks(
+            selectedKeys = listOf("second", "first"),
+            tracksByAlbumKey = byAlbum
+        )
+
+        assertEquals(listOf("a1", "b1", "b2", "a2"), ordered.map { it.id })
+        assertEquals("A1 dup", ordered.first().title)
+    }
 }

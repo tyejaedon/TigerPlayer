@@ -72,4 +72,42 @@ object PlaybackQueuePolicy {
             listOf(albumTracks[safeIndex])
         }
     }
+
+    /** Normalizes an album name into a stable case-insensitive selection key. */
+    fun normalizeAlbumKey(albumName: String): String = albumName.trim().lowercase()
+
+    /**
+     * Toggles [key] in an ordered selection list without disturbing the relative order of
+     * remaining selected items.
+     */
+    fun toggleOrderedSelection(current: List<String>, key: String): List<String> {
+        return if (key in current) {
+            current.filterNot { it == key }
+        } else {
+            current + key
+        }
+    }
+
+    /**
+     * Flattens tracks from [selectedKeys] in exact user-selection order, sorting each album
+     * deterministically via [sortAlbumTracks], excluding remote-only Spotify tracks, and
+     * removing duplicate track IDs while keeping the first occurrence.
+     */
+    fun resolveOrderedAlbumTracks(
+        selectedKeys: List<String>,
+        tracksByAlbumKey: Map<String, List<AudioTrack>>
+    ): List<AudioTrack> {
+        if (selectedKeys.isEmpty()) return emptyList()
+        val seenIds = HashSet<String>()
+        val result = ArrayList<AudioTrack>()
+        for (key in selectedKeys) {
+            val albumTracks = tracksByAlbumKey[key].orEmpty()
+            for (track in sortAlbumTracks(albumTracks)) {
+                if (!track.id.startsWith("spotify:") && seenIds.add(track.id)) {
+                    result.add(track)
+                }
+            }
+        }
+        return result
+    }
 }

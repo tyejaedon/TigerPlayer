@@ -17,6 +17,10 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.PlaylistAdd
+import androidx.compose.material.icons.automirrored.rounded.PlaylistPlay
+import androidx.compose.material.icons.automirrored.rounded.QueueMusic
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -486,6 +490,39 @@ fun AlbumDetailsScreen(
                     viewModel.setPlaylistAndPlay(albumTracks.shuffled(), 0)
                 }
             },
+            onPlayNextAlbum = if (albumTracks.isNotEmpty()) {
+                {
+                    val queueable = albumTracks.filterNot { it.id.startsWith("spotify:") }
+                    if (queueable.isNotEmpty()) {
+                        viewModel.playNextBatch(queueable)
+                        Toast.makeText(context, "Playing ${queueable.size} tracks next", Toast.LENGTH_SHORT).show()
+                    } else {
+                        Toast.makeText(context, "Spotify albums cannot be queued", Toast.LENGTH_SHORT).show()
+                    }
+                }
+            } else null,
+            onAddAlbumToQueue = if (albumTracks.isNotEmpty()) {
+                {
+                    val queueable = albumTracks.filterNot { it.id.startsWith("spotify:") }
+                    if (queueable.isNotEmpty()) {
+                        viewModel.addBatchToQueue(queueable)
+                        Toast.makeText(context, "Queued ${queueable.size} tracks", Toast.LENGTH_SHORT).show()
+                    } else {
+                        Toast.makeText(context, "Spotify albums cannot be queued", Toast.LENGTH_SHORT).show()
+                    }
+                }
+            } else null,
+            onShuffleToQueue = if (albumTracks.isNotEmpty()) {
+                {
+                    val queueable = albumTracks.filterNot { it.id.startsWith("spotify:") }
+                    if (queueable.isNotEmpty()) {
+                        viewModel.addBatchToQueue(queueable.shuffled())
+                        Toast.makeText(context, "Queued ${queueable.size} shuffled tracks", Toast.LENGTH_SHORT).show()
+                    } else {
+                        Toast.makeText(context, "Spotify albums cannot be queued", Toast.LENGTH_SHORT).show()
+                    }
+                }
+            } else null,
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .padding(bottom = 90.dp, start = 20.dp, end = 20.dp)
@@ -505,8 +542,14 @@ fun FloatingRitualControlDock(
     playButtonText: String = "START RITUAL",
     shuffleDescription: String = "Shuffle Album",
     playTestTag: String = CoverScreenTestTags.PLAY_ALL,
-    shuffleTestTag: String = CoverScreenTestTags.PLAYLIST_SHUFFLE
+    shuffleTestTag: String = CoverScreenTestTags.PLAYLIST_SHUFFLE,
+    onPlayNextAlbum: (() -> Unit)? = null,
+    onAddAlbumToQueue: (() -> Unit)? = null,
+    onShuffleToQueue: (() -> Unit)? = null
 ) {
+    var showQueueMenu by remember { mutableStateOf(false) }
+    val hasQueueActions = onPlayNextAlbum != null || onAddAlbumToQueue != null || onShuffleToQueue != null
+
     Box(
         modifier = modifier
             .fillMaxWidth(),
@@ -541,12 +584,12 @@ fun FloatingRitualControlDock(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                // "START RITUAL" Primary Play Button
+                // Primary Play Button
                 Button(
                     onClick = onPlayClick,
                     shape = CircleShape,
                     colors = ButtonDefaults.buttonColors(containerColor = accentColor),
-                    contentPadding = PaddingValues(horizontal = 28.dp, vertical = 14.dp),
+                    contentPadding = PaddingValues(horizontal = 24.dp, vertical = 14.dp),
                     modifier = Modifier
                         .height(54.dp)
                         .bounceClick { onPlayClick() }
@@ -558,13 +601,14 @@ fun FloatingRitualControlDock(
                         tint = MaterialTheme.colorScheme.onSurface,
                         modifier = Modifier.size(22.dp)
                     )
-                    Spacer(modifier = Modifier.width(10.dp))
+                    Spacer(modifier = Modifier.width(8.dp))
                     Text(
                         text = playButtonText,
                         fontWeight = FontWeight.Black,
                         color = MaterialTheme.colorScheme.onSurface,
-                        fontSize = 15.sp,
-                        letterSpacing = 1.5.sp
+                        fontSize = 14.sp,
+                        letterSpacing = 1.2.sp,
+                        maxLines = 1
                     )
                 }
 
@@ -590,6 +634,89 @@ fun FloatingRitualControlDock(
                         tint = accentColor,
                         modifier = Modifier.size(22.dp)
                     )
+                }
+
+                if (hasQueueActions) {
+                    Box {
+                        Box(
+                            modifier = Modifier
+                                .size(54.dp)
+                                .clip(CircleShape)
+                                .glassEffect(CircleShape)
+                                .background(accentColor.copy(alpha = 0.12f))
+                                .border(
+                                    1.dp,
+                                    Color.White.copy(alpha = 0.20f),
+                                    CircleShape
+                                )
+                                .bounceClick { showQueueMenu = true },
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = androidx.compose.material.icons.Icons.AutoMirrored.Rounded.PlaylistAdd,
+                                contentDescription = "Queue album options",
+                                tint = accentColor,
+                                modifier = Modifier.size(24.dp)
+                            )
+                        }
+
+                        DropdownMenu(
+                            expanded = showQueueMenu,
+                            onDismissRequest = { showQueueMenu = false },
+                            modifier = Modifier
+                                .background(Color(0xE6141418), RoundedCornerShape(16.dp))
+                                .border(1.dp, Color.White.copy(alpha = 0.18f), RoundedCornerShape(16.dp))
+                        ) {
+                            onPlayNextAlbum?.let { action ->
+                                DropdownMenuItem(
+                                    text = { Text("Play Next", fontWeight = FontWeight.Bold, color = Color.White) },
+                                    leadingIcon = {
+                                        Icon(
+                                            androidx.compose.material.icons.Icons.AutoMirrored.Rounded.PlaylistPlay,
+                                            contentDescription = null,
+                                            tint = accentColor
+                                        )
+                                    },
+                                    onClick = {
+                                        showQueueMenu = false
+                                        action()
+                                    }
+                                )
+                            }
+                            onAddAlbumToQueue?.let { action ->
+                                DropdownMenuItem(
+                                    text = { Text("Add to Queue", fontWeight = FontWeight.Bold, color = Color.White) },
+                                    leadingIcon = {
+                                        Icon(
+                                            androidx.compose.material.icons.Icons.AutoMirrored.Rounded.QueueMusic,
+                                            contentDescription = null,
+                                            tint = accentColor
+                                        )
+                                    },
+                                    onClick = {
+                                        showQueueMenu = false
+                                        action()
+                                    }
+                                )
+                            }
+                            onShuffleToQueue?.let { action ->
+                                DropdownMenuItem(
+                                    text = { Text("Shuffle to Queue", fontWeight = FontWeight.Bold, color = Color.White) },
+                                    leadingIcon = {
+                                        Icon(
+                                            WitcherIcons.Shuffle,
+                                            contentDescription = null,
+                                            tint = accentColor
+                                        )
+                                    },
+                                    onClick = {
+                                        showQueueMenu = false
+                                        action()
+                                    }
+                                )
+                            }
+                        }
+                    }
                 }
             }
         }

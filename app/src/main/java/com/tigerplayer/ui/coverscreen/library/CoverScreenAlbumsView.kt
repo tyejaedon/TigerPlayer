@@ -104,6 +104,9 @@ fun CoverScreenAlbumsView(
     currentTrackId: String? = null,
     isPlaying: Boolean = false,
     onPlayTrackAtIndex: ((List<AudioTrack>, Int) -> Unit)? = null,
+    onPlayNextAlbum: ((List<AudioTrack>) -> Unit)? = null,
+    onAddAlbumToQueue: ((List<AudioTrack>) -> Unit)? = null,
+    onShuffleToQueue: ((List<AudioTrack>) -> Unit)? = null,
     onShufflePlay: (List<AudioTrack>) -> Unit = {
         if (it.isNotEmpty()) {
             val shuffled = it.shuffled()
@@ -400,6 +403,24 @@ fun CoverScreenAlbumsView(
                     if (tracks.isNotEmpty()) {
                         view.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
                         onShufflePlay(tracks)
+                    }
+                },
+                onPlayNextAlbum = onPlayNextAlbum?.let { action ->
+                    {
+                        view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+                        action(tracks)
+                    }
+                },
+                onAddAlbumToQueue = onAddAlbumToQueue?.let { action ->
+                    {
+                        view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+                        action(tracks)
+                    }
+                },
+                onShuffleToQueue = onShuffleToQueue?.let { action ->
+                    {
+                        view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+                        action(tracks)
                     }
                 },
                 playButtonText = "START RITUAL",
