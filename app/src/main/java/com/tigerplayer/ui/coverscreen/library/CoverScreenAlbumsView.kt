@@ -103,6 +103,7 @@ fun CoverScreenAlbumsView(
     },
     currentTrackId: String? = null,
     isPlaying: Boolean = false,
+    onPlayTrackAtIndex: ((List<AudioTrack>, Int) -> Unit)? = null,
     onShufflePlay: (List<AudioTrack>) -> Unit = {
         if (it.isNotEmpty()) {
             val shuffled = it.shuffled()
@@ -372,7 +373,7 @@ fun CoverScreenAlbumsView(
                         isOptionsExpanded = optionsTrack?.id == track.id,
                         onPlay = {
                             view.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
-                            onPlayTrack(track)
+                            onPlayTrackAtIndex?.invoke(tracks, index) ?: onPlayTrack(track)
                         },
                         onAddToQueue = {
                             view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)

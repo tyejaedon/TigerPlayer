@@ -486,6 +486,7 @@ fun CoverScreenLibraryMenu(
                     onPlayAll = playerViewModel::playAll,
                     currentTrackId = playerState.currentTrack?.id,
                     isPlaying = playerState.isPlaying,
+                    onPlayTrackAtIndex = playerViewModel::playTrackFromAlbum,
                     onShufflePlay = { tracksToPlay ->
                         if (tracksToPlay.isNotEmpty()) {
                             val shuffled = tracksToPlay.shuffled()

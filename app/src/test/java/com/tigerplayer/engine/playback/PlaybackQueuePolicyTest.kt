@@ -90,4 +90,35 @@ class PlaybackQueuePolicyTest {
             sorted.map { it.id }
         )
     }
+
+    @Test
+    fun resolveAlbumQueueSlice_whenOnQueuesFromSelectedIndexToEnd() {
+        val album = listOf(track("t0", "A", 1), track("t1", "B", 2), track("t2", "C", 3), track("t3", "D", 4))
+        val slice = PlaybackQueuePolicy.resolveAlbumQueueSlice(album, selectedIndex = 2, queueFromSelectedOnly = true)
+        assertEquals(listOf("t2", "t3"), slice.map { it.id })
+    }
+
+    @Test
+    fun resolveAlbumQueueSlice_whenOffReturnsOnlySelectedTrack() {
+        val album = listOf(track("t0", "A", 1), track("t1", "B", 2), track("t2", "C", 3))
+        val slice = PlaybackQueuePolicy.resolveAlbumQueueSlice(album, selectedIndex = 1, queueFromSelectedOnly = false)
+        assertEquals(listOf("t1"), slice.map { it.id })
+    }
+
+    @Test
+    fun resolveAlbumQueueSlice_handlesEmptyAndOutOfBoundsIndices() {
+        assertEquals(
+            emptyList<AudioTrack>(),
+            PlaybackQueuePolicy.resolveAlbumQueueSlice(emptyList(), selectedIndex = 0, queueFromSelectedOnly = true)
+        )
+        val album = listOf(track("t0", "A", 1), track("t1", "B", 2))
+        assertEquals(
+            listOf("t0", "t1"),
+            PlaybackQueuePolicy.resolveAlbumQueueSlice(album, selectedIndex = -3, queueFromSelectedOnly = true).map { it.id }
+        )
+        assertEquals(
+            listOf("t1"),
+            PlaybackQueuePolicy.resolveAlbumQueueSlice(album, selectedIndex = 99, queueFromSelectedOnly = true).map { it.id }
+        )
+    }
 }

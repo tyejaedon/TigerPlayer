@@ -77,7 +77,9 @@ fun AlbumDetailsScreen(
     var trackForOptions by remember { mutableStateOf<AudioTrack?>(null) }
 
     val albumTracks = remember(uiState.tracks, albumName) {
-        uiState.tracks.filter { it.album == albumName }.sortedBy { it.trackNumber }
+        com.tigerplayer.engine.playback.PlaybackQueuePolicy.sortAlbumTracks(
+            uiState.tracks.filter { it.album == albumName }
+        )
     }
     val firstTrack = albumTracks.firstOrNull()
 
@@ -436,7 +438,7 @@ fun AlbumDetailsScreen(
                         isCurrentTrack = isCurrentTrack,
                         isPlaying = uiState.isPlaying,
                         accentColor = accentColor,
-                        onClick = { viewModel.setPlaylistAndPlay(albumTracks, index) },
+                        onClick = { viewModel.playTrackFromAlbum(albumTracks, index) },
                         onOptionsClick = { trackForOptions = track }
                     )
                 }

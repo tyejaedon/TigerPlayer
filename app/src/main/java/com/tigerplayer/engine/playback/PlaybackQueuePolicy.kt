@@ -51,4 +51,25 @@ object PlaybackQueuePolicy {
             )
         )
     }
+
+    /**
+     * Resolves which album tracks to queue when the user clicks track [selectedIndex].
+     *
+     * When [queueFromSelectedOnly] is true, returns the slice from [selectedIndex] through the
+     * end of the album (`i..n-1`). When false, returns only the selected track so callers can
+     * replace the active queue node in place without disturbing surrounding queue items.
+     */
+    fun resolveAlbumQueueSlice(
+        albumTracks: List<AudioTrack>,
+        selectedIndex: Int,
+        queueFromSelectedOnly: Boolean
+    ): List<AudioTrack> {
+        if (albumTracks.isEmpty()) return emptyList()
+        val safeIndex = selectedIndex.coerceIn(0, albumTracks.lastIndex)
+        return if (queueFromSelectedOnly) {
+            albumTracks.subList(safeIndex, albumTracks.size)
+        } else {
+            listOf(albumTracks[safeIndex])
+        }
+    }
 }
