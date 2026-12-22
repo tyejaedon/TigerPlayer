@@ -365,4 +365,43 @@ class PlayerViewModelTest {
 
         coVerify(exactly = 0) { libraryEngine.renamePlaylist(any(), any()) }
     }
+
+    @Test
+    fun `playTrackFromAlbum disables shuffle and repeat when queueAlbumFromSelectedTrack is enabled`() = runTest(dispatcher) {
+        val tracks = listOf(
+            mockk<AudioTrack>(relaxed = true) { every { id } returns "t1" },
+            mockk<AudioTrack>(relaxed = true) { every { id } returns "t2" },
+            mockk<AudioTrack>(relaxed = true) { every { id } returns "t3" }
+        )
+        every { settingsDataStore.settingsFlow } returns MutableStateFlow(
+            com.tigerplayer.data.local.TigerSettingsState(queueAlbumFromSelectedTrack = true)
+        )
+
+        val viewModel = viewModel()
+        advanceUntilIdle()
+
+        viewModel.playTrackFromAlbum(tracks, 1)
+
+        verify(exactly = 1) { playbackStateManager.disableShuffleAndRepeat() }
+        verify(exactly = 1) { playbackStateManager.setPlaylistAndPlay(tracks.subList(1, 3), 0) }
+    }
+
+    @Test
+    fun `playTrackFromAlbum does not reset shuffle and repeat when queueAlbumFromSelectedTrack is disabled`() = runTest(dispatcher) {
+        val tracks = listOf(
+            mockk<AudioTrack>(relaxed = true) { every { id } returns "t1" },
+            mockk<AudioTrack>(relaxed = true) { every { id } returns "t2" }
+        )
+        every { settingsDataStore.settingsFlow } returns MutableStateFlow(
+            com.tigerplayer.data.local.TigerSettingsState(queueAlbumFromSelectedTrack = false)
+        )
+
+        val viewModel = viewModel()
+        advanceUntilIdle()
+
+        viewModel.playTrackFromAlbum(tracks, 1)
+
+        verify(exactly = 0) { playbackStateManager.disableShuffleAndRepeat() }
+        verify(exactly = 1) { playbackStateManager.replaceCurrentAndPlay(tracks[1]) }
+    }
 }
