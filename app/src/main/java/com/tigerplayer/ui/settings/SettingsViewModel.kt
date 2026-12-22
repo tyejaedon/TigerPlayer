@@ -277,6 +277,14 @@ class SettingsViewModel @Inject constructor(
         viewModelScope.launch { settingsDataStore.setGaplessPlayback(enabled) }
     }
 
+    fun setQueueAlbumFromSelectedTrack(enabled: Boolean) {
+        viewModelScope.launch { settingsDataStore.setQueueAlbumFromSelectedTrack(enabled) }
+    }
+
+    fun setInfinitePlayEnabled(enabled: Boolean) {
+        viewModelScope.launch { settingsDataStore.setInfinitePlayEnabled(enabled) }
+    }
+
     fun setAudioReactiveHaptics(enabled: Boolean) {
         viewModelScope.launch {
             if (enabled) {

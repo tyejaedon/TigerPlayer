@@ -704,61 +704,149 @@ fun AlbumsTab(viewModel: PlayerViewModel, onNavigateToAlbum: (String) -> Unit) {
     val albums = uiState.albums
     val gridState = rememberLazyGridState()
     val hapticFeedback = LocalHapticFeedback.current
+    val context = LocalContext.current
+    var selectedAlbumKeys by remember { mutableStateOf<List<String>>(emptyList()) }
+
+    val tracksByAlbumKey = remember(uiState.tracks) {
+        uiState.tracks.groupBy {
+            com.tigerplayer.engine.playback.PlaybackQueuePolicy.normalizeAlbumKey(it.album)
+        }
+    }
 
     if (albums.isEmpty()) { EmptyArchiveState("Forging Albums...") ; return }
 
     val firstVisibleItem by remember { derivedStateOf { gridState.firstVisibleItemIndex } }
     LaunchedEffect(firstVisibleItem) { hapticFeedback.performHapticFeedback(HapticFeedbackType.TextHandleMove) }
 
-    Column(modifier = Modifier.fillMaxSize()) {
-        SortRow(
-            currentOrder = uiState.albumSortOrder,
-            onOrderSelected = { viewModel.setAlbumSortOrder(it) },
-            options = listOf(
-                LibraryEngine.SortOrder.TITLE,
-                LibraryEngine.SortOrder.ARTIST,
-                LibraryEngine.SortOrder.DATE_ADDED,
-                LibraryEngine.SortOrder.RELEASE_DATE
-            )
+    fun resolveSelectedTracks(): List<AudioTrack> {
+        val resolved = com.tigerplayer.engine.playback.PlaybackQueuePolicy.resolveOrderedAlbumTracks(
+            selectedKeys = selectedAlbumKeys,
+            tracksByAlbumKey = tracksByAlbumKey
         )
+        if (resolved.isEmpty()) {
+            android.widget.Toast.makeText(
+                context,
+                "Selected Spotify albums cannot be queued",
+                android.widget.Toast.LENGTH_SHORT
+            ).show()
+        }
+        return resolved
+    }
 
-        LazyVerticalGrid(
-            state = gridState,
-            columns = GridCells.Fixed(2),
-            modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(start = 24.dp, end = 24.dp, top = 8.dp, bottom = 140.dp),
-            horizontalArrangement = Arrangement.spacedBy(20.dp),
-            verticalArrangement = Arrangement.spacedBy(28.dp)
-        ) {
-            items(items = albums, key = { album -> "alb_${album.name.hashCode()}" }) { album ->
-                var itemYOffset by remember { mutableStateOf(0f) }
-
-                AlbumGridCard(
-                    title = album.name,
-                    artist = album.artist,
-                    artworkUri = album.artworkUri,
-                    trackCount = album.trackCount,
-                    year = album.year,
-                    modifier = Modifier
-                        .onGloballyPositioned { coordinates ->
-                            itemYOffset = coordinates.positionInWindow().y + (coordinates.size.height / 2)
-                        }
-                        .graphicsLayer {
-                            val viewportCenter = size.height * 2.5f
-                            val distanceFromCenter = (itemYOffset - viewportCenter) / viewportCenter
-                            val coercedOffset = distanceFromCenter.coerceIn(-1f, 1f)
-
-                            rotationX = coercedOffset * -30f
-                            cameraDistance = 16f * density
-
-                            val scale = 1f - (abs(coercedOffset) * 0.1f)
-                            scaleX = scale
-                            scaleY = scale
-                            alpha = 1f - (abs(coercedOffset) * 0.3f)
-                        },
-                    onClick = { onNavigateToAlbum(album.name) }
+    Box(modifier = Modifier.fillMaxSize()) {
+        Column(modifier = Modifier.fillMaxSize()) {
+            SortRow(
+                currentOrder = uiState.albumSortOrder,
+                onOrderSelected = { viewModel.setAlbumSortOrder(it) },
+                options = listOf(
+                    LibraryEngine.SortOrder.TITLE,
+                    LibraryEngine.SortOrder.ARTIST,
+                    LibraryEngine.SortOrder.DATE_ADDED,
+                    LibraryEngine.SortOrder.RELEASE_DATE
                 )
+            )
+
+            LazyVerticalGrid(
+                state = gridState,
+                columns = GridCells.Fixed(2),
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(
+                    start = 24.dp,
+                    end = 24.dp,
+                    top = 8.dp,
+                    bottom = if (selectedAlbumKeys.isNotEmpty()) 190.dp else 140.dp
+                ),
+                horizontalArrangement = Arrangement.spacedBy(20.dp),
+                verticalArrangement = Arrangement.spacedBy(28.dp)
+            ) {
+                items(items = albums, key = { album -> "alb_${album.name.hashCode()}" }) { album ->
+                    var itemYOffset by remember { mutableStateOf(0f) }
+                    val albumKey = com.tigerplayer.engine.playback.PlaybackQueuePolicy.normalizeAlbumKey(album.name)
+                    val orderIndex = selectedAlbumKeys.indexOf(albumKey).takeIf { it >= 0 }?.plus(1)
+
+                    AlbumGridCard(
+                        title = album.name,
+                        artist = album.artist,
+                        artworkUri = album.artworkUri,
+                        trackCount = album.trackCount,
+                        year = album.year,
+                        selectionOrder = orderIndex,
+                        onLongClick = {
+                            hapticFeedback.performHapticFeedback(HapticFeedbackType.LongPress)
+                            selectedAlbumKeys = com.tigerplayer.engine.playback.PlaybackQueuePolicy
+                                .toggleOrderedSelection(selectedAlbumKeys, albumKey)
+                        },
+                        modifier = Modifier
+                            .onGloballyPositioned { coordinates ->
+                                itemYOffset = coordinates.positionInWindow().y + (coordinates.size.height / 2)
+                            }
+                            .graphicsLayer {
+                                val viewportCenter = size.height * 2.5f
+                                val distanceFromCenter = (itemYOffset - viewportCenter) / viewportCenter
+                                val coercedOffset = distanceFromCenter.coerceIn(-1f, 1f)
+
+                                rotationX = coercedOffset * -30f
+                                cameraDistance = 16f * density
+
+                                val scale = 1f - (abs(coercedOffset) * 0.1f)
+                                scaleX = scale
+                                scaleY = scale
+                                alpha = 1f - (abs(coercedOffset) * 0.3f)
+                            },
+                        onClick = {
+                            if (selectedAlbumKeys.isNotEmpty()) {
+                                hapticFeedback.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                selectedAlbumKeys = com.tigerplayer.engine.playback.PlaybackQueuePolicy
+                                    .toggleOrderedSelection(selectedAlbumKeys, albumKey)
+                            } else {
+                                onNavigateToAlbum(album.name)
+                            }
+                        }
+                    )
+                }
             }
+        }
+
+        if (selectedAlbumKeys.isNotEmpty()) {
+            MultiAlbumSelectionBar(
+                selectedCount = selectedAlbumKeys.size,
+                accentColor = MaterialTheme.colorScheme.primary,
+                onPlay = {
+                    val tracks = resolveSelectedTracks()
+                    if (tracks.isNotEmpty()) {
+                        viewModel.setPlaylistAndPlay(tracks, 0)
+                        selectedAlbumKeys = emptyList()
+                    }
+                },
+                onPlayNext = {
+                    val tracks = resolveSelectedTracks()
+                    if (tracks.isNotEmpty()) {
+                        viewModel.playNextBatch(tracks)
+                        android.widget.Toast.makeText(
+                            context,
+                            "Playing ${tracks.size} tracks next",
+                            android.widget.Toast.LENGTH_SHORT
+                        ).show()
+                        selectedAlbumKeys = emptyList()
+                    }
+                },
+                onAddToQueue = {
+                    val tracks = resolveSelectedTracks()
+                    if (tracks.isNotEmpty()) {
+                        viewModel.addBatchToQueue(tracks)
+                        android.widget.Toast.makeText(
+                            context,
+                            "Queued ${tracks.size} tracks",
+                            android.widget.Toast.LENGTH_SHORT
+                        ).show()
+                        selectedAlbumKeys = emptyList()
+                    }
+                },
+                onClear = { selectedAlbumKeys = emptyList() },
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .padding(horizontal = 20.dp, vertical = 96.dp)
+            )
         }
     }
 }

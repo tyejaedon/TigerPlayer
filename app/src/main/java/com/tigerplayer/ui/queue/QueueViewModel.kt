@@ -18,7 +18,9 @@ data class QueueUiState(
 	val fullQueue: List<AudioTrack> = emptyList(),
 	val currentIndex: Int = -1,
 	val isPlaying: Boolean = false,
-	val isShuffleEnabled: Boolean = false
+	val isShuffleEnabled: Boolean = false,
+	val infinitePlayEnabled: Boolean = true,
+	val autoplayStartOffset: Int = -1
 )
 
 @HiltViewModel
@@ -38,14 +40,17 @@ class QueueViewModel @Inject constructor(
 			combine(
 				mediaControllerManager.getQueueSnapshotFlow(),
 				mediaControllerManager.isPlaying,
-				mediaControllerManager.shuffleModeEnabled
-			) { snapshot, isPlaying, isShuffleEnabled ->
+				mediaControllerManager.shuffleModeEnabled,
+				mediaControllerManager.infinitePlayEnabled
+			) { snapshot, isPlaying, isShuffleEnabled, infinitePlayEnabled ->
 				val currentTrack = snapshot.tracks.getOrNull(snapshot.currentIndex)
 				val upcoming = if (snapshot.currentIndex in snapshot.tracks.indices) {
 					snapshot.tracks.drop(snapshot.currentIndex + 1)
 				} else {
 					snapshot.tracks
 				}
+				val partition = com.tigerplayer.engine.playback.PlaybackQueuePolicy
+					.partitionUpcomingQueue(upcoming)
 
 				QueueUiState(
 					currentTrack = currentTrack,
@@ -53,7 +58,9 @@ class QueueViewModel @Inject constructor(
 					fullQueue = snapshot.tracks,
 					currentIndex = snapshot.currentIndex,
 					isPlaying = isPlaying,
-					isShuffleEnabled = isShuffleEnabled
+					isShuffleEnabled = isShuffleEnabled,
+					infinitePlayEnabled = infinitePlayEnabled,
+					autoplayStartOffset = partition.autoplayStartOffset
 				)
 			}.collect { _uiState.value = it }
 		}
@@ -77,6 +84,22 @@ class QueueViewModel @Inject constructor(
 
 	fun addBatchToQueue(tracks: List<AudioTrack>) {
 		mediaControllerManager.addBatchToQueue(tracks)
+	}
+
+	fun promoteAutoQueuedItem(absoluteIndex: Int) {
+		mediaControllerManager.promoteAutoQueuedItem(absoluteIndex)
+	}
+
+	fun clearAutoplay() {
+		mediaControllerManager.clearAutoplay()
+	}
+
+	fun refreshAutoplay() {
+		mediaControllerManager.refreshAutoplay()
+	}
+
+	fun setInfinitePlayEnabled(enabled: Boolean) {
+		mediaControllerManager.setInfinitePlayEnabled(enabled)
 	}
 
 	fun moveUpcomingItem(fromIndex: Int, toIndex: Int) {

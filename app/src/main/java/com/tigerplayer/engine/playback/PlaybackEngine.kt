@@ -245,4 +245,27 @@ class PlaybackEngine @Inject constructor(
     fun moveQueueItem(fromIndex: Int, toIndex: Int) {
         mediaControllerManager.moveQueueItem(fromIndex, toIndex)
     }
+
+    /** Observable toggle state for Autoplay / Infinite Play. */
+    val infinitePlayEnabled: StateFlow<Boolean> = mediaControllerManager.infinitePlayEnabled
+
+    /** Promotes an auto-queued item into the user-owned queue. */
+    fun promoteAutoQueuedItem(index: Int) {
+        mediaControllerManager.promoteAutoQueuedItem(index)
+    }
+
+    /** Clears all upcoming auto-queued tracks. */
+    fun clearAutoplay() {
+        mediaControllerManager.clearAutoplay()
+    }
+
+    /** Regenerates upcoming auto-queued tracks. */
+    fun refreshAutoplay() {
+        mediaControllerManager.refreshAutoplay()
+    }
+
+    /** Enables or disables Autoplay Radio. */
+    fun setInfinitePlayEnabled(enabled: Boolean) {
+        mediaControllerManager.setInfinitePlayEnabled(enabled)
+    }
 }

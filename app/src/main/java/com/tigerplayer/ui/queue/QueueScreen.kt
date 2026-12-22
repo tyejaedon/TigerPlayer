@@ -22,6 +22,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -137,6 +138,11 @@ fun QueueScreen(
             )
         }
 
+        val autoplayStartOffset = remember(localUpcoming) {
+            localUpcoming.indexOfFirst { it.isAutoQueued }
+        }
+        val hasAutoQueuedItems = autoplayStartOffset >= 0
+
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(bottom = 80.dp),
@@ -145,6 +151,21 @@ fun QueueScreen(
             itemsIndexed(localUpcoming, key = { index, track -> "${track.id}#$index" }) { index, track ->
                 val isDragging = dragCurrentIndex == index && dragStartIndex != -1
                 val latestIndex by rememberUpdatedState(index)
+                val absoluteIndex = if (uiState.currentIndex >= 0) {
+                    uiState.currentIndex + index + 1
+                } else {
+                    index
+                }
+
+                if (index == autoplayStartOffset) {
+                    AutoplayBoundaryHeader(
+                        isEnabled = uiState.infinitePlayEnabled,
+                        hasAutoQueuedItems = hasAutoQueuedItems,
+                        onToggleEnabled = { viewModel.setInfinitePlayEnabled(!uiState.infinitePlayEnabled) },
+                        onRefresh = { viewModel.refreshAutoplay() },
+                        onClearAutoplay = { viewModel.clearAutoplay() }
+                    )
+                }
 
                 val dragHandleModifier = if (uiState.isShuffleEnabled) {
                     Modifier
@@ -199,15 +220,23 @@ fun QueueScreen(
                     isPinned = false,
                     isDragging = isDragging,
                     dragHandleModifier = dragHandleModifier,
-                    onClick = {
-                        val absoluteIndex = if (uiState.currentIndex >= 0) {
-                            uiState.currentIndex + index + 1
-                        } else {
-                            index
-                        }
-                        viewModel.playTrackAt(absoluteIndex)
-                    }
+                    onPromote = if (track.isAutoQueued) {
+                        { viewModel.promoteAutoQueuedItem(absoluteIndex) }
+                    } else null,
+                    onClick = { viewModel.playTrackAt(absoluteIndex) }
                 )
+            }
+
+            if (!hasAutoQueuedItems) {
+                item(key = "autoplay_footer") {
+                    AutoplayBoundaryHeader(
+                        isEnabled = uiState.infinitePlayEnabled,
+                        hasAutoQueuedItems = false,
+                        onToggleEnabled = { viewModel.setInfinitePlayEnabled(!uiState.infinitePlayEnabled) },
+                        onRefresh = { viewModel.refreshAutoplay() },
+                        onClearAutoplay = { viewModel.clearAutoplay() }
+                    )
+                }
             }
         }
     }
@@ -220,9 +249,14 @@ private fun QueueTrackRow(
     modifier: Modifier = Modifier,
     isDragging: Boolean = false,
     dragHandleModifier: Modifier = Modifier,
+    onPromote: (() -> Unit)? = null,
     onClick: () -> Unit
 ) {
-    val glowColor = if (isPinned) Color(0xFF39FF14) else Color(0xFF00E5FF)
+    val glowColor = when {
+        isPinned -> Color(0xFF39FF14)
+        track.isAutoQueued -> Color(0xFF9B8CFF)
+        else -> Color(0xFF00E5FF)
+    }
 
     Surface(
         modifier = modifier,
@@ -237,7 +271,7 @@ private fun QueueTrackRow(
                 .background(
                     brush = Brush.horizontalGradient(
                         listOf(
-                            glowColor.copy(alpha = if (isDragging) 0.18f else 0.12f),
+                            glowColor.copy(alpha = if (isDragging) 0.18f else if (track.isAutoQueued) 0.08f else 0.12f),
                             Color.White.copy(alpha = 0.04f)
                         )
                     )
@@ -262,14 +296,23 @@ private fun QueueTrackRow(
             Spacer(modifier = Modifier.width(12.dp))
 
             Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = track.title,
-                    color = Color.White,
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = if (isPinned) FontWeight.Black else FontWeight.Bold,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Text(
+                        text = track.title,
+                        color = Color.White,
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = if (isPinned) FontWeight.Black else FontWeight.Bold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false)
+                    )
+                    if (track.isAutoQueued && !isPinned) {
+                        AutoQueuedTag(accentColor = glowColor)
+                    }
+                }
                 Text(
                     text = track.artist.uppercase(),
                     color = Color.White.copy(alpha = 0.68f),
@@ -278,6 +321,21 @@ private fun QueueTrackRow(
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
+            }
+
+            if (onPromote != null && !isPinned) {
+                IconButton(
+                    onClick = onPromote,
+                    modifier = Modifier.size(32.dp)
+                ) {
+                    Icon(
+                        imageVector = androidx.compose.material.icons.Icons.Rounded.Add,
+                        contentDescription = "Keep in queue",
+                        tint = Color(0xFF00E5FF),
+                        modifier = Modifier.size(18.dp)
+                    )
+                }
+                Spacer(modifier = Modifier.width(4.dp))
             }
 
             if (!isPinned) {

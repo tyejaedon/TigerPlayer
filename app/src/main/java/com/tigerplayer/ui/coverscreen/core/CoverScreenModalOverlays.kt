@@ -26,6 +26,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -37,6 +38,7 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.tigerplayer.R
 import com.tigerplayer.data.model.AudioTrack
 import com.tigerplayer.ui.dashboard.CurationFeedMeta
@@ -165,6 +167,7 @@ internal fun CoverScreenModalOverlays(
 
                 Spacer(modifier = Modifier.height(8.dp))
 
+                val infinitePlayEnabled by playerViewModel.infinitePlayEnabled.collectAsStateWithLifecycle()
                 CoverScreenQueueView(
                     queue = uiState.queue,
                     currentTrackId = track?.id,
@@ -176,7 +179,12 @@ internal fun CoverScreenModalOverlays(
                     },
                     onRemoveFromQueue = playerViewModel::removeFromQueue,
                     onMoveQueueItem = playerViewModel::moveQueueItem,
-                    onClearQueue = playerViewModel::clearQueue
+                    onClearQueue = playerViewModel::clearQueue,
+                    infinitePlayEnabled = infinitePlayEnabled,
+                    onToggleAutoplay = { playerViewModel.setInfinitePlayEnabled(!infinitePlayEnabled) },
+                    onRefreshAutoplay = playerViewModel::refreshAutoplay,
+                    onClearAutoplay = playerViewModel::clearAutoplay,
+                    onPromoteAutoQueuedItem = playerViewModel::promoteAutoQueuedItem
                 )
             }
         }
