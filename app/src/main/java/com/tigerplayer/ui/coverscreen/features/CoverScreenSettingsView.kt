@@ -756,6 +756,22 @@ fun CoverScreenSettingsView(
                             accent = accent
                         )
 
+                        HorizontalDivider(
+                            modifier = Modifier.padding(horizontal = 14.dp),
+                            thickness = 0.5.dp,
+                            color = Color.White.copy(alpha = 0.08f)
+                        )
+
+                        // Autoplay Radio
+                        CoverSettingsSwitchRow(
+                            headline = "Autoplay Radio",
+                            supporting = "Queue recommended tracks when your queue finishes",
+                            icon = Icons.Rounded.Memory,
+                            checked = settingsState.infinitePlayEnabled,
+                            onCheckedChange = { viewModel.setInfinitePlayEnabled(it) },
+                            accent = accent
+                        )
+
                         // Equalizer / AutoEQ Entry Point (parity with SettingScreen)
                         if (onOpenEqualizer != null) {
                             HorizontalDivider(

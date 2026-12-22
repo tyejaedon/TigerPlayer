@@ -111,6 +111,7 @@ data class TigerSettingsState(
     val crossfadeDurationSec: Int = 0,
     val gaplessPlayback: Boolean = true,
     val queueAlbumFromSelectedTrack: Boolean = true,
+    val infinitePlayEnabled: Boolean = true,
     val audioReactiveHaptics: Boolean = false,
     val audioReactiveHapticsProfile: AudioReactiveHapticsProfile = AudioReactiveHapticsProfile.BALANCED,
     val skipShortAudio: SkipShortAudio = SkipShortAudio.OFF,
@@ -157,6 +158,7 @@ class SettingsDataStore @Inject constructor(
             crossfadeDurationSec = (prefs[CROSSFADE_DURATION_SEC] ?: 0).coerceIn(0, 12),
             gaplessPlayback = prefs[GAPLESS_PLAYBACK] ?: true,
             queueAlbumFromSelectedTrack = prefs[QUEUE_ALBUM_FROM_SELECTED_TRACK] ?: true,
+            infinitePlayEnabled = prefs[INFINITE_PLAY_ENABLED] ?: true,
             audioReactiveHaptics = prefs[AUDIO_REACTIVE_HAPTICS] ?: false,
             audioReactiveHapticsProfile = enumOrDefault(
                 prefs[AUDIO_REACTIVE_HAPTICS_PROFILE],
@@ -228,6 +230,10 @@ class SettingsDataStore @Inject constructor(
 
     suspend fun setQueueAlbumFromSelectedTrack(enabled: Boolean) {
         dataStore.edit { it[QUEUE_ALBUM_FROM_SELECTED_TRACK] = enabled }
+    }
+
+    suspend fun setInfinitePlayEnabled(enabled: Boolean) {
+        dataStore.edit { it[INFINITE_PLAY_ENABLED] = enabled }
     }
 
     suspend fun setAudioReactiveHaptics(enabled: Boolean) {
@@ -364,6 +370,7 @@ class SettingsDataStore @Inject constructor(
         val CROSSFADE_DURATION_SEC = intPreferencesKey("crossfade_duration_sec")
         val GAPLESS_PLAYBACK = booleanPreferencesKey("gapless_playback")
         val QUEUE_ALBUM_FROM_SELECTED_TRACK = booleanPreferencesKey("queue_album_from_selected_track")
+        val INFINITE_PLAY_ENABLED = booleanPreferencesKey("infinite_play_enabled")
         val AUDIO_REACTIVE_HAPTICS = booleanPreferencesKey("audio_reactive_haptics")
         val AUDIO_REACTIVE_HAPTICS_PROFILE = stringPreferencesKey("audio_reactive_haptics_profile")
         val SKIP_SHORT_AUDIO = stringPreferencesKey("skip_short_audio")

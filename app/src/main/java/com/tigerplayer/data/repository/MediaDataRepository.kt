@@ -314,111 +314,174 @@ class MediaDataRepository @Inject constructor(
 
     suspend fun getInfinitePlayRecommendations(
         anchorTrack: AudioTrack,
-        limit: Int = 12
+        limit: Int = 12,
+        seedTracks: List<AudioTrack> = listOf(anchorTrack),
+        catalogSnapshot: List<AudioTrack>? = null,
+        excludedIds: Set<String> = emptySet(),
+        sessionSkippedIds: Set<String> = emptySet()
     ): List<AudioTrack> = withContext(Dispatchers.IO) {
-        val localTracks = audioRepository.getCachedLocalTracks().firstOrNull().orEmpty()
+        val localTracks = catalogSnapshot ?: audioRepository.getCachedLocalTracks().firstOrNull().orEmpty()
         if (localTracks.isEmpty()) return@withContext emptyList()
 
         val trackLookup = localTracks.associateBy {
             recommendationKey(it.title, it.artist)
         }
+        val effectiveSeeds = seedTracks.ifEmpty { listOf(anchorTrack) }
+        val baseArtist = ArtistUtils.getBaseArtist(anchorTrack.artist)
 
-        val spotifyCandidates = mutableListOf<SpotifyTrack>()
+        val onlineScores = mutableMapOf<String, Double>()
+        fun boostScore(trackId: String, value: Double) {
+            val existing = onlineScores[trackId] ?: 0.0
+            onlineScores[trackId] = maxOf(existing, value)
+        }
 
-        try {
-            val token = authManager.getValidToken()
-            if (token.isNotBlank()) {
-                val bearer = "Bearer $token"
-                val query = "track:\"${cleanSearchTerm(anchorTrack.title)}\" artist:\"${cleanSearchTerm(anchorTrack.artist)}\""
-                val seedResponse = spotifyApiService.searchTrack(
-                    token = bearer,
-                    query = query,
-                    limit = 1
-                )
+        kotlinx.coroutines.coroutineScope {
+            val spotifyDeferred = this.async {
+                kotlinx.coroutines.withTimeoutOrNull(2_500L) {
+                    try {
+                        val token = authManager.getValidToken()
+                        if (token.isBlank()) return@withTimeoutOrNull emptyList()
+                        val bearer = "Bearer $token"
+                        val query = "track:\"${cleanSearchTerm(anchorTrack.title)}\" artist:\"${cleanSearchTerm(anchorTrack.artist)}\""
+                        val seedResponse = spotifyApiService.searchTrack(
+                            token = bearer,
+                            query = query,
+                            limit = 1
+                        )
+                        val seedTrack = seedResponse.body()?.tracks?.items?.firstOrNull()
+                        val seedArtistId = seedTrack?.artists?.firstOrNull()?.id
+                            ?: spotifyApiService
+                                .searchArtist(token = bearer, query = cleanSearchTerm(anchorTrack.artist), limit = 1)
+                                .body()?.artists?.items?.firstOrNull()?.id
 
-                val seedTrack = seedResponse.body()?.tracks?.items?.firstOrNull()
-                val seedArtistId = seedTrack?.artists?.firstOrNull()?.id
-                    ?: spotifyApiService
-                        .searchArtist(token = bearer, query = cleanSearchTerm(anchorTrack.artist), limit = 1)
-                        .body()?.artists?.items?.firstOrNull()?.id
+                        val recs = spotifyApiService.getRecommendations(
+                            bearerToken = bearer,
+                            seedTracks = seedTrack?.id,
+                            seedArtists = if (seedTrack == null) seedArtistId else null,
+                            limit = (limit * 2).coerceAtMost(50)
+                        ).body()?.tracks.orEmpty()
 
-                val recommendationsResponse = spotifyApiService.getRecommendations(
-                    bearerToken = bearer,
-                    seedTracks = seedTrack?.id,
-                    seedArtists = if (seedTrack == null) seedArtistId else null,
-                    limit = (limit * 2).coerceAtMost(50)
-                )
-                spotifyCandidates += recommendationsResponse.body()?.tracks.orEmpty()
-
-                if (spotifyCandidates.isEmpty() && seedArtistId != null) {
-                    spotifyCandidates += spotifyApiService
-                        .getArtistTopTracks(bearerToken = bearer, artistId = seedArtistId)
-                        .body()?.tracks
-                        .orEmpty()
-                }
+                        if (recs.isNotEmpty() || seedArtistId == null) {
+                            recs
+                        } else {
+                            spotifyApiService
+                                .getArtistTopTracks(bearerToken = bearer, artistId = seedArtistId)
+                                .body()?.tracks.orEmpty()
+                        }
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        Log.w("MediaRepo", "Infinite Play Spotify fetch failed: ${e.message}")
+                        emptyList()
+                    }
+                }.orEmpty()
             }
-        } catch (e: Exception) {
-            if (e is CancellationException) throw e
-            Log.w("MediaRepo", "Infinite Play Spotify fetch failed: ${e.message}")
-        }
 
-        val mappedSpotify = spotifyCandidates
-            .mapNotNull { trackLookup[recommendationKey(it.name, it.artists.firstOrNull()?.name.orEmpty())] }
-            .filterNot { it.id == anchorTrack.id }
-            .distinctBy { it.id }
-
-        if (mappedSpotify.isNotEmpty()) {
-            return@withContext mappedSpotify.take(limit)
-        }
-
-        val deezerMapped = try {
-            deezerRepository.findArtistTopTracksByName(
-                artistName = ArtistUtils.getBaseArtist(anchorTrack.artist),
-                limit = (limit * 2).coerceAtMost(30)
-            ).mapNotNull { candidate ->
-                trackLookup[recommendationKey(candidate.title, candidate.artist?.name.orEmpty())]
+            val deezerDeferred = this.async {
+                kotlinx.coroutines.withTimeoutOrNull(2_500L) {
+                    try {
+                        deezerRepository.findArtistTopTracksByName(
+                            artistName = baseArtist,
+                            limit = (limit * 2).coerceAtMost(30)
+                        )
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        Log.w("MediaRepo", "Infinite Play Deezer fetch failed: ${e.message}")
+                        emptyList()
+                    }
+                }.orEmpty()
             }
-                .filterNot { it.id == anchorTrack.id }
-                .distinctBy { it.id }
-        } catch (e: Exception) {
-            if (e is CancellationException) throw e
-            Log.w("MediaRepo", "Infinite Play Deezer fetch failed: ${e.message}")
-            emptyList()
+
+            val lastFmDeferred = this.async {
+                kotlinx.coroutines.withTimeoutOrNull(2_500L) {
+                    try {
+                        lastFmApi.getSimilarTracks(
+                            trackName = cleanSearchTerm(anchorTrack.title),
+                            artistName = baseArtist,
+                            limit = (limit * 3).coerceAtMost(100)
+                        ).body()?.similarTracks?.track.orEmpty()
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        Log.w("MediaRepo", "Infinite Play Last.fm fetch failed: ${e.message}")
+                        emptyList()
+                    }
+                }.orEmpty()
+            }
+
+            spotifyDeferred.await().forEach { item ->
+                trackLookup[recommendationKey(item.name, item.artists.firstOrNull()?.name.orEmpty())]
+                    ?.let { boostScore(it.id, 1.0) }
+            }
+            deezerDeferred.await().forEach { item ->
+                trackLookup[recommendationKey(item.title, item.artist?.name.orEmpty())]
+                    ?.let { boostScore(it.id, 0.75) }
+            }
+            lastFmDeferred.await().forEach { item ->
+                trackLookup[recommendationKey(item.name.orEmpty(), item.artist?.name.orEmpty())]
+                    ?.let { boostScore(it.id, 0.85) }
+            }
         }
 
-        if (deezerMapped.isNotEmpty()) {
-            return@withContext deezerMapped.take(limit)
-        }
-
-        val lastFmMapped = try {
-            lastFmApi.getSimilarTracks(
-                trackName = cleanSearchTerm(anchorTrack.title),
-                artistName = ArtistUtils.getBaseArtist(anchorTrack.artist),
-                limit = (limit * 3).coerceAtMost(100)
-            ).body()?.similarTracks?.track.orEmpty()
-                .mapNotNull { similar ->
-                    trackLookup[recommendationKey(similar.name.orEmpty(), similar.artist?.name.orEmpty())]
+        val artistGenres = try {
+            tigerDao.getAllArtistCache().firstOrNull().orEmpty()
+                .associate { entry ->
+                    com.tigerplayer.engine.playback.RecommendationRanker.normalizeArtistKey(entry.artistName) to
+                        com.tigerplayer.engine.playback.RecommendationRanker.parseGenreSet(entry.genres)
                 }
-                .filterNot { it.id == anchorTrack.id }
-                .distinctBy { it.id }
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
-            if (e is CancellationException) throw e
-            Log.w("MediaRepo", "Infinite Play Last.fm fetch failed: ${e.message}")
-            emptyList()
+            emptyMap()
         }
 
-        if (lastFmMapped.isNotEmpty()) {
-            lastFmMapped.take(limit)
-        } else {
-            // Final fallback: random nearby local catalog from same artist family.
-            localTracks
+        val recentCutoffMs = System.currentTimeMillis() - (6L * 60L * 60L * 1000L)
+        val recentlyPlayedIds = try {
+            tigerDao.getAllHistorySync()
                 .asSequence()
-                .filterNot { it.id == anchorTrack.id }
-                .filter { ArtistUtils.getBaseArtist(it.artist).equals(ArtistUtils.getBaseArtist(anchorTrack.artist), ignoreCase = true) }
-                .shuffled()
-                .take(limit)
-                .toList()
+                .filter { it.timestamp >= recentCutoffMs }
+                .map { it.trackId }
+                .toHashSet()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            emptySet()
         }
+
+        val daylistTrackIds = try {
+            val hour = java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY)
+            val segment = when (hour) {
+                in 5..11 -> "MORNING"
+                in 12..17 -> "AFTERNOON"
+                in 18..22 -> "EVENING"
+                else -> "NIGHT"
+            }
+            val sinceMillis = System.currentTimeMillis() - (30L * 24L * 60L * 60L * 1000L)
+            tigerDao.getNeonDaylistTracks(segment, sinceMillis, limit * 3)
+                .firstOrNull().orEmpty()
+                .mapTo(HashSet()) { it.id }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            emptySet()
+        }
+
+        val context = com.tigerplayer.engine.playback.RadioSeedContext(
+            seedTracks = effectiveSeeds,
+            excludedTrackIds = excludedIds,
+            recentlyPlayedIds = recentlyPlayedIds,
+            sessionSkippedIds = sessionSkippedIds,
+            artistGenres = artistGenres,
+            daylistTrackIds = daylistTrackIds,
+            onlineScores = onlineScores
+        )
+
+        com.tigerplayer.engine.playback.RecommendationRanker.rank(
+            candidates = localTracks,
+            context = context,
+            limit = limit
+        )
     }
 
     private fun recommendationKey(title: String, artist: String): String {
