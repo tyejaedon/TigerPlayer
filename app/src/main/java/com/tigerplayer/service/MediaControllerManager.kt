@@ -198,6 +198,11 @@ class MediaControllerManager @Inject constructor(
     @Volatile private var audioReactiveHapticsEnabled = false
     @Volatile private var resumeOnBluetoothConnect = true
     @Volatile private var resumeOnWiredHeadsetConnect = false
+    private val _infinitePlayEnabled = MutableStateFlow(true)
+    val infinitePlayEnabled: StateFlow<Boolean> = _infinitePlayEnabled.asStateFlow()
+    private val sessionSkippedIds = LinkedHashSet<String>()
+    private var previousPlayingMediaId: String? = null
+    private var previousPlayingDurationMs: Long = 0L
 
 
 
@@ -233,7 +238,7 @@ class MediaControllerManager @Inject constructor(
         }
     }
 
-    private val infiniteLookAhead = 1
+    private val infiniteLookAhead = 2
     private val infiniteBatchSize = 12
 
     @Volatile private var isReleased = false
@@ -326,6 +331,10 @@ class MediaControllerManager @Inject constructor(
                 audioReactiveHapticsEnabled = settings.audioReactiveHaptics
                 resumeOnBluetoothConnect = settings.resumeOnBluetoothConnect
                 resumeOnWiredHeadsetConnect = settings.resumeOnWiredHeadsetConnect
+                _infinitePlayEnabled.value = settings.infinitePlayEnabled
+                if (!settings.infinitePlayEnabled) {
+                    infinitePlayJob?.cancel()
+                }
                 setVolume(settings.coverScreenVolume)
 
                 if (!flowStateEnabled) {
@@ -618,6 +627,26 @@ class MediaControllerManager @Inject constructor(
             }
 
             override fun onMediaItemTransition(item: MediaItem?, reason: Int) {
+                val previousMediaId = previousPlayingMediaId
+                val previousDurationMs = previousPlayingDurationMs
+                val previousPositionMs = _currentPosition.value
+
+                if (reason == Player.MEDIA_ITEM_TRANSITION_REASON_SEEK &&
+                    previousMediaId != null &&
+                    previousMediaId != item?.mediaId &&
+                    previousDurationMs >= 30_000L &&
+                    previousPositionMs < com.tigerplayer.engine.playback.RecommendationRanker.EARLY_SKIP_THRESHOLD_MS
+                ) {
+                    sessionSkippedIds.add(previousMediaId)
+                    while (sessionSkippedIds.size > 50) {
+                        val first = sessionSkippedIds.firstOrNull() ?: break
+                        sessionSkippedIds.remove(first)
+                    }
+                }
+                previousPlayingMediaId = item?.mediaId
+                previousPlayingDurationMs = item?.mediaMetadata?.extras
+                    ?.getLong(META_DURATION_MS, 0L) ?: 0L
+
                 updateCurrentQueuePointer(controller)
                 _currentPosition.value = 0L
                 maybeEmitTransitionHaptic()
@@ -664,41 +693,70 @@ class MediaControllerManager @Inject constructor(
         })
     }
 
-    private fun maybeScheduleInfinitePlay(anchorId: String?) {
+    private fun maybeScheduleInfinitePlay(anchorId: String?, forceRefresh: Boolean = false) {
+        if (!_infinitePlayEnabled.value) return
+        if (sleepTimerController.state.value.mode == SleepTimerMode.END_OF_QUEUE) return
+
         val controller = mediaController ?: return
+        if (controller.repeatMode != Player.REPEAT_MODE_OFF) return
+
         val currentIndex = controller.currentMediaItemIndex
         if (currentIndex < 0 || controller.mediaItemCount == 0) return
 
         val remaining = (controller.mediaItemCount - currentIndex - 1).coerceAtLeast(0)
-        if (remaining > infiniteLookAhead) return
+        if (!forceRefresh && remaining > infiniteLookAhead) return
 
         val resolvedAnchorId = anchorId ?: controller.currentMediaItem?.mediaId ?: return
-        if (infinitePlayJob?.isActive == true && resolvedAnchorId == lastInfiniteAnchorId) return
+        if (!forceRefresh && infinitePlayJob?.isActive == true && resolvedAnchorId == lastInfiniteAnchorId) return
         lastInfiniteAnchorId = resolvedAnchorId
+
+        val queueSnapshotTracks = (0 until controller.mediaItemCount)
+            .map { mediaItemToAudioTrack(controller.getMediaItemAt(it)) }
+        val existingQueueIds = queueSnapshotTracks.mapTo(HashSet()) { it.id }
+        val fallbackAnchorTrack = queueSnapshotTracks.getOrNull(currentIndex)
+        val skippedSnapshot = HashSet(sessionSkippedIds)
 
         infinitePlayJob?.cancel()
         infinitePlayJob = managerScope.launch(Dispatchers.IO) {
-            val currentTrack = audioRepository
+            val catalogSnapshot = audioRepository
                 .getCachedLocalTracks()
                 .firstOrNull()
                 .orEmpty()
-                .firstOrNull { it.id == resolvedAnchorId }
+
+            val currentTrack = catalogSnapshot.firstOrNull { it.id == resolvedAnchorId }
+                ?: fallbackAnchorTrack
                 ?: return@launch
 
-            val recommendations = mediaDataRepository
-                .getInfinitePlayRecommendations(currentTrack, infiniteBatchSize)
+            val seedTracks = com.tigerplayer.engine.playback.RecommendationRanker.selectSeedTracks(
+                queue = queueSnapshotTracks,
+                currentIndex = currentIndex,
+                maxSeeds = 3
+            )
+
+            val recommendations = mediaDataRepository.getInfinitePlayRecommendations(
+                anchorTrack = currentTrack,
+                limit = infiniteBatchSize,
+                seedTracks = seedTracks,
+                catalogSnapshot = catalogSnapshot,
+                excludedIds = existingQueueIds,
+                sessionSkippedIds = skippedSnapshot
+            )
 
             if (recommendations.isEmpty()) return@launch
 
             withContext(Dispatchers.Main) {
+                if (!_infinitePlayEnabled.value) return@withContext
+                if (sleepTimerController.state.value.mode == SleepTimerMode.END_OF_QUEUE) return@withContext
                 val activeController = mediaController ?: return@withContext
-                val existingIds = (0 until activeController.mediaItemCount)
+                if (activeController.repeatMode != Player.REPEAT_MODE_OFF) return@withContext
+
+                val liveIds = (0 until activeController.mediaItemCount)
                     .map { activeController.getMediaItemAt(it).mediaId }
                     .toHashSet()
 
                 val newItems = recommendations
-                    .filterNot { existingIds.contains(it.id) }
-                    .map { createMediaItem(it) }
+                    .filterNot { liveIds.contains(it.id) }
+                    .map { createMediaItem(it.copy(isAutoQueued = true)) }
 
                 if (newItems.isNotEmpty()) {
                     activeController.addMediaItems(newItems)
@@ -1149,6 +1207,94 @@ class MediaControllerManager @Inject constructor(
             updateCurrentQueuePointer(controller)
             _mediaControllerState.tryEmit(Unit)
             saveCurrentState()
+        }
+    }
+
+    /**
+     * Promotes an auto-queued item at [index] into the user-owned queue by clearing
+     * [META_IS_AUTO_QUEUED] and moving it immediately before any remaining autoplay tail.
+     */
+    fun promoteAutoQueuedItem(index: Int) {
+        withActiveController(supersededByPlaylistReplace = true) { controller ->
+            if (index !in 0 until controller.mediaItemCount) return@withActiveController
+            val existingItem = controller.getMediaItemAt(index)
+            val isAutoQueued = existingItem.mediaMetadata.extras
+                ?.getBoolean(META_IS_AUTO_QUEUED, false) == true
+            if (!isAutoQueued) return@withActiveController
+
+            val promotedTrack = mediaItemToAudioTrack(existingItem).copy(isAutoQueued = false)
+            val promotedItem = createMediaItem(promotedTrack)
+
+            val flags = List(controller.mediaItemCount) { idx ->
+                controller.getMediaItemAt(idx).mediaMetadata.extras
+                    ?.getBoolean(META_IS_AUTO_QUEUED, false) == true
+            }
+            val targetIndex = com.tigerplayer.engine.playback.PlaybackQueuePolicy
+                .findUserQueueInsertIndex(flags, controller.currentMediaItemIndex)
+
+            controller.replaceMediaItem(index, promotedItem)
+            if (index > targetIndex) {
+                controller.moveMediaItem(index, targetIndex)
+            }
+            updateCurrentQueuePointer(controller)
+            _mediaControllerState.tryEmit(Unit)
+            saveCurrentState()
+        }
+    }
+
+    /** Removes all upcoming auto-queued recommendation items without touching user-queued items. */
+    fun clearAutoplay() {
+        infinitePlayJob?.cancel()
+        withActiveController(supersededByPlaylistReplace = true) { controller ->
+            val currentIndex = controller.currentMediaItemIndex
+            var removedAny = false
+            for (index in (controller.mediaItemCount - 1) downTo (currentIndex + 1).coerceAtLeast(0)) {
+                val isAuto = controller.getMediaItemAt(index).mediaMetadata.extras
+                    ?.getBoolean(META_IS_AUTO_QUEUED, false) == true
+                if (isAuto) {
+                    controller.removeMediaItem(index)
+                    removedAny = true
+                }
+            }
+            if (removedAny) {
+                updateCurrentQueuePointer(controller)
+                _mediaControllerState.tryEmit(Unit)
+                saveCurrentState()
+            }
+        }
+    }
+
+    /** Clears existing upcoming autoplay items and regenerates recommendations from current seeds. */
+    fun refreshAutoplay() {
+        infinitePlayJob?.cancel()
+        withActiveController(supersededByPlaylistReplace = true) { controller ->
+            val currentIndex = controller.currentMediaItemIndex
+            for (index in (controller.mediaItemCount - 1) downTo (currentIndex + 1).coerceAtLeast(0)) {
+                val isAuto = controller.getMediaItemAt(index).mediaMetadata.extras
+                    ?.getBoolean(META_IS_AUTO_QUEUED, false) == true
+                if (isAuto) {
+                    controller.removeMediaItem(index)
+                }
+            }
+            updateCurrentQueuePointer(controller)
+            _mediaControllerState.tryEmit(Unit)
+            saveCurrentState()
+            if (_infinitePlayEnabled.value) {
+                maybeScheduleInfinitePlay(controller.currentMediaItem?.mediaId, forceRefresh = true)
+            }
+        }
+    }
+
+    /** Toggles Autoplay Radio and persists the choice in [SettingsDataStore]. */
+    fun setInfinitePlayEnabled(enabled: Boolean) {
+        _infinitePlayEnabled.value = enabled
+        managerScope.launch {
+            settingsDataStore.setInfinitePlayEnabled(enabled)
+        }
+        if (!enabled) {
+            infinitePlayJob?.cancel()
+        } else {
+            maybeScheduleInfinitePlay(mediaController?.currentMediaItem?.mediaId)
         }
     }
 

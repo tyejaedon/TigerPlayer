@@ -27,6 +27,7 @@ internal class FftSpectralAnalyzer(
         (0.5f - 0.5f * cos((2f * PI.toFloat() * index) / (windowSize - 1).coerceAtLeast(1))).coerceIn(0f, 1f)
     }
     private val fftBuffer = FloatArray(windowSize)
+    private val magnitudes = FloatArray(windowSize / 2 + 1)
     private val fft = FloatFFT_1D(windowSize.toLong())
     private val latestBandEnergies = FloatArray(6)
     private val bandStartBins = IntArray(6)
@@ -78,11 +79,12 @@ internal class FftSpectralAnalyzer(
     }
 
     /**
-     * Retrieves copy of current 6-band logarithmic energy array.
+     * Retrieves the pre-allocated 6-band logarithmic energy array without copying.
+     * Callers on the audio thread must treat the returned array as read-only.
      *
      * @return 6-element [FloatArray].
      */
-    fun getLatestBandEnergies(): FloatArray = latestBandEnergies.copyOf()
+    fun getLatestBandEnergies(): FloatArray = latestBandEnergies
 
     /**
      * Resets frame buffers and clears FFT output energies.
@@ -91,6 +93,7 @@ internal class FftSpectralAnalyzer(
         writeIndex = 0
         frameBuffer.fill(0f)
         fftBuffer.fill(0f)
+        magnitudes.fill(0f)
         latestBandEnergies.fill(0f)
     }
 
@@ -106,7 +109,6 @@ internal class FftSpectralAnalyzer(
         fft.realForward(fftBuffer)
 
         val half = windowSize / 2
-        val magnitudes = FloatArray(half + 1)
         magnitudes[0] = abs(fftBuffer[0])
         for (bin in 1 until half) {
             val real = fftBuffer[2 * bin]

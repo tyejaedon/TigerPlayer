@@ -497,6 +497,34 @@ fun CoverScreenLibraryMenu(
                     onPlayAll = playerViewModel::playAll,
                     currentTrackId = playerState.currentTrack?.id,
                     isPlaying = playerState.isPlaying,
+                    onPlayTrackAtIndex = playerViewModel::playTrackFromAlbum,
+                    onPlayNextAlbum = { tracksToQueue ->
+                        val queueable = tracksToQueue.filterNot { it.id.startsWith("spotify:") }
+                        if (queueable.isNotEmpty()) {
+                            playerViewModel.playNextBatch(queueable)
+                            android.widget.Toast.makeText(context, "Playing ${queueable.size} tracks next", android.widget.Toast.LENGTH_SHORT).show()
+                        } else {
+                            android.widget.Toast.makeText(context, "Spotify albums cannot be queued", android.widget.Toast.LENGTH_SHORT).show()
+                        }
+                    },
+                    onAddAlbumToQueue = { tracksToQueue ->
+                        val queueable = tracksToQueue.filterNot { it.id.startsWith("spotify:") }
+                        if (queueable.isNotEmpty()) {
+                            playerViewModel.addBatchToQueue(queueable)
+                            android.widget.Toast.makeText(context, "Queued ${queueable.size} tracks", android.widget.Toast.LENGTH_SHORT).show()
+                        } else {
+                            android.widget.Toast.makeText(context, "Spotify albums cannot be queued", android.widget.Toast.LENGTH_SHORT).show()
+                        }
+                    },
+                    onShuffleToQueue = { tracksToQueue ->
+                        val queueable = tracksToQueue.filterNot { it.id.startsWith("spotify:") }
+                        if (queueable.isNotEmpty()) {
+                            playerViewModel.addBatchToQueue(queueable.shuffled())
+                            android.widget.Toast.makeText(context, "Queued ${queueable.size} shuffled tracks", android.widget.Toast.LENGTH_SHORT).show()
+                        } else {
+                            android.widget.Toast.makeText(context, "Spotify albums cannot be queued", android.widget.Toast.LENGTH_SHORT).show()
+                        }
+                    },
                     onShufflePlay = { tracksToPlay ->
                         if (tracksToPlay.isNotEmpty()) {
                             val shuffled = tracksToPlay.shuffled()
@@ -780,7 +808,57 @@ fun CoverScreenLibraryMenu(
                             CoverScreenLibraryTab.ALBUMS -> AlbumPicker(
                                 albums = filteredLocalAlbums,
                                 state = albumGridState,
-                                onAlbumSelected = { selectedAlbum = it }
+                                onAlbumSelected = { selectedAlbum = it },
+                                onPlayAlbums = { selected ->
+                                    val byKey = playerState.allTracks.groupBy {
+                                        com.tigerplayer.engine.playback.PlaybackQueuePolicy.normalizeAlbumKey(it.album)
+                                    }
+                                    val ordered = com.tigerplayer.engine.playback.PlaybackQueuePolicy.resolveOrderedAlbumTracks(
+                                        selectedKeys = selected.map {
+                                            com.tigerplayer.engine.playback.PlaybackQueuePolicy.normalizeAlbumKey(it.name)
+                                        },
+                                        tracksByAlbumKey = byKey
+                                    )
+                                    if (ordered.isNotEmpty()) {
+                                        playerViewModel.setPlaylistAndPlay(ordered, 0)
+                                    } else {
+                                        android.widget.Toast.makeText(context, "Spotify albums cannot be queued", android.widget.Toast.LENGTH_SHORT).show()
+                                    }
+                                },
+                                onPlayAlbumsNext = { selected ->
+                                    val byKey = playerState.allTracks.groupBy {
+                                        com.tigerplayer.engine.playback.PlaybackQueuePolicy.normalizeAlbumKey(it.album)
+                                    }
+                                    val ordered = com.tigerplayer.engine.playback.PlaybackQueuePolicy.resolveOrderedAlbumTracks(
+                                        selectedKeys = selected.map {
+                                            com.tigerplayer.engine.playback.PlaybackQueuePolicy.normalizeAlbumKey(it.name)
+                                        },
+                                        tracksByAlbumKey = byKey
+                                    )
+                                    if (ordered.isNotEmpty()) {
+                                        playerViewModel.playNextBatch(ordered)
+                                        android.widget.Toast.makeText(context, "Playing ${ordered.size} tracks next", android.widget.Toast.LENGTH_SHORT).show()
+                                    } else {
+                                        android.widget.Toast.makeText(context, "Spotify albums cannot be queued", android.widget.Toast.LENGTH_SHORT).show()
+                                    }
+                                },
+                                onQueueAlbums = { selected ->
+                                    val byKey = playerState.allTracks.groupBy {
+                                        com.tigerplayer.engine.playback.PlaybackQueuePolicy.normalizeAlbumKey(it.album)
+                                    }
+                                    val ordered = com.tigerplayer.engine.playback.PlaybackQueuePolicy.resolveOrderedAlbumTracks(
+                                        selectedKeys = selected.map {
+                                            com.tigerplayer.engine.playback.PlaybackQueuePolicy.normalizeAlbumKey(it.name)
+                                        },
+                                        tracksByAlbumKey = byKey
+                                    )
+                                    if (ordered.isNotEmpty()) {
+                                        playerViewModel.addBatchToQueue(ordered)
+                                        android.widget.Toast.makeText(context, "Queued ${ordered.size} tracks", android.widget.Toast.LENGTH_SHORT).show()
+                                    } else {
+                                        android.widget.Toast.makeText(context, "Spotify albums cannot be queued", android.widget.Toast.LENGTH_SHORT).show()
+                                    }
+                                }
                             )
 
                             CoverScreenLibraryTab.SONGS -> SongPicker(

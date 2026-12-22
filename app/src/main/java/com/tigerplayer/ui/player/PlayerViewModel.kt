@@ -102,7 +102,8 @@ data class PlayerUiState(
     val audioReactiveFrame: AudioReactiveFrame = AudioReactiveFrame(),
     val mainViewState: MainViewState = MainViewState.ARTWORK,
     val connectedBluetoothDevice: BluetoothDeviceInfo = BluetoothDeviceInfo(),
-    val spotifyReauthRequired: Boolean = false
+    val spotifyReauthRequired: Boolean = false,
+    val queueAlbumFromSelectedTrack: Boolean = true
 )
 
 /**
@@ -326,7 +327,10 @@ class PlayerViewModel @Inject constructor(
                 fluidRenderer.setSensitivity(settings.visualizerSensitivity)
                 fluidRenderer.setPaletteMode(settings.visualizerPaletteMode)
                 _uiState.update { state ->
-                    state.copy(waveformSensitivity = settings.waveformSensitivity)
+                    state.copy(
+                        waveformSensitivity = settings.waveformSensitivity,
+                        queueAlbumFromSelectedTrack = settings.queueAlbumFromSelectedTrack
+                    )
                 }
             }
         }
@@ -465,6 +469,28 @@ class PlayerViewModel @Inject constructor(
         playbackStateManager.replaceCurrentAndPlay(track)
     }
 
+    /**
+     * Handles clicking track [selectedIndex] inside [albumTracks].
+     *
+     * When `queueAlbumFromSelectedTrack` is ON, replaces the queue with tracks `[selectedIndex..n-1]`.
+     * When OFF, replaces only the currently playing queue node in place while keeping surrounding
+     * queue items intact.
+     */
+    fun playTrackFromAlbum(albumTracks: List<AudioTrack>, selectedIndex: Int) {
+        if (albumTracks.isEmpty()) return
+        val safeIndex = selectedIndex.coerceIn(0, albumTracks.lastIndex)
+        if (_uiState.value.queueAlbumFromSelectedTrack) {
+            val slice = com.tigerplayer.engine.playback.PlaybackQueuePolicy.resolveAlbumQueueSlice(
+                albumTracks = albumTracks,
+                selectedIndex = safeIndex,
+                queueFromSelectedOnly = true
+            )
+            setPlaylistAndPlay(slice, 0)
+        } else {
+            replaceCurrentAndPlay(albumTracks[safeIndex])
+        }
+    }
+
     fun removeFromQueue(index: Int) {
         playbackStateManager.removeFromQueue(index)
     }
@@ -479,6 +505,24 @@ class PlayerViewModel @Inject constructor(
 
     fun playQueueItem(index: Int) {
         playbackStateManager.playQueueItem(index)
+    }
+
+    val infinitePlayEnabled: StateFlow<Boolean> = playbackStateManager.infinitePlayEnabled
+
+    fun promoteAutoQueuedItem(index: Int) {
+        playbackStateManager.promoteAutoQueuedItem(index)
+    }
+
+    fun clearAutoplay() {
+        playbackStateManager.clearAutoplay()
+    }
+
+    fun refreshAutoplay() {
+        playbackStateManager.refreshAutoplay()
+    }
+
+    fun setInfinitePlayEnabled(enabled: Boolean) {
+        playbackStateManager.setInfinitePlayEnabled(enabled)
     }
 
     fun setMainViewState(state: MainViewState) {

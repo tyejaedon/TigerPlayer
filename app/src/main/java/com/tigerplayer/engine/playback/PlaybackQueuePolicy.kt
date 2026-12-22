@@ -51,4 +51,92 @@ object PlaybackQueuePolicy {
             )
         )
     }
+
+    /**
+     * Resolves which album tracks to queue when the user clicks track [selectedIndex].
+     *
+     * When [queueFromSelectedOnly] is true, returns the slice from [selectedIndex] through the
+     * end of the album (`i..n-1`). When false, returns only the selected track so callers can
+     * replace the active queue node in place without disturbing surrounding queue items.
+     */
+    fun resolveAlbumQueueSlice(
+        albumTracks: List<AudioTrack>,
+        selectedIndex: Int,
+        queueFromSelectedOnly: Boolean
+    ): List<AudioTrack> {
+        if (albumTracks.isEmpty()) return emptyList()
+        val safeIndex = selectedIndex.coerceIn(0, albumTracks.lastIndex)
+        return if (queueFromSelectedOnly) {
+            albumTracks.subList(safeIndex, albumTracks.size)
+        } else {
+            listOf(albumTracks[safeIndex])
+        }
+    }
+
+    /** Normalizes an album name into a stable case-insensitive selection key. */
+    fun normalizeAlbumKey(albumName: String): String = albumName.trim().lowercase()
+
+    /**
+     * Toggles [key] in an ordered selection list without disturbing the relative order of
+     * remaining selected items.
+     */
+    fun toggleOrderedSelection(current: List<String>, key: String): List<String> {
+        return if (key in current) {
+            current.filterNot { it == key }
+        } else {
+            current + key
+        }
+    }
+
+    /**
+     * Flattens tracks from [selectedKeys] in exact user-selection order, sorting each album
+     * deterministically via [sortAlbumTracks], excluding remote-only Spotify tracks, and
+     * removing duplicate track IDs while keeping the first occurrence.
+     */
+    fun resolveOrderedAlbumTracks(
+        selectedKeys: List<String>,
+        tracksByAlbumKey: Map<String, List<AudioTrack>>
+    ): List<AudioTrack> {
+        if (selectedKeys.isEmpty()) return emptyList()
+        val seenIds = HashSet<String>()
+        val result = ArrayList<AudioTrack>()
+        for (key in selectedKeys) {
+            val albumTracks = tracksByAlbumKey[key].orEmpty()
+            for (track in sortAlbumTracks(albumTracks)) {
+                if (!track.id.startsWith("spotify:") && seenIds.add(track.id)) {
+                    result.add(track)
+                }
+            }
+        }
+        return result
+    }
+
+    /** Partition of upcoming queue tracks into user-owned items and the trailing autoplay block. */
+    data class QueuePartition(
+        val userUpcoming: List<AudioTrack>,
+        val autoQueuedUpcoming: List<AudioTrack>,
+        val autoplayStartOffset: Int
+    )
+
+    /**
+     * Splits [upcoming] tracks at the first auto-queued item.
+     *
+     * Returns [QueuePartition.autoplayStartOffset] = `-1` when no upcoming tracks are auto-queued.
+     */
+    fun partitionUpcomingQueue(upcoming: List<AudioTrack>): QueuePartition {
+        val boundaryIndex = upcoming.indexOfFirst { it.isAutoQueued }
+        return if (boundaryIndex < 0) {
+            QueuePartition(
+                userUpcoming = upcoming,
+                autoQueuedUpcoming = emptyList(),
+                autoplayStartOffset = -1
+            )
+        } else {
+            QueuePartition(
+                userUpcoming = upcoming.subList(0, boundaryIndex),
+                autoQueuedUpcoming = upcoming.subList(boundaryIndex, upcoming.size),
+                autoplayStartOffset = boundaryIndex
+            )
+        }
+    }
 }
