@@ -67,8 +67,16 @@ class QueueViewModel @Inject constructor(
 		mediaControllerManager.playNext(track)
 	}
 
+	fun playNextBatch(tracks: List<AudioTrack>) {
+		mediaControllerManager.playNextBatch(tracks)
+	}
+
 	fun addToQueue(track: AudioTrack) {
 		mediaControllerManager.addToQueue(track)
+	}
+
+	fun addBatchToQueue(tracks: List<AudioTrack>) {
+		mediaControllerManager.addBatchToQueue(tracks)
 	}
 
 	fun moveUpcomingItem(fromIndex: Int, toIndex: Int) {
