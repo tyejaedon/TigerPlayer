@@ -215,4 +215,50 @@ class PlaybackStateManagerTest {
         assertEquals(45_000L, manager.playbackState.value.currentPosition)
         verify(exactly = 1) { playbackEngine.seekTo(45_000L, any()) }
     }
+
+    @Test
+    fun `currentTrack isLiked updates reactively when audioRepository emits changes`() = runTest(dispatcher) {
+        val initialTrack = AudioTrack(
+            id = "track-1",
+            title = "Song",
+            artist = "Artist",
+            album = "Album",
+            uri = mockk(relaxed = true),
+            artworkUri = mockk(relaxed = true),
+            durationMs = 180_000L,
+            mimeType = "audio/mpeg",
+            isLocal = true,
+            isRemote = false,
+            isLiked = false
+        )
+        val queueFlow = MutableStateFlow(
+            MediaControllerManager.QueueSnapshot(tracks = listOf(initialTrack), currentIndex = 0)
+        )
+        val likeFlow = MutableStateFlow<Boolean?>(false)
+        every { playbackEngine.getQueueSnapshotFlow() } returns queueFlow
+        every { audioRepository.observeTrackLikeStatus("track-1") } returns likeFlow
+
+        val manager = createManager()
+        advanceUntilIdle()
+        assertEquals(false, manager.playbackState.value.currentTrack?.isLiked)
+
+        likeFlow.value = true
+        advanceUntilIdle()
+        assertEquals(true, manager.playbackState.value.currentTrack?.isLiked)
+
+        likeFlow.value = false
+        advanceUntilIdle()
+        assertEquals(false, manager.playbackState.value.currentTrack?.isLiked)
+    }
+
+    @Test
+    fun `notification like button uses distinct filled and outline icons and labels`() {
+        val (likedIcon, likedLabel) = com.tigerplayer.service.AudioPlayerService.resolveLikeButtonSpec(true)
+        val (unlikedIcon, unlikedLabel) = com.tigerplayer.service.AudioPlayerService.resolveLikeButtonSpec(false)
+
+        assertEquals(com.tigerplayer.R.drawable.ic_material_favorite_on, likedIcon)
+        assertEquals("Unlike", likedLabel)
+        assertEquals(com.tigerplayer.R.drawable.ic_material_favorite_off, unlikedIcon)
+        assertEquals("Like", unlikedLabel)
+    }
 }
