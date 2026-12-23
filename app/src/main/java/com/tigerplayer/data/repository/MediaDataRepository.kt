@@ -125,7 +125,10 @@ class MediaDataRepository @Inject constructor(
                                         response.body()?.artist
                                             ?.takeIf { isSameArtist(it.name, cleanArtist) }
                                     } else null
-                                } catch (e: Exception) { null }
+                                } catch (e: Exception) {
+                                    if (e is CancellationException) throw e
+                                    null
+                                }
                             }
 
                             val deezerDeferred = async {

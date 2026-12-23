@@ -242,6 +242,9 @@ class LastFmRepository(
         }
     }
 
+    @Deprecated(
+        message = "Use MediaDataRepository.getArtistDetails or MetadataEngine.observeArtistProfile so artist info stays backed by the single-source-of-truth Room cache."
+    )
     suspend fun fetchArtistProfile(artistName: String): ArtistDetails? = withContext(ioDispatcher) {
         try {
             val response = lastFmApi.getArtistInfo(artistName = artistName)
