@@ -95,7 +95,8 @@ class SettingsViewModel @Inject constructor(
     private val spotifyRepository: SpotifyRepository,
     private val navidromePrefs: NavidromePrefs,
     private val lastFmRepository: LastFmRepository? = null,
-    private val scrobbleEngine: ScrobbleEngine? = null
+    private val scrobbleEngine: ScrobbleEngine? = null,
+    private val apiHealthRepository: com.tigerplayer.data.repository.ApiHealthRepository? = null
 ) : ViewModel() {
 
 
@@ -121,8 +122,33 @@ class SettingsViewModel @Inject constructor(
     private val _storageEventMessage = MutableStateFlow<String?>(null)
     val storageEventMessage: StateFlow<String?> = _storageEventMessage.asStateFlow()
 
+    private val _apiStatuses = MutableStateFlow(
+        apiHealthRepository?.buildInitialStatuses().orEmpty()
+    )
+    val apiStatuses: StateFlow<List<com.tigerplayer.data.model.ApiEndpointStatus>> = _apiStatuses.asStateFlow()
+
+    private val _isCheckingApis = MutableStateFlow(false)
+    val isCheckingApis: StateFlow<Boolean> = _isCheckingApis.asStateFlow()
+
     init {
         refreshStorageBreakdown()
+    }
+
+    fun refreshApiHealth() {
+        val repo = apiHealthRepository ?: return
+        if (_isCheckingApis.value) return
+        viewModelScope.launch {
+            _isCheckingApis.value = true
+            _apiStatuses.value = _apiStatuses.value.map {
+                if (it.keyRequired && !it.isConfigured && it.id != "lastfm") it
+                else it.copy(healthState = com.tigerplayer.data.model.ApiHealthState.CHECKING, detail = "Probing...")
+            }
+            try {
+                _apiStatuses.value = repo.checkAllApis()
+            } finally {
+                _isCheckingApis.value = false
+            }
+        }
     }
 
     private val _libraryRescanState = MutableStateFlow(LibraryRescanState())

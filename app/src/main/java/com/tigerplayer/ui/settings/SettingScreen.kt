@@ -729,6 +729,8 @@ fun SettingsScreen(
             BackupRestoreSection(viewModel = viewModel, accent = accent)
 
             // --- STORAGE & CACHE MATRIX (issue #391) ---
+            ApiHealthSection(viewModel = viewModel, accent = accent)
+
             StorageSection(viewModel = viewModel, accent = accent)
 
             Spacer(modifier = Modifier.height(24.dp))
@@ -1116,6 +1118,103 @@ private fun HapticsDebugPanel(
 }
 
 @Composable
+private fun ApiHealthSection(viewModel: SettingsViewModel, accent: Color) {
+    val apiStatuses by viewModel.apiStatuses.collectAsStateWithLifecycle()
+    val isChecking by viewModel.isCheckingApis.collectAsStateWithLifecycle()
+
+    MatrixSection(title = "APIs & Health", icon = Icons.Rounded.CloudSync, accent = accent) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = "API STATUS & REACHABILITY",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = accent,
+                        fontWeight = FontWeight.Black,
+                        letterSpacing = 1.sp
+                    )
+                    Text(
+                        text = "${apiStatuses.count { it.isConfigured }} / ${apiStatuses.size} configured • keys never displayed",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                OutlinedButton(
+                    onClick = { viewModel.refreshApiHealth() },
+                    enabled = !isChecking,
+                    shape = RoundedCornerShape(10.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Refresh,
+                        contentDescription = "Check API Health",
+                        modifier = Modifier.size(16.dp)
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(if (isChecking) "CHECKING..." else "CHECK", fontWeight = FontWeight.Bold)
+                }
+            }
+
+            apiStatuses.forEach { api ->
+                val badgeColor = when (api.healthState) {
+                    com.tigerplayer.data.model.ApiHealthState.HEALTHY -> TigerToxicLime
+                    com.tigerplayer.data.model.ApiHealthState.DEGRADED -> TigerNeonOrange
+                    com.tigerplayer.data.model.ApiHealthState.UNCONFIGURED -> TigerNeonRed
+                    com.tigerplayer.data.model.ApiHealthState.UNREACHABLE -> TigerNeonRed
+                    com.tigerplayer.data.model.ApiHealthState.CHECKING -> TigerCyberCyan
+                    com.tigerplayer.data.model.ApiHealthState.UNKNOWN -> MaterialTheme.colorScheme.onSurfaceVariant
+                }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "${api.name}  •  ${api.category}",
+                            style = MaterialTheme.typography.bodyMedium,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Text(
+                            text = "${api.endpointHost}  •  ${api.detail}",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(8.dp))
+                            .background(badgeColor.copy(alpha = 0.16f))
+                            .padding(horizontal = 8.dp, vertical = 4.dp)
+                    ) {
+                        Text(
+                            text = api.healthState.label.uppercase(),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = badgeColor,
+                            fontWeight = FontWeight.Black,
+                            fontSize = 10.sp
+                        )
+                    }
+                }
+                HorizontalDivider(
+                    thickness = 0.5.dp,
+                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f)
+                )
+            }
+        }
+    }
+}
+
+@Composable
 private fun StorageSection(viewModel: SettingsViewModel, accent: Color) {
     val breakdown by viewModel.storageBreakdown.collectAsStateWithLifecycle()
     var showPurgeAllDialog by remember { mutableStateOf(false) }
@@ -1171,7 +1270,7 @@ private fun StorageSection(viewModel: SettingsViewModel, accent: Color) {
             // Category Breakdown Items
             StorageCategoryRow(
                 title = "Artwork & Thumbnails",
-                subtitle = "${breakdown.artwork.formattedSize} • ${breakdown.artwork.itemCount ?: 0} cached images",
+                subtitle = "${breakdown.artwork.formattedSize} • ${breakdown.artwork.itemCount ?: 0} cached files",
                 color = TigerCyberCyan,
                 onClear = if (breakdown.artwork.sizeBytes > 0) {
                     { viewModel.clearArtworkCache() }
@@ -1181,8 +1280,26 @@ private fun StorageSection(viewModel: SettingsViewModel, accent: Color) {
             HorizontalDivider(thickness = 0.5.dp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f))
 
             StorageCategoryRow(
-                title = "Synchronized Lyrics",
-                subtitle = "${breakdown.lyrics.formattedSize} • ${breakdown.lyrics.itemCount ?: 0} cached songs",
+                title = "HTTP & Temp Cache",
+                subtitle = "${breakdown.otherCache.formattedSize} • ${breakdown.otherCache.itemCount ?: 0} files",
+                color = TigerCyberCyan.copy(alpha = 0.72f),
+                onClear = null
+            )
+
+            HorizontalDivider(thickness = 0.5.dp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f))
+
+            StorageCategoryRow(
+                title = "External Cache",
+                subtitle = "${breakdown.externalCache.formattedSize} • ${breakdown.externalCache.itemCount ?: 0} files",
+                color = TigerCyberCyan.copy(alpha = 0.52f),
+                onClear = null
+            )
+
+            HorizontalDivider(thickness = 0.5.dp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f))
+
+            StorageCategoryRow(
+                title = "Synchronized Lyrics (~est.)",
+                subtitle = "${breakdown.lyrics.formattedSize} • ${breakdown.lyrics.itemCount ?: 0} DB rows",
                 color = TigerNeonOrange,
                 onClear = if ((breakdown.lyrics.itemCount ?: 0) > 0) {
                     { viewModel.clearLyricsCache() }
@@ -1192,8 +1309,8 @@ private fun StorageSection(viewModel: SettingsViewModel, accent: Color) {
             HorizontalDivider(thickness = 0.5.dp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f))
 
             StorageCategoryRow(
-                title = "Artist Biographies & Info",
-                subtitle = "${breakdown.artists.formattedSize} • ${breakdown.artists.itemCount ?: 0} artists",
+                title = "Artist Biographies (~est.)",
+                subtitle = "${breakdown.artists.formattedSize} • ${breakdown.artists.itemCount ?: 0} DB rows",
                 color = TigerSpectralViolet,
                 onClear = if ((breakdown.artists.itemCount ?: 0) > 0) {
                     { viewModel.clearArtistCache() }
@@ -1203,8 +1320,8 @@ private fun StorageSection(viewModel: SettingsViewModel, accent: Color) {
             HorizontalDivider(thickness = 0.5.dp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f))
 
             StorageCategoryRow(
-                title = "Waveform Peak Analysis",
-                subtitle = "${breakdown.waveforms.formattedSize} • ${breakdown.waveforms.itemCount ?: 0} tracks indexed",
+                title = "Waveform Peaks (~est.)",
+                subtitle = "${breakdown.waveforms.formattedSize} • ${breakdown.waveforms.itemCount ?: 0} DB rows",
                 color = TigerToxicLime,
                 onClear = if ((breakdown.waveforms.itemCount ?: 0) > 0) {
                     { viewModel.clearWaveformCache() }
@@ -1214,9 +1331,27 @@ private fun StorageSection(viewModel: SettingsViewModel, accent: Color) {
             HorizontalDivider(thickness = 0.5.dp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f))
 
             StorageCategoryRow(
-                title = "Core Database & Settings",
-                subtitle = "${breakdown.internalData.formattedSize} • Playlists & history",
-                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f),
+                title = "Room Database (Main)",
+                subtitle = "${breakdown.databaseMain.formattedSize} • Playlists, library & history",
+                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f),
+                onClear = null // Protected
+            )
+
+            HorizontalDivider(thickness = 0.5.dp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f))
+
+            StorageCategoryRow(
+                title = "DB Journal (WAL / SHM)",
+                subtitle = "${breakdown.databaseJournal.formattedSize} • Write-ahead log",
+                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.42f),
+                onClear = null // Protected
+            )
+
+            HorizontalDivider(thickness = 0.5.dp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f))
+
+            StorageCategoryRow(
+                title = "App Files & DataStore",
+                subtitle = "${breakdown.appFiles.formattedSize} • ${breakdown.appFiles.itemCount ?: 0} files",
+                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.35f),
                 onClear = null // Protected
             )
 

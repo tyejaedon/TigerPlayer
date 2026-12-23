@@ -1526,6 +1526,104 @@ fun CoverScreenSettingsView(
                     }
                 }
 
+                // SECTION 6A: APIS & HEALTH (Parity with SettingScreen)
+                item(key = "section_apis") {
+                    val apiStatuses by viewModel.apiStatuses.collectAsStateWithLifecycle()
+                    val isCheckingApis by viewModel.isCheckingApis.collectAsStateWithLifecycle()
+                    CoverSettingsCard(title = "APIs & Health", icon = Icons.Rounded.CloudSync, accent = accent) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 14.dp, vertical = 10.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = "${apiStatuses.count { it.isConfigured }} / ${apiStatuses.size} CONFIGURED",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = accent,
+                                        fontWeight = FontWeight.Black,
+                                        letterSpacing = 1.sp
+                                    )
+                                    Text(
+                                        text = "Secrets & keys are never displayed",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        fontSize = 11.sp
+                                    )
+                                }
+                                OutlinedButton(
+                                    onClick = { viewModel.refreshApiHealth() },
+                                    enabled = !isCheckingApis,
+                                    modifier = Modifier.defaultMinSize(minHeight = 40.dp),
+                                    shape = RoundedCornerShape(10.dp),
+                                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
+                                ) {
+                                    Text(
+                                        text = if (isCheckingApis) "CHECKING" else "CHECK",
+                                        fontSize = 10.sp,
+                                        fontWeight = FontWeight.Black
+                                    )
+                                }
+                            }
+
+                            apiStatuses.forEach { api ->
+                                val badgeColor = when (api.healthState) {
+                                    com.tigerplayer.data.model.ApiHealthState.HEALTHY -> TigerToxicLime
+                                    com.tigerplayer.data.model.ApiHealthState.DEGRADED -> TigerNeonOrange
+                                    com.tigerplayer.data.model.ApiHealthState.UNCONFIGURED,
+                                    com.tigerplayer.data.model.ApiHealthState.UNREACHABLE -> TigerNeonRed
+                                    com.tigerplayer.data.model.ApiHealthState.CHECKING -> TigerCyberCyan
+                                    com.tigerplayer.data.model.ApiHealthState.UNKNOWN -> MaterialTheme.colorScheme.onSurfaceVariant
+                                }
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.SpaceBetween
+                                ) {
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(
+                                            text = api.name,
+                                            style = MaterialTheme.typography.labelMedium,
+                                            fontWeight = FontWeight.Bold,
+                                            color = Color.White,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                        Text(
+                                            text = "${api.category} • ${api.detail}",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            fontSize = 10.sp,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
+                                    Spacer(modifier = Modifier.width(6.dp))
+                                    Box(
+                                        modifier = Modifier
+                                            .clip(RoundedCornerShape(8.dp))
+                                            .background(badgeColor.copy(alpha = 0.16f))
+                                            .padding(horizontal = 7.dp, vertical = 3.dp)
+                                    ) {
+                                        Text(
+                                            text = api.healthState.label.uppercase(),
+                                            color = badgeColor,
+                                            fontSize = 9.sp,
+                                            fontWeight = FontWeight.Black
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
                 // SECTION 6B: STORAGE & CACHE (Parity with SettingScreen)
                 item(key = "section_storage") {
                     CoverSettingsCard(title = "Storage & Cache", icon = Icons.Rounded.Storage, accent = accent) {
@@ -1554,12 +1652,15 @@ fun CoverScreenSettingsView(
                                         fontWeight = FontWeight.Black
                                     )
                                     Text(
-                                        text = "Temporary Cache: ${storageBreakdown.formattedTotalCacheSize}",
+                                        text = "Disk Cache: ${storageBreakdown.formattedTotalCacheSize}",
                                         style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
                                 }
-                                IconButton(onClick = { viewModel.refreshStorageBreakdown() }) {
+                                IconButton(
+                                    onClick = { viewModel.refreshStorageBreakdown() },
+                                    modifier = Modifier.defaultMinSize(minWidth = 44.dp, minHeight = 44.dp)
+                                ) {
                                     Icon(
                                         imageVector = Icons.Rounded.Refresh,
                                         contentDescription = "Refresh Storage",
@@ -1570,35 +1671,65 @@ fun CoverScreenSettingsView(
 
                             CoverStorageCategoryRow(
                                 title = "Artwork & Thumbnails",
-                                subtitle = "${storageBreakdown.artwork.formattedSize} • ${storageBreakdown.artwork.itemCount ?: 0} cached",
+                                subtitle = "${storageBreakdown.artwork.formattedSize} • ${storageBreakdown.artwork.itemCount ?: 0} files",
                                 color = TigerCyberCyan,
                                 onClear = if (storageBreakdown.artwork.sizeBytes > 0) {
                                     { viewModel.clearArtworkCache() }
                                 } else null
                             )
                             CoverStorageCategoryRow(
-                                title = "Synchronized Lyrics",
-                                subtitle = "${storageBreakdown.lyrics.formattedSize} • ${storageBreakdown.lyrics.itemCount ?: 0} songs",
+                                title = "HTTP & Temp Cache",
+                                subtitle = "${storageBreakdown.otherCache.formattedSize} • ${storageBreakdown.otherCache.itemCount ?: 0} files",
+                                color = TigerCyberCyan.copy(alpha = 0.72f),
+                                onClear = null
+                            )
+                            CoverStorageCategoryRow(
+                                title = "External Cache",
+                                subtitle = "${storageBreakdown.externalCache.formattedSize} • ${storageBreakdown.externalCache.itemCount ?: 0} files",
+                                color = TigerCyberCyan.copy(alpha = 0.52f),
+                                onClear = null
+                            )
+                            CoverStorageCategoryRow(
+                                title = "Synchronized Lyrics (~est.)",
+                                subtitle = "${storageBreakdown.lyrics.formattedSize} • ${storageBreakdown.lyrics.itemCount ?: 0} rows",
                                 color = TigerNeonOrange,
                                 onClear = if ((storageBreakdown.lyrics.itemCount ?: 0) > 0) {
                                     { viewModel.clearLyricsCache() }
                                 } else null
                             )
                             CoverStorageCategoryRow(
-                                title = "Artist Biographies & Info",
-                                subtitle = "${storageBreakdown.artists.formattedSize} • ${storageBreakdown.artists.itemCount ?: 0} artists",
+                                title = "Artist Biographies (~est.)",
+                                subtitle = "${storageBreakdown.artists.formattedSize} • ${storageBreakdown.artists.itemCount ?: 0} rows",
                                 color = TigerSpectralViolet,
                                 onClear = if ((storageBreakdown.artists.itemCount ?: 0) > 0) {
                                     { viewModel.clearArtistCache() }
                                 } else null
                             )
                             CoverStorageCategoryRow(
-                                title = "Waveform Peak Analysis",
-                                subtitle = "${storageBreakdown.waveforms.formattedSize} • ${storageBreakdown.waveforms.itemCount ?: 0} tracks",
+                                title = "Waveform Peaks (~est.)",
+                                subtitle = "${storageBreakdown.waveforms.formattedSize} • ${storageBreakdown.waveforms.itemCount ?: 0} rows",
                                 color = TigerToxicLime,
                                 onClear = if ((storageBreakdown.waveforms.itemCount ?: 0) > 0) {
                                     { viewModel.clearWaveformCache() }
                                 } else null
+                            )
+                            CoverStorageCategoryRow(
+                                title = "Room Database (Main)",
+                                subtitle = "${storageBreakdown.databaseMain.formattedSize} • Playlists & history",
+                                color = Color.White.copy(alpha = 0.55f),
+                                onClear = null
+                            )
+                            CoverStorageCategoryRow(
+                                title = "DB Journal (WAL/SHM)",
+                                subtitle = "${storageBreakdown.databaseJournal.formattedSize} • Write-ahead log",
+                                color = Color.White.copy(alpha = 0.42f),
+                                onClear = null
+                            )
+                            CoverStorageCategoryRow(
+                                title = "App Files & DataStore",
+                                subtitle = "${storageBreakdown.appFiles.formattedSize} • ${storageBreakdown.appFiles.itemCount ?: 0} files",
+                                color = Color.White.copy(alpha = 0.35f),
+                                onClear = null
                             )
 
                             OutlinedButton(

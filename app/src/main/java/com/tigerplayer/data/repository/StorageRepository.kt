@@ -49,17 +49,23 @@ class StorageRepository @Inject constructor(
         val waveformBytes = waveformCount * 1_500L
 
         val internalCacheBytes = getDirectorySize(cacheDir)
+        val internalCacheFileCount = getFileCount(cacheDir)
+        val otherCacheBytes = (internalCacheBytes - artworkBytes).coerceAtLeast(0L)
+        val otherCacheCount = (internalCacheFileCount - artworkCount).coerceAtLeast(0)
         val externalCacheBytes = getDirectorySize(externalCacheDir)
+        val externalCacheCount = getFileCount(externalCacheDir)
         val totalCacheBytes = internalCacheBytes + externalCacheBytes
 
         val dbFile = context.getDatabasePath("tiger_database")
         val dbWalFile = context.getDatabasePath("tiger_database-wal")
         val dbShmFile = context.getDatabasePath("tiger_database-shm")
-        val dbBytes = (if (dbFile.exists()) dbFile.length() else 0L) +
-                (if (dbWalFile.exists()) dbWalFile.length() else 0L) +
-                (if (dbShmFile.exists()) dbShmFile.length() else 0L)
+        val dbMainBytes = if (dbFile.exists()) dbFile.length() else 0L
+        val dbJournalBytes = (if (dbWalFile.exists()) dbWalFile.length() else 0L) +
+            (if (dbShmFile.exists()) dbShmFile.length() else 0L)
+        val dbBytes = dbMainBytes + dbJournalBytes
 
         val filesBytes = getDirectorySize(filesDir)
+        val filesCount = getFileCount(filesDir)
         val coreDataBytes = dbBytes + filesBytes
 
         val totalAppBytes = totalCacheBytes + coreDataBytes
@@ -71,31 +77,71 @@ class StorageRepository @Inject constructor(
                 category = StorageCategory.ARTWORK,
                 sizeBytes = artworkBytes,
                 itemCount = artworkCount,
-                isPurgeable = true
+                isPurgeable = true,
+                isEstimated = false
+            ),
+            otherCache = StorageCategoryInfo(
+                category = StorageCategory.OTHER_CACHE,
+                sizeBytes = otherCacheBytes,
+                itemCount = otherCacheCount,
+                isPurgeable = true,
+                isEstimated = false
+            ),
+            externalCache = StorageCategoryInfo(
+                category = StorageCategory.EXTERNAL_CACHE,
+                sizeBytes = externalCacheBytes,
+                itemCount = externalCacheCount,
+                isPurgeable = true,
+                isEstimated = false
             ),
             lyrics = StorageCategoryInfo(
                 category = StorageCategory.LYRICS,
                 sizeBytes = lyricsBytes,
                 itemCount = lyricsCount,
-                isPurgeable = true
+                isPurgeable = true,
+                isEstimated = true
             ),
             artists = StorageCategoryInfo(
                 category = StorageCategory.ARTISTS,
                 sizeBytes = artistBytes,
                 itemCount = artistCount,
-                isPurgeable = true
+                isPurgeable = true,
+                isEstimated = true
             ),
             waveforms = StorageCategoryInfo(
                 category = StorageCategory.WAVEFORMS,
                 sizeBytes = waveformBytes,
                 itemCount = waveformCount,
-                isPurgeable = true
+                isPurgeable = true,
+                isEstimated = true
+            ),
+            databaseMain = StorageCategoryInfo(
+                category = StorageCategory.DATABASE_MAIN,
+                sizeBytes = dbMainBytes,
+                itemCount = null,
+                isPurgeable = false,
+                isEstimated = false
+            ),
+            databaseJournal = StorageCategoryInfo(
+                category = StorageCategory.DATABASE_JOURNAL,
+                sizeBytes = dbJournalBytes,
+                itemCount = null,
+                isPurgeable = false,
+                isEstimated = false
+            ),
+            appFiles = StorageCategoryInfo(
+                category = StorageCategory.APP_FILES,
+                sizeBytes = filesBytes,
+                itemCount = filesCount,
+                isPurgeable = false,
+                isEstimated = false
             ),
             internalData = StorageCategoryInfo(
                 category = StorageCategory.DATABASE_INTERNAL,
                 sizeBytes = coreDataBytes,
                 itemCount = null,
-                isPurgeable = false
+                isPurgeable = false,
+                isEstimated = false
             ),
             isCalculating = false
         )
