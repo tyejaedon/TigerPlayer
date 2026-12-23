@@ -64,9 +64,17 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
@@ -96,6 +104,7 @@ fun CoverScreenStatsView(
     val statsState by viewModel.detailedStatsState.collectAsState()
     val playerUiState by viewModel.uiState.collectAsState()
     val allTracks = playerUiState.allTracks
+    val haptic = LocalHapticFeedback.current
 
     val filters = remember {
         listOf(
@@ -178,7 +187,7 @@ fun CoverScreenStatsView(
         Column(modifier = Modifier.fillMaxSize()) {
             // Temporal Axis Filters
             LazyRow(
-                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 modifier = Modifier.fillMaxWidth()
             ) {
@@ -195,14 +204,22 @@ fun CoverScreenStatsView(
 
                     Box(
                         modifier = Modifier
+                            .defaultMinSize(minHeight = 40.dp)
                             .clip(CircleShape)
                             .background(bgColor)
+                            .testTag(CoverScreenTestTags.statsFilterChip(filter))
+                            .semantics {
+                                role = Role.Tab
+                                selected = isSelected
+                            }
                             .bounceClick {
+                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                 keyboardController?.hide()
                                 focusManager.clearFocus()
                                 viewModel.updateStatsFilter(filter)
                             }
-                            .padding(horizontal = 14.dp, vertical = 6.dp)
+                            .padding(horizontal = 16.dp, vertical = 8.dp),
+                        contentAlignment = Alignment.Center
                     ) {
                         Text(
                             text = filter.uppercase(Locale.ROOT),
