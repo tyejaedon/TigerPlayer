@@ -34,41 +34,51 @@ configure<ApplicationExtension> {
         val resolvedVersionName = project.findProperty("VERSION_NAME")?.toString()
             ?: System.getenv("BETA_VERSION_NAME")
             ?: System.getenv("VERSION_NAME")
-            ?: "2.1.9"
+            ?: "2.9.2"
 
-        // SemVer multiplier formula: MAJOR * 1_000_000 + MINOR * 10_000 + PATCH * 100 + BUILD_INDEX
-        // For stable production releases, BUILD_INDEX defaults to 99 so it supersedes candidate betas (1..98).
-        // v2.9.1 shipped with versionCode 2090199, so 2.2.0-beta.24+ shifts to 2090200 + betaNum (< 2090299)
-        // and the stable floor moves to 2090299 so both beta.24+ and v2.2.0+ supersede v2.9.1 on-device.
+        // Unified monotonic SemVer versionCode scheme (issue #551):
+        // - Historical exceptions preserved:
+        //   * 2.9.1 -> 2090199
+        //   * 2.2.0-beta.20..23 -> 2020011 + betaNum
+        //   * 2.2.0-beta.24..98 -> 2090200 + betaNum (< 2090299)
+        //   * 2.2.0 stable -> 2090299
+        // - 2.9.x (patch >= 2) shifts patch by +1 to avoid colliding with 2090200..2090299.
+        // - Build slots: 01..89 beta, 90 stable (.0), 91..99 hotfixes (.1..9).
         fun calculateVersionCode(vName: String): Int {
-            val semverRegex = Regex("""^(\d+)\.(\d+)\.(\d+)(?:\.(\d+))?(?:-beta\.?(\d+))?""")
-            val match = semverRegex.find(vName)
-            val hotfix = match?.groupValues?.getOrNull(4)?.takeIf { it.isNotEmpty() }?.toInt() ?: 0
-            val computed = if (match != null) {
-                val major = match.groupValues[1].toInt()
-                val minor = match.groupValues[2].toInt()
-                val patch = match.groupValues[3].toInt()
-                val betaNum = match.groupValues[5].takeIf { it.isNotEmpty() }?.toInt()
-                if (major == 2 && minor == 2 && patch == 0 && betaNum != null && betaNum >= 24) {
-                    val shifted = 2_090_200 + betaNum
-                    require(shifted < 2_090_299) {
-                        "Beta versionCode $shifted collides with v2.2.0 stable floor (2090299)."
-                    }
-                    shifted
-                } else if (major == 2 && minor == 2 && patch == 0 && betaNum != null && betaNum >= 20) {
-                    2_020_011 + betaNum
-                } else if (betaNum != null) {
-                    val base = major * 1_000_000 + minor * 10_000 + patch * 100 + betaNum + hotfix
-                    if (base <= 2_090_199) 2_090_200 + betaNum else base
-                } else {
-                    maxOf(major * 1_000_000 + minor * 10_000 + patch * 100 + 99 + hotfix, 2_090_299 + hotfix)
-                }
-            } else {
-                2_090_299
+            val normalized = vName.removePrefix("v")
+            val semverRegex = Regex("""^(\d+)\.(\d+)\.(\d+)(?:\.(\d+))?(?:-beta\.?(\d+))?$""")
+            val match = semverRegex.matchEntire(normalized)
+                ?: throw GradleException("Invalid versionName '$vName': expected MAJOR.MINOR.PATCH[.HOTFIX][-beta.N]")
+            val major = match.groupValues[1].toInt()
+            val minor = match.groupValues[2].toInt()
+            val patch = match.groupValues[3].toInt()
+            val hotfix = match.groupValues[4].takeIf { it.isNotEmpty() }?.toInt() ?: 0
+            val betaNum = match.groupValues[5].takeIf { it.isNotEmpty() }?.toInt()
+
+            if (major == 2 && minor == 9 && patch == 1 && hotfix == 0 && betaNum == null) {
+                return 2_090_199
             }
-            // Floor of 2090200 guarantees every new build supersedes v2.9.1 (2090199)
-            val historicalFloor = 2_090_200 + hotfix
-            return maxOf(computed, historicalFloor)
+            if (major == 2 && minor == 2 && patch == 0 && hotfix == 0 && betaNum != null) {
+                if (betaNum in 20..23) return 2_020_011 + betaNum
+                if (betaNum in 24..98) return 2_090_200 + betaNum
+            }
+            if (major == 2 && minor == 2 && patch == 0 && hotfix == 0 && betaNum == null) {
+                return 2_090_299
+            }
+
+            val effectivePatch = if (major == 2 && minor == 9 && patch >= 2) patch + 1 else patch
+            val slotBase = major * 1_000_000 + minor * 10_000 + effectivePatch * 100
+            return if (betaNum != null) {
+                require(betaNum in 1..89) { "Beta number $betaNum out of range 1..89 for '$vName'." }
+                val code = slotBase + betaNum
+                require(code > 2_090_227) {
+                    "Beta versionCode $code for '$vName' would downgrade below v2.2.0-beta.27 (2090227)."
+                }
+                code
+            } else {
+                require(hotfix in 0..9) { "Hotfix digit $hotfix out of range 0..9 for '$vName'." }
+                maxOf(slotBase + 90 + hotfix, 2_090_300 + hotfix)
+            }
         }
 
         // Dynamic version code/name injection (used for beta/release pipelines) with monotonic computed fallback
@@ -294,6 +304,9 @@ dependencies {
     debugImplementation(libs.leakcanary.android)
 }
 
+// Disabled intentionally (issue #551): composeBom 2026.12.00 (androidx.compose.ui:ui-tooling-*:1.13.1)
+// declares minCompileSdk = 37.1, whereas platforms;android-37.0 is the latest SDK published in sdkmanager.
+// Re-enable once platforms;android-37.1 is available in local and GitHub Actions Android SDKs.
 tasks.withType<com.android.build.gradle.internal.tasks.CheckAarMetadataTask>().configureEach {
     enabled = false
 }

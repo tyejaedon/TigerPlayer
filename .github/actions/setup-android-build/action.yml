@@ -15,6 +15,13 @@ runs:
     - uses: android-actions/setup-android@9fc6c4e9069bf8d3d10b2204b1fb8f6ef7065407 # v3
       with:
         packages: "platform-tools platforms;android-36"
+    - name: Install Android SDK 37 platform
+      shell: bash
+      run: |
+        SDKMANAGER="${ANDROID_HOME:-$ANDROID_SDK_ROOT}/cmdline-tools/latest/bin/sdkmanager"
+        if [[ -x "$SDKMANAGER" ]]; then
+          yes | "$SDKMANAGER" "platforms;android-37.0" || yes | "$SDKMANAGER" "platforms;android-37" || true
+        fi
     - uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a # v4
       with:
         cache-read-only: ${{ inputs.cache-read-only }}
@@ -24,5 +31,6 @@ runs:
         cat > secrets.properties <<'EOF'
         SPOTIFY_CLIENT_ID=MISSING_ID
         LASTFM_API_KEY=MISSING_API_KEY
+        LASTFM_API_SECRET=MISSING_API_SECRET
         YOUTUBE_API_KEY=MISSING_YOUTUBE_KEY
         EOF
