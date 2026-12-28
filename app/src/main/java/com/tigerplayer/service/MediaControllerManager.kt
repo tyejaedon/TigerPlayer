@@ -139,6 +139,7 @@ class MediaControllerManager @Inject constructor(
     @Volatile private var playbackParamsGeneration = 0L
     @Volatile private var shuffleModeGeneration = 0L
     @Volatile private var repeatModeGeneration = 0L
+    private var playlistReplaceGeneration = 0L
 
     private val _isPlaying = MutableStateFlow(false)
     val isPlaying: StateFlow<Boolean> = _isPlaying
@@ -1067,8 +1068,9 @@ class MediaControllerManager @Inject constructor(
 
     fun setPlaylistAndPlay(tracks: List<AudioTrack>, startIndex: Int = 0) {
         setPlaylistJob?.cancel()
-        synchronized(connectionLock) {
+        val replaceGen = synchronized(connectionLock) {
             pendingControllerActions.removeAll { it.supersededByPlaylistReplace }
+            ++playlistReplaceGeneration
         }
         setPlaylistJob = managerScope.launch {
             val mediaItems = withContext(Dispatchers.Default) {
@@ -1076,7 +1078,8 @@ class MediaControllerManager @Inject constructor(
             }
             withActiveController(
                 coalesceKey = ACTION_KEY_SET_PLAYLIST,
-                supersededByPlaylistReplace = true
+                supersededByPlaylistReplace = true,
+                expectedPlaylistGeneration = replaceGen
             ) { activeController ->
                 resetFlowStatePipeline(restoreFullVolume = true)
 
@@ -1123,11 +1126,15 @@ class MediaControllerManager @Inject constructor(
      */
     fun playNextBatch(tracks: List<AudioTrack>) {
         if (tracks.isEmpty()) return
+        val replaceGen = synchronized(connectionLock) { playlistReplaceGeneration }
         managerScope.launch {
             val mediaItems = withContext(Dispatchers.Default) {
                 tracks.map { createMediaItem(it.copy(isAutoQueued = false)) }
             }
-            withActiveController(supersededByPlaylistReplace = true) { controller ->
+            withActiveController(
+                supersededByPlaylistReplace = true,
+                expectedPlaylistGeneration = replaceGen
+            ) { controller ->
                 if (controller.mediaItemCount == 0) {
                     controller.setMediaItems(mediaItems, 0, C.TIME_UNSET)
                     controller.prepare()
@@ -1154,11 +1161,15 @@ class MediaControllerManager @Inject constructor(
      */
     fun addBatchToQueue(tracks: List<AudioTrack>) {
         if (tracks.isEmpty()) return
+        val replaceGen = synchronized(connectionLock) { playlistReplaceGeneration }
         managerScope.launch {
             val mediaItems = withContext(Dispatchers.Default) {
                 tracks.map { createMediaItem(it.copy(isAutoQueued = false)) }
             }
-            withActiveController(supersededByPlaylistReplace = true) { controller ->
+            withActiveController(
+                supersededByPlaylistReplace = true,
+                expectedPlaylistGeneration = replaceGen
+            ) { controller ->
                 if (controller.mediaItemCount == 0) {
                     controller.setMediaItems(mediaItems, 0, C.TIME_UNSET)
                     controller.prepare()
@@ -1741,10 +1752,14 @@ class MediaControllerManager @Inject constructor(
     private fun withActiveController(
         coalesceKey: String? = null,
         supersededByPlaylistReplace: Boolean = false,
+        expectedPlaylistGeneration: Long? = null,
         action: (MediaController) -> Unit
     ) {
         if (isReleased) return
         val activeController = synchronized(connectionLock) {
+            if (expectedPlaylistGeneration != null && expectedPlaylistGeneration != playlistReplaceGeneration) {
+                return
+            }
             if (coalesceKey != null && pendingControllerActions.isNotEmpty()) {
                 pendingControllerActions.removeAll { pending ->
                     pending.key == coalesceKey ||

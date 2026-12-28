@@ -105,6 +105,7 @@ class MediaControllerManagerReconnectTest {
 
     @After
     fun tearDown() {
+        shadowOf(android.os.Looper.getMainLooper()).idle()
         manager.release()
         Dispatchers.resetMain()
     }
@@ -543,5 +544,32 @@ class MediaControllerManagerReconnectTest {
 
         verify(exactly = 1) { controller.sendCustomCommand(ratingCommand, Bundle.EMPTY) }
         verify(exactly = 1) { controller.sendCustomCommand(libraryCommand, Bundle.EMPTY) }
+    }
+
+    @Test
+    fun `late playNextBatch and addBatchToQueue initiated before setPlaylistAndPlay are discarded on connect`() = runTest(testDispatcher) {
+        val staleTrack1 = sampleTrack("stale-1")
+        val staleTrack2 = sampleTrack("stale-2")
+        val replacementTrack = sampleTrack("replacement-1")
+        val controller = mockConnectedController(itemCount = 0, playing = false)
+
+        // Dispatch async queue appends, then immediately supersede with setPlaylistAndPlay before
+        // background MediaItem mapping completes.
+        manager.playNextBatch(listOf(staleTrack1))
+        manager.addBatchToQueue(listOf(staleTrack2))
+        manager.setPlaylistAndPlay(listOf(replacementTrack), startIndex = 0)
+        manager.awaitSetPlaylistJobForTest()
+        testScheduler.advanceUntilIdle()
+        // Allow Dispatchers.Default item-mapping coroutines to resume and attempt enqueue.
+        Thread.sleep(150L)
+        testScheduler.advanceUntilIdle()
+
+        manager.onControllerConnected(controller)
+        testScheduler.advanceUntilIdle()
+
+        val itemsSlot = slot<List<MediaItem>>()
+        verify(exactly = 1) { controller.setMediaItems(capture(itemsSlot), 0, C.TIME_UNSET) }
+        assertEquals(listOf("replacement-1"), itemsSlot.captured.map { it.mediaId })
+        verify(exactly = 0) { controller.addMediaItems(any(), any()) }
     }
 }
