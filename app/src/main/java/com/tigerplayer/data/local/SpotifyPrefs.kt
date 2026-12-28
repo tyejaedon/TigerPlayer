@@ -31,6 +31,8 @@ class SpotifyPrefs internal constructor(
         val grantedScope: String?
     )
 
+    private data class Snapshot(val state: State, val epoch: Long)
+
     private companion object {
         const val PREF_FILE = "spotify_secure_prefs"
         const val ACCESS_TOKEN = "access_token"
@@ -48,7 +50,7 @@ class SpotifyPrefs internal constructor(
     private val publishLock = Any()
 
     @Volatile
-    private var hydratedState: State? = null
+    private var hydratedSnapshot: Snapshot? = null
     private var stateEpoch: Long = 0L
     private var publishedEpoch: Long = 0L
 
@@ -75,7 +77,7 @@ class SpotifyPrefs internal constructor(
 
     private fun publishState(state: State, epoch: Long) {
         synchronized(publishLock) {
-            if (epoch >= publishedEpoch) {
+            if (epoch > publishedEpoch) {
                 publishedEpoch = epoch
                 _accessToken.value = state.accessToken
                 _tokenTimestamp.value = state.tokenTimestamp
@@ -86,15 +88,14 @@ class SpotifyPrefs internal constructor(
     }
 
     private fun hydrateIfNeeded(): State {
-        hydratedState?.let { return it }
-        val (state, epoch) = synchronized(ioLock) {
-            hydratedState?.let { return it }
-            val loaded = readStateFromDisk()
-            hydratedState = loaded
-            loaded to ++stateEpoch
+        val snap = hydratedSnapshot ?: synchronized(ioLock) {
+            hydratedSnapshot ?: Snapshot(
+                state = readStateFromDisk(),
+                epoch = ++stateEpoch
+            ).also { hydratedSnapshot = it }
         }
-        publishState(state, epoch)
-        return state
+        publishState(snap.state, snap.epoch)
+        return snap.state
     }
 
     suspend fun ensureHydrated(): Unit = withContext(ioDispatcher) {
@@ -107,9 +108,9 @@ class SpotifyPrefs internal constructor(
         refreshToken: String? = null,
         grantedScope: String? = null
     ) = withContext(ioDispatcher) {
-        val (next, epoch) = synchronized(ioLock) {
+        val snap = synchronized(ioLock) {
             // Only read existing optional fields from disk when unhydrated and caller omits them.
-            val existing = hydratedState ?: if (refreshToken == null || grantedScope == null) {
+            val existing = hydratedSnapshot?.state ?: if (refreshToken == null || grantedScope == null) {
                 readStateFromDisk()
             } else {
                 State(null, null, null, null)
@@ -126,30 +127,32 @@ class SpotifyPrefs internal constructor(
                     putString(GRANTED_SCOPE, cipher.encrypt(grantedScope))
                 }
             }
-            val updated = State(
-                accessToken = token,
-                tokenTimestamp = timestamp,
-                refreshToken = mergedRefresh,
-                grantedScope = mergedScope
-            )
-            hydratedState = updated
-            updated to ++stateEpoch
+            Snapshot(
+                state = State(
+                    accessToken = token,
+                    tokenTimestamp = timestamp,
+                    refreshToken = mergedRefresh,
+                    grantedScope = mergedScope
+                ),
+                epoch = ++stateEpoch
+            ).also { hydratedSnapshot = it }
         }
-        publishState(next, epoch)
+        publishState(snap.state, snap.epoch)
     }
 
     suspend fun clearToken() = withContext(ioDispatcher) {
-        val (next, epoch) = synchronized(ioLock) {
+        val snap = synchronized(ioLock) {
             securePrefs.edit {
                 remove(ACCESS_TOKEN)
                 remove(TOKEN_TIMESTAMP)
                 remove(REFRESH_TOKEN)
                 remove(GRANTED_SCOPE)
             }
-            val cleared = State(null, null, null, null)
-            hydratedState = cleared
-            cleared to ++stateEpoch
+            Snapshot(
+                state = State(null, null, null, null),
+                epoch = ++stateEpoch
+            ).also { hydratedSnapshot = it }
         }
-        publishState(next, epoch)
+        publishState(snap.state, snap.epoch)
     }
 }

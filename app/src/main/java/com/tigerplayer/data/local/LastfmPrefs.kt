@@ -35,6 +35,8 @@ class LastfmPrefs internal constructor(
         val username: String?
     )
 
+    private data class Snapshot(val state: State, val epoch: Long)
+
     private companion object {
         const val PREF_FILE = "lastfm_secure_prefs"
         const val SESSION_KEY = "session_key"
@@ -50,7 +52,7 @@ class LastfmPrefs internal constructor(
     private val publishLock = Any()
 
     @Volatile
-    private var hydratedState: State? = null
+    private var hydratedSnapshot: Snapshot? = null
     private var stateEpoch: Long = 0L
     private var publishedEpoch: Long = 0L
 
@@ -64,7 +66,7 @@ class LastfmPrefs internal constructor(
 
     private fun publishState(state: State, epoch: Long) {
         synchronized(publishLock) {
-            if (epoch >= publishedEpoch) {
+            if (epoch > publishedEpoch) {
                 publishedEpoch = epoch
                 _username.value = state.username
                 _isConnected.value = !state.sessionKey.isNullOrBlank()
@@ -73,18 +75,17 @@ class LastfmPrefs internal constructor(
     }
 
     private fun hydrateIfNeeded(): State {
-        hydratedState?.let { return it }
-        val (state, epoch) = synchronized(ioLock) {
-            hydratedState?.let { return it }
-            val loaded = State(
-                sessionKey = readEncrypted(SESSION_KEY),
-                username = readEncrypted(USERNAME)
-            )
-            hydratedState = loaded
-            loaded to ++stateEpoch
+        val snap = hydratedSnapshot ?: synchronized(ioLock) {
+            hydratedSnapshot ?: Snapshot(
+                state = State(
+                    sessionKey = readEncrypted(SESSION_KEY),
+                    username = readEncrypted(USERNAME)
+                ),
+                epoch = ++stateEpoch
+            ).also { hydratedSnapshot = it }
         }
-        publishState(state, epoch)
-        return state
+        publishState(snap.state, snap.epoch)
+        return snap.state
     }
 
     suspend fun ensureHydrated(): Unit = withContext(ioDispatcher) {
@@ -103,31 +104,33 @@ class LastfmPrefs internal constructor(
      * Encrypts and persists the Last.fm [sessionKey] and [username].
      */
     suspend fun saveSession(sessionKey: String, username: String) = withContext(ioDispatcher) {
-        val (next, epoch) = synchronized(ioLock) {
+        val snap = synchronized(ioLock) {
             securePrefs.edit {
                 putString(SESSION_KEY, cipher.encrypt(sessionKey))
                 putString(USERNAME, cipher.encrypt(username))
             }
-            val updated = State(sessionKey = sessionKey, username = username)
-            hydratedState = updated
-            updated to ++stateEpoch
+            Snapshot(
+                state = State(sessionKey = sessionKey, username = username),
+                epoch = ++stateEpoch
+            ).also { hydratedSnapshot = it }
         }
-        publishState(next, epoch)
+        publishState(snap.state, snap.epoch)
     }
 
     /**
      * Removes stored Last.fm credentials.
      */
     suspend fun clearSession() = withContext(ioDispatcher) {
-        val (next, epoch) = synchronized(ioLock) {
+        val snap = synchronized(ioLock) {
             securePrefs.edit {
                 remove(SESSION_KEY)
                 remove(USERNAME)
             }
-            val cleared = State(sessionKey = null, username = null)
-            hydratedState = cleared
-            cleared to ++stateEpoch
+            Snapshot(
+                state = State(sessionKey = null, username = null),
+                epoch = ++stateEpoch
+            ).also { hydratedSnapshot = it }
         }
-        publishState(next, epoch)
+        publishState(snap.state, snap.epoch)
     }
 }

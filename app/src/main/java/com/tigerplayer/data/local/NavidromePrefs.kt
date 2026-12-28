@@ -30,6 +30,8 @@ class NavidromePrefs internal constructor(
         val password: String?
     )
 
+    private data class Snapshot(val state: State, val epoch: Long)
+
     private companion object {
         const val PREF_FILE = "navidrome_secure_prefs"
         const val KEY_SERVER_URL = "server_url"
@@ -46,7 +48,7 @@ class NavidromePrefs internal constructor(
     private val publishLock = Any()
 
     @Volatile
-    private var hydratedState: State? = null
+    private var hydratedSnapshot: Snapshot? = null
     private var stateEpoch: Long = 0L
     private var publishedEpoch: Long = 0L
 
@@ -62,7 +64,7 @@ class NavidromePrefs internal constructor(
 
     private fun publishState(state: State, epoch: Long) {
         synchronized(publishLock) {
-            if (epoch >= publishedEpoch) {
+            if (epoch > publishedEpoch) {
                 publishedEpoch = epoch
                 _serverUrl.value = state.serverUrl
                 _username.value = state.username
@@ -72,19 +74,18 @@ class NavidromePrefs internal constructor(
     }
 
     private fun hydrateIfNeeded(): State {
-        hydratedState?.let { return it }
-        val (state, epoch) = synchronized(ioLock) {
-            hydratedState?.let { return it }
-            val loaded = State(
-                serverUrl = readEncrypted(KEY_SERVER_URL),
-                username = readEncrypted(KEY_USERNAME),
-                password = readEncrypted(KEY_PASSWORD)
-            )
-            hydratedState = loaded
-            loaded to ++stateEpoch
+        val snap = hydratedSnapshot ?: synchronized(ioLock) {
+            hydratedSnapshot ?: Snapshot(
+                state = State(
+                    serverUrl = readEncrypted(KEY_SERVER_URL),
+                    username = readEncrypted(KEY_USERNAME),
+                    password = readEncrypted(KEY_PASSWORD)
+                ),
+                epoch = ++stateEpoch
+            ).also { hydratedSnapshot = it }
         }
-        publishState(state, epoch)
-        return state
+        publishState(snap.state, snap.epoch)
+        return snap.state
     }
 
     suspend fun ensureHydrated(): Unit = withContext(ioDispatcher) {
@@ -104,29 +105,31 @@ class NavidromePrefs internal constructor(
      * Stores the credentials. This is called when you hit "Initiate Sync".
      */
     suspend fun saveCredentials(url: String, user: String, pass: String) = withContext(ioDispatcher) {
-        val (next, epoch) = synchronized(ioLock) {
+        val snap = synchronized(ioLock) {
             securePrefs.edit {
                 putString(KEY_SERVER_URL, cipher.encrypt(url))
                 putString(KEY_USERNAME, cipher.encrypt(user))
                 putString(KEY_PASSWORD, cipher.encrypt(pass))
             }
-            val updated = State(serverUrl = url, username = user, password = pass)
-            hydratedState = updated
-            updated to ++stateEpoch
+            Snapshot(
+                state = State(serverUrl = url, username = user, password = pass),
+                epoch = ++stateEpoch
+            ).also { hydratedSnapshot = it }
         }
-        publishState(next, epoch)
+        publishState(snap.state, snap.epoch)
     }
 
     /**
      * Clears all server data. Perfect for a "Logout" or "De-link" ritual.
      */
     suspend fun clearCredentials() = withContext(ioDispatcher) {
-        val (next, epoch) = synchronized(ioLock) {
+        val snap = synchronized(ioLock) {
             securePrefs.edit { clear() }
-            val cleared = State(serverUrl = null, username = null, password = null)
-            hydratedState = cleared
-            cleared to ++stateEpoch
+            Snapshot(
+                state = State(serverUrl = null, username = null, password = null),
+                epoch = ++stateEpoch
+            ).also { hydratedSnapshot = it }
         }
-        publishState(next, epoch)
+        publishState(snap.state, snap.epoch)
     }
 }

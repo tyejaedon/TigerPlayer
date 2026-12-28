@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import android.app.Activity
 import android.content.Context
 import android.net.Uri
+import android.util.Log
 import com.tigerplayer.BuildConfig
 import com.tigerplayer.MainActivity
 import com.tigerplayer.data.backup.BackupManager
@@ -32,6 +33,7 @@ import com.tigerplayer.service.HapticsDebugState
 import com.tigerplayer.utils.findActivity
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -131,9 +133,25 @@ class SettingsViewModel @Inject constructor(
     init {
         refreshStorageBreakdown()
         viewModelScope.launch {
-            runCatching { lastFmRepository?.ensureHydrated() }
-            runCatching { navidromePrefs.ensureHydrated() }
-            apiHealthRepository?.let { _apiStatuses.value = it.buildInitialStatuses() }
+            try {
+                lastFmRepository?.ensureHydrated()
+            } catch (ce: CancellationException) {
+                throw ce
+            } catch (e: Exception) {
+                Log.w(TAG, "Last.fm hydration failed", e)
+            }
+            val navidromeHydrated = try {
+                navidromePrefs.ensureHydrated()
+                true
+            } catch (ce: CancellationException) {
+                throw ce
+            } catch (e: Exception) {
+                Log.w(TAG, "Navidrome hydration failed", e)
+                false
+            }
+            if (navidromeHydrated && _apiStatuses.value.isEmpty() && !_isCheckingApis.value) {
+                apiHealthRepository?.let { _apiStatuses.value = it.buildInitialStatuses() }
+            }
         }
     }
 
@@ -532,5 +550,9 @@ class SettingsViewModel @Inject constructor(
 
     fun consumeStorageEventMessage() {
         _storageEventMessage.value = null
+    }
+
+    companion object {
+        private const val TAG = "SettingsViewModel"
     }
 }

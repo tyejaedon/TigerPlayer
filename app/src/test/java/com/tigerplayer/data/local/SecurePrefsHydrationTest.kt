@@ -178,8 +178,12 @@ class SecurePrefsHydrationTest {
                             } else if (i % 3 == 1) {
                                 prefs.ensureHydrated()
                             } else {
+                                // Every snapshot returned by a single hydrateIfNeeded() call must be internally consistent
+                                // (saveCredentials always writes matching tags across url, username, password).
                                 val u = prefs.serverUrlSnapshot()
-                                if (u != null && !u.startsWith("https://")) {
+                                val user = prefs.usernameSnapshot()
+                                val pass = prefs.passwordSnapshot()
+                                if (u != null && (!u.startsWith("https://") || user == null || pass == null)) {
                                     errors.incrementAndGet()
                                 }
                             }
@@ -190,12 +194,16 @@ class SecurePrefsHydrationTest {
             futures.forEach { it.get(10, TimeUnit.SECONDS) }
             assertEquals("No invalid/torn states allowed", 0, errors.get())
 
-            // Final sequential save must deterministically match both disk and StateFlows.
+            // Final sequential save must deterministically match both snapshots and StateFlows.
             runBlocking {
                 prefs.saveCredentials("https://final.example/", "finalUser", "finalPass")
+                prefs.ensureHydrated()
                 assertEquals("https://final.example/", prefs.serverUrl.first())
                 assertEquals("finalUser", prefs.username.first())
                 assertEquals("finalPass", prefs.password.first())
+                assertEquals("https://final.example/", prefs.serverUrlSnapshot())
+                assertEquals("finalUser", prefs.usernameSnapshot())
+                assertEquals("finalPass", prefs.passwordSnapshot())
             }
         } finally {
             callerExecutor.shutdownNow()
