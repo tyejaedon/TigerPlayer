@@ -51,24 +51,63 @@ jobs:
 
           if [[ -n "$TAG" ]]; then
             VERSION_NAME="${TAG#v}"
-            if [[ "$VERSION_NAME" =~ ^([0-9]+)\.([0-9]+)\.([0-9]+)(\.([0-9]+))?(-beta\.?([0-9]+))? ]]; then
-              MAJOR="${BASH_REMATCH[1]}"
-              MINOR="${BASH_REMATCH[2]}"
-              PATCH="${BASH_REMATCH[3]}"
-              HOTFIX="${BASH_REMATCH[5]:-0}"
-              BETA_NUM="${BASH_REMATCH[7]:-99}"
-              CALCULATED_CODE=$(( MAJOR * 1000000 + MINOR * 10000 + PATCH * 100 + BETA_NUM ))
-              if (( CALCULATED_CODE < 2090299 )); then
-                VERSION_CODE=$(( 2090299 + HOTFIX ))
-              else
-                VERSION_CODE=$(( CALCULATED_CODE + HOTFIX ))
+          else
+            VERSION_NAME="2.9.2"
+          fi
+
+          if [[ ! "$VERSION_NAME" =~ ^([0-9]+)\.([0-9]+)\.([0-9]+)(\.([0-9]+))?(-beta\.?([0-9]+))?$ ]]; then
+            echo "::error::Invalid versionName '$VERSION_NAME': expected MAJOR.MINOR.PATCH[.HOTFIX][-beta.N]" >&2
+            exit 1
+          fi
+          MAJOR="$((10#${BASH_REMATCH[1]}))"
+          MINOR="$((10#${BASH_REMATCH[2]}))"
+          PATCH="$((10#${BASH_REMATCH[3]}))"
+          HOTFIX="$((10#${BASH_REMATCH[5]:-0}))"
+          BETA_RAW="${BASH_REMATCH[7]:-}"
+          BETA_NUM=""
+          if [[ -n "$BETA_RAW" ]]; then
+            if (( HOTFIX != 0 )); then
+              echo "::error::Cannot combine hotfix digit ($HOTFIX) with beta suffix for '$VERSION_NAME'." >&2
+              exit 1
+            fi
+            BETA_NUM="$((10#$BETA_RAW))"
+          fi
+
+          if (( MAJOR == 2 && MINOR == 9 && PATCH == 1 && HOTFIX == 0 )) && [[ -z "$BETA_NUM" ]]; then
+            VERSION_CODE=2090199
+          elif (( MAJOR == 2 && MINOR == 2 && PATCH == 0 && HOTFIX == 0 )) && [[ -n "$BETA_NUM" ]] && (( BETA_NUM >= 20 && BETA_NUM <= 23 )); then
+            VERSION_CODE=$(( 2020011 + BETA_NUM ))
+          elif (( MAJOR == 2 && MINOR == 2 && PATCH == 0 && HOTFIX == 0 )) && [[ -n "$BETA_NUM" ]] && (( BETA_NUM >= 24 && BETA_NUM <= 98 )); then
+            VERSION_CODE=$(( 2090200 + BETA_NUM ))
+          elif (( MAJOR == 2 && MINOR == 2 && PATCH == 0 && HOTFIX == 0 )) && [[ -z "$BETA_NUM" ]]; then
+            VERSION_CODE=2090299
+          else
+            EFFECTIVE_PATCH="$PATCH"
+            if (( MAJOR == 2 && MINOR == 9 && PATCH >= 2 )); then
+              EFFECTIVE_PATCH=$(( PATCH + 1 ))
+            fi
+            SLOT_BASE=$(( MAJOR * 1000000 + MINOR * 10000 + EFFECTIVE_PATCH * 100 ))
+            if [[ -n "$BETA_NUM" ]]; then
+              if (( BETA_NUM < 1 || BETA_NUM > 89 )); then
+                echo "::error::Beta number $BETA_NUM out of range 1..89 for '$VERSION_NAME'." >&2
+                exit 1
+              fi
+              VERSION_CODE=$(( SLOT_BASE + BETA_NUM ))
+              if (( VERSION_CODE <= 2090227 )); then
+                echo "::error::Beta versionCode $VERSION_CODE would downgrade below v2.2.0-beta.27 (2090227)." >&2
+                exit 1
               fi
             else
-              VERSION_CODE=2090299
+              if (( HOTFIX < 0 || HOTFIX > 9 )); then
+                echo "::error::Hotfix digit $HOTFIX out of range 0..9 for '$VERSION_NAME'." >&2
+                exit 1
+              fi
+              VERSION_CODE=$(( SLOT_BASE + 90 + HOTFIX ))
+              FLOOR=$(( 2090300 + HOTFIX ))
+              if (( VERSION_CODE < FLOOR )); then
+                VERSION_CODE="$FLOOR"
+              fi
             fi
-          else
-            VERSION_NAME="2.1.9"
-            VERSION_CODE=2090299
           fi
 
           echo "version_name=${VERSION_NAME}" >> $GITHUB_OUTPUT

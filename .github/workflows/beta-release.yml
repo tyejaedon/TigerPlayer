@@ -9,7 +9,7 @@ on:
   workflow_dispatch:
     inputs:
       version_name:
-        description: 'Custom version name (e.g. 2.2.0-beta.1). Leave blank to auto-calculate.'
+        description: 'Custom version name (e.g. 2.9.2-beta.1). Leave blank to auto-calculate.'
         required: false
         type: string
       version_code:
@@ -48,6 +48,27 @@ jobs:
         with:
           packages: "platform-tools platforms;android-36 build-tools;36.0.0"
 
+      - name: Install Android SDK 37 platform
+        shell: bash
+        run: |
+          set -euo pipefail
+          SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
+          if [[ -d "$SDK_ROOT/platforms/android-37.0" || -d "$SDK_ROOT/platforms/android-37" ]]; then
+            echo "Android SDK 37 already present."
+            exit 0
+          fi
+          SDKMANAGER="$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager"
+          if [[ ! -x "$SDKMANAGER" ]]; then
+            echo "::error::sdkmanager not found at '$SDKMANAGER' and Android SDK 37 is missing." >&2
+            exit 1
+          fi
+          set +o pipefail
+          if ! (yes | "$SDKMANAGER" "platforms;android-37.0") && ! (yes | "$SDKMANAGER" "platforms;android-37"); then
+            echo "::error::Failed to install platforms;android-37.0 or platforms;android-37." >&2
+            exit 1
+          fi
+          set -o pipefail
+
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
         with:
@@ -85,20 +106,27 @@ jobs:
           set -euo pipefail
 
           compute_beta_version_code() {
-            local major="$1" minor="$2" patch="$3" beta_num="$4"
-            local code=$(( major * 1000000 + minor * 10000 + patch * 100 + beta_num ))
-            # v2.9.1 shipped with versionCode 2090199, so 2.2.0-beta.24+ shifts to 2090200 + beta_num
-            # to supersede v2.9.1 while staying strictly below the 2090299 stable floor.
-            if (( major == 2 && minor == 2 && patch == 0 && beta_num >= 24 )); then
-              code=$(( 2090200 + beta_num ))
-              if (( code >= 2090299 )); then
-                echo "::error::Beta versionCode $code collides with v2.2.0 stable floor (2090299)." >&2
-                exit 1
-              fi
-            elif (( major == 2 && minor == 2 && patch == 0 && beta_num >= 20 )); then
-              code=$(( 2020011 + beta_num ))
-            elif (( code <= 2090199 )); then
-              code=$(( 2090200 + beta_num ))
+            local major="$((10#$1))" minor="$((10#$2))" patch="$((10#$3))" beta_num="$((10#$4))"
+            if (( major == 2 && minor == 2 && patch == 0 && beta_num >= 20 && beta_num <= 23 )); then
+              echo $(( 2020011 + beta_num ))
+              return
+            fi
+            if (( major == 2 && minor == 2 && patch == 0 && beta_num >= 24 && beta_num <= 98 )); then
+              echo $(( 2090200 + beta_num ))
+              return
+            fi
+            if (( beta_num < 1 || beta_num > 89 )); then
+              echo "::error::Beta number $beta_num out of range 1..89." >&2
+              exit 1
+            fi
+            local effective_patch="$patch"
+            if (( major == 2 && minor == 9 && patch >= 2 )); then
+              effective_patch=$(( patch + 1 ))
+            fi
+            local code=$(( major * 1000000 + minor * 10000 + effective_patch * 100 + beta_num ))
+            if (( code <= 2090227 )); then
+              echo "::error::Beta versionCode $code would downgrade below v2.2.0-beta.27 (2090227)." >&2
+              exit 1
             fi
             echo "$code"
           }
@@ -112,37 +140,35 @@ jobs:
             VERSION_CODE="$INPUT_CODE"
           elif [[ -n "$INPUT_NAME" ]]; then
             VERSION_NAME="${INPUT_NAME#v}"
-            if [[ "$VERSION_NAME" =~ ^([0-9]+)\.([0-9]+)\.([0-9]+)(-beta\.?([0-9]+))? ]]; then
+            if [[ "$VERSION_NAME" =~ ^([0-9]+)\.([0-9]+)\.([0-9]+)-beta\.?([0-9]+)$ ]]; then
               MAJOR="${BASH_REMATCH[1]}"
               MINOR="${BASH_REMATCH[2]}"
               PATCH="${BASH_REMATCH[3]}"
-              BETA_NUM="${BASH_REMATCH[5]:-1}"
+              BETA_NUM="${BASH_REMATCH[4]}"
               VERSION_CODE=$(compute_beta_version_code "$MAJOR" "$MINOR" "$PATCH" "$BETA_NUM")
             else
-              echo "::error::Input version_name '$INPUT_NAME' does not match standard SemVer format (e.g. 2.2.0-beta.20)"
+              echo "::error::Input version_name '$INPUT_NAME' must be a beta SemVer (e.g. 2.9.2-beta.1)."
               exit 1
             fi
           elif [[ "$REF" == refs/tags/v* ]]; then
             TAG="${REF#refs/tags/}"
-            # Strip leading 'v'
             VERSION_NAME="${TAG#v}"
-            # Extract Major, Minor, Patch, Beta from semantic tag e.g. 2.2.0-beta.1 or 2.1.6-beta1
-            if [[ "$VERSION_NAME" =~ ^([0-9]+)\.([0-9]+)\.([0-9]+)(-beta\.?([0-9]+))? ]]; then
+            if [[ "$VERSION_NAME" =~ ^([0-9]+)\.([0-9]+)\.([0-9]+)-beta\.?([0-9]+)$ ]]; then
               MAJOR="${BASH_REMATCH[1]}"
               MINOR="${BASH_REMATCH[2]}"
               PATCH="${BASH_REMATCH[3]}"
-              BETA_NUM="${BASH_REMATCH[5]:-1}"
+              BETA_NUM="${BASH_REMATCH[4]}"
               VERSION_CODE=$(compute_beta_version_code "$MAJOR" "$MINOR" "$PATCH" "$BETA_NUM")
             else
-              echo "::error::Tag $TAG does not match standard SemVer format (e.g. v2.2.0-beta.1)"
+              echo "::error::Tag $TAG must be a beta SemVer tag (e.g. v2.9.2-beta.1)."
               exit 1
             fi
           else
-            # Push to beta branch without tag: construct from v2.2.0 beta track + github.run_number
-            BASE_VERSION="2.2.0"
+            # Push to beta branch without tag: construct from v2.9.2 beta track + github.run_number
+            BASE_VERSION="2.9.2"
             RUN_NUM="${{ github.run_number }}"
             VERSION_NAME="${BASE_VERSION}-beta.${RUN_NUM}"
-            VERSION_CODE=$(compute_beta_version_code 2 2 0 "$RUN_NUM")
+            VERSION_CODE=$(compute_beta_version_code 2 9 2 "$RUN_NUM")
           fi
 
           # Ensure tag starts with v
