@@ -18,10 +18,23 @@ runs:
     - name: Install Android SDK 37 platform
       shell: bash
       run: |
-        SDKMANAGER="${ANDROID_HOME:-$ANDROID_SDK_ROOT}/cmdline-tools/latest/bin/sdkmanager"
-        if [[ -x "$SDKMANAGER" ]]; then
-          yes | "$SDKMANAGER" "platforms;android-37.0" || yes | "$SDKMANAGER" "platforms;android-37" || true
+        set -euo pipefail
+        SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
+        if [[ -d "$SDK_ROOT/platforms/android-37.0" || -d "$SDK_ROOT/platforms/android-37" ]]; then
+          echo "Android SDK 37 already present."
+          exit 0
         fi
+        SDKMANAGER="$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager"
+        if [[ ! -x "$SDKMANAGER" ]]; then
+          echo "::error::sdkmanager not found at '$SDKMANAGER' and Android SDK 37 is missing." >&2
+          exit 1
+        fi
+        set +o pipefail
+        if ! (yes | "$SDKMANAGER" "platforms;android-37.0") && ! (yes | "$SDKMANAGER" "platforms;android-37"); then
+          echo "::error::Failed to install platforms;android-37.0 or platforms;android-37." >&2
+          exit 1
+        fi
+        set -o pipefail
     - uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a # v4
       with:
         cache-read-only: ${{ inputs.cache-read-only }}

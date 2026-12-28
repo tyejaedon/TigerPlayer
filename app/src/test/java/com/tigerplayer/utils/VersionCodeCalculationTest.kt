@@ -36,6 +36,7 @@ class VersionCodeCalculationTest {
         val effectivePatch = if (major == 2 && minor == 9 && patch >= 2) patch + 1 else patch
         val slotBase = major * 1_000_000 + minor * 10_000 + effectivePatch * 100
         return if (betaNum != null) {
+            require(hotfix == 0) { "Cannot combine hotfix ($hotfix) with beta suffix" }
             require(betaNum in 1..89) { "Beta number $betaNum out of range 1..89" }
             val code = slotBase + betaNum
             require(code > 2_090_227) { "Would downgrade below v2.2.0-beta.27" }
@@ -49,26 +50,40 @@ class VersionCodeCalculationTest {
     @Test
     fun `historical and v2_9_2 track version codes are unique and strictly monotonic`() {
         val codes = mapOf(
-            "2.9.1" to calculateVersionCode("2.9.1"),
+            "2.2.0-beta.20" to calculateVersionCode("2.2.0-beta.20"),
+            "2.2.0-beta.23" to calculateVersionCode("2.2.0-beta.23"),
+            "2.9.1" to calculateVersionCode("v2.9.1"),
+            "2.2.0-beta.24" to calculateVersionCode("2.2.0-beta.24"),
             "2.2.0-beta.27" to calculateVersionCode("2.2.0-beta.27"),
-            "2.2.0" to calculateVersionCode("2.2.0"),
-            "2.9.2-beta.1" to calculateVersionCode("2.9.2-beta.1"),
+            "2.2.0-beta.98" to calculateVersionCode("2.2.0-beta.98"),
+            "2.2.0" to calculateVersionCode("v2.2.0"),
+            "2.9.2-beta.1" to calculateVersionCode("v2.9.2-beta.1"),
+            "2.9.2-beta.08" to calculateVersionCode("2.9.2-beta.08"),
             "2.9.2-beta.31" to calculateVersionCode("2.9.2-beta.31"),
-            "2.9.2" to calculateVersionCode("2.9.2"),
+            "2.9.2-beta.89" to calculateVersionCode("2.9.2-beta.89"),
+            "2.9.2" to calculateVersionCode("v2.9.2"),
             "2.9.2.1" to calculateVersionCode("2.9.2.1"),
+            "2.9.2.9" to calculateVersionCode("2.9.2.9"),
             "2.9.3-beta.1" to calculateVersionCode("2.9.3-beta.1"),
             "2.10.0-beta.1" to calculateVersionCode("2.10.0-beta.1"),
             "2.10.0" to calculateVersionCode("2.10.0"),
             "3.0.0" to calculateVersionCode("3.0.0")
         )
 
+        assertEquals(2_020_031, codes["2.2.0-beta.20"])
+        assertEquals(2_020_034, codes["2.2.0-beta.23"])
         assertEquals(2_090_199, codes["2.9.1"])
+        assertEquals(2_090_224, codes["2.2.0-beta.24"])
         assertEquals(2_090_227, codes["2.2.0-beta.27"])
+        assertEquals(2_090_298, codes["2.2.0-beta.98"])
         assertEquals(2_090_299, codes["2.2.0"])
         assertEquals(2_090_301, codes["2.9.2-beta.1"])
+        assertEquals(2_090_308, codes["2.9.2-beta.08"])
         assertEquals(2_090_331, codes["2.9.2-beta.31"])
+        assertEquals(2_090_389, codes["2.9.2-beta.89"])
         assertEquals(2_090_390, codes["2.9.2"])
         assertEquals(2_090_391, codes["2.9.2.1"])
+        assertEquals(2_090_399, codes["2.9.2.9"])
         assertEquals(2_090_401, codes["2.9.3-beta.1"])
         assertEquals(2_100_001, codes["2.10.0-beta.1"])
         assertEquals(2_100_090, codes["2.10.0"])
@@ -87,7 +102,22 @@ class VersionCodeCalculationTest {
     }
 
     @Test(expected = IllegalArgumentException::class)
+    fun `rejects beta zero`() {
+        calculateVersionCode("2.9.2-beta.0")
+    }
+
+    @Test(expected = IllegalArgumentException::class)
     fun `rejects out-of-range beta number colliding with stable slot`() {
         calculateVersionCode("2.9.2-beta.90")
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun `rejects hotfix combined with beta suffix`() {
+        calculateVersionCode("2.9.2.1-beta.1")
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun `rejects out-of-range hotfix digit`() {
+        calculateVersionCode("2.9.2.10")
     }
 }

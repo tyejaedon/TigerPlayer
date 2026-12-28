@@ -9,7 +9,7 @@ on:
   workflow_dispatch:
     inputs:
       version_name:
-        description: 'Custom version name (e.g. 2.2.0-beta.1). Leave blank to auto-calculate.'
+        description: 'Custom version name (e.g. 2.9.2-beta.1). Leave blank to auto-calculate.'
         required: false
         type: string
       version_code:
@@ -51,10 +51,23 @@ jobs:
       - name: Install Android SDK 37 platform
         shell: bash
         run: |
-          SDKMANAGER="${ANDROID_HOME:-$ANDROID_SDK_ROOT}/cmdline-tools/latest/bin/sdkmanager"
-          if [[ -x "$SDKMANAGER" ]]; then
-            yes | "$SDKMANAGER" "platforms;android-37.0" || yes | "$SDKMANAGER" "platforms;android-37" || true
+          set -euo pipefail
+          SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
+          if [[ -d "$SDK_ROOT/platforms/android-37.0" || -d "$SDK_ROOT/platforms/android-37" ]]; then
+            echo "Android SDK 37 already present."
+            exit 0
           fi
+          SDKMANAGER="$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager"
+          if [[ ! -x "$SDKMANAGER" ]]; then
+            echo "::error::sdkmanager not found at '$SDKMANAGER' and Android SDK 37 is missing." >&2
+            exit 1
+          fi
+          set +o pipefail
+          if ! (yes | "$SDKMANAGER" "platforms;android-37.0") && ! (yes | "$SDKMANAGER" "platforms;android-37"); then
+            echo "::error::Failed to install platforms;android-37.0 or platforms;android-37." >&2
+            exit 1
+          fi
+          set -o pipefail
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
@@ -93,7 +106,7 @@ jobs:
           set -euo pipefail
 
           compute_beta_version_code() {
-            local major="$1" minor="$2" patch="$3" beta_num="$4"
+            local major="$((10#$1))" minor="$((10#$2))" patch="$((10#$3))" beta_num="$((10#$4))"
             if (( major == 2 && minor == 2 && patch == 0 && beta_num >= 20 && beta_num <= 23 )); then
               echo $(( 2020011 + beta_num ))
               return

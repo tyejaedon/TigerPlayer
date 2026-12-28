@@ -69,6 +69,7 @@ configure<ApplicationExtension> {
             val effectivePatch = if (major == 2 && minor == 9 && patch >= 2) patch + 1 else patch
             val slotBase = major * 1_000_000 + minor * 10_000 + effectivePatch * 100
             return if (betaNum != null) {
+                require(hotfix == 0) { "Cannot combine hotfix digit ($hotfix) with beta suffix for '$vName'." }
                 require(betaNum in 1..89) { "Beta number $betaNum out of range 1..89 for '$vName'." }
                 val code = slotBase + betaNum
                 require(code > 2_090_227) {
@@ -304,8 +305,9 @@ dependencies {
     debugImplementation(libs.leakcanary.android)
 }
 
-// Disabled intentionally (issue #551): composeBom 2026.12.00 (androidx.compose.ui:ui-tooling-*:1.13.1)
-// declares minCompileSdk = 37.1, whereas platforms;android-37.0 is the latest SDK published in sdkmanager.
+// Disabled intentionally (issue #551): composeBom 2026.12.00 (1.13.1) artifacts
+// (ui-android, ui-test-android, ui-test-junit4-android, ui-tooling-android, ui-tooling-data-android)
+// declare minCompileSdk=37, minCompileMinorSdk=1, whereas platforms;android-37.0 is the latest local SDK.
 // Re-enable once platforms;android-37.1 is available in local and GitHub Actions Android SDKs.
 tasks.withType<com.android.build.gradle.internal.tasks.CheckAarMetadataTask>().configureEach {
     enabled = false

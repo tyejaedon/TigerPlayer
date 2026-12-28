@@ -59,11 +59,19 @@ jobs:
             echo "::error::Invalid versionName '$VERSION_NAME': expected MAJOR.MINOR.PATCH[.HOTFIX][-beta.N]" >&2
             exit 1
           fi
-          MAJOR="${BASH_REMATCH[1]}"
-          MINOR="${BASH_REMATCH[2]}"
-          PATCH="${BASH_REMATCH[3]}"
-          HOTFIX="${BASH_REMATCH[5]:-0}"
-          BETA_NUM="${BASH_REMATCH[7]:-}"
+          MAJOR="$((10#${BASH_REMATCH[1]}))"
+          MINOR="$((10#${BASH_REMATCH[2]}))"
+          PATCH="$((10#${BASH_REMATCH[3]}))"
+          HOTFIX="$((10#${BASH_REMATCH[5]:-0}))"
+          BETA_RAW="${BASH_REMATCH[7]:-}"
+          BETA_NUM=""
+          if [[ -n "$BETA_RAW" ]]; then
+            if (( HOTFIX != 0 )); then
+              echo "::error::Cannot combine hotfix digit ($HOTFIX) with beta suffix for '$VERSION_NAME'." >&2
+              exit 1
+            fi
+            BETA_NUM="$((10#$BETA_RAW))"
+          fi
 
           if (( MAJOR == 2 && MINOR == 9 && PATCH == 1 && HOTFIX == 0 )) && [[ -z "$BETA_NUM" ]]; then
             VERSION_CODE=2090199
