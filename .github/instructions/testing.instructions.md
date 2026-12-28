@@ -60,14 +60,14 @@ Tests must not depend on wall-clock time, timezone, locale, device state, or net
 
 ## Priority coverage gaps
 
-These are the highest-risk untested paths (issue #73). New tests here are especially welcome:
+The highest-risk remaining gap is `#73`:
 
 1. **Queue snapshot round-trip** — `serializeQueueSnapshot` / `deserializeQueueSnapshot` encode 18
    positional fields with `\u001F` / `\u001E` separators and index-based parsing. Test unicode,
    empty fields, and metadata that itself contains the separator characters.
-2. **Stats aggregation windows** — every filter, across timezones and DST boundaries.
-3. **Library cache diffing** — add / remove / modify / no-change.
-4. **AutoEq parsing** — malformed input must surface an error, not be silently swallowed.
+
+*(Previous priority gaps now have tests: `StatsEngineFilterTest`, `LibraryCacheDifferTest`, and
+`AutoEqRepositoryTest`. Keep expanding them when touching those paths.)*
 
 ## What not to do
 

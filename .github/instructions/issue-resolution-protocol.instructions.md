@@ -51,10 +51,10 @@ Execute the following phased lifecycle for each assigned issue in strict sequent
 
 ## Phase 3: Verification & Quality Gates
 
-- **Deterministic Validation:** Run the project-defined quality toolchain in order:
-  1. Static analysis, linter, and type checker (e.g., `npm run lint`, `flake8`, `tsc`).
-  2. Targeted unit tests associated with the modified modules.
-  3. Full regression test suite.
+- **Deterministic Validation:** Run the canonical Android quality toolchain from `AGENTS.md` in order (stop at the first failure):
+  1. Static analysis / lint: `./gradlew :app:lintDebug` (`.\gradlew.bat` on Windows).
+  2. Unit tests (JVM): `./gradlew :app:testDebugUnitTest`.
+  3. Compile check: `./gradlew :app:assembleDebug`.
 - **Zero-Failure Invariant:** Under no circumstance may code be committed if any test fails, linter warns (under strict mode), or build artifacts fail to compile.
 - **Clean State Confirmation:** Ensure no temporary logs, debugger statements, debugging artifacts, or untracked cache files remain.
 
@@ -82,12 +82,15 @@ Execute the following phased lifecycle for each assigned issue in strict sequent
     ```bash
     gh pr create \
       --title "fix(<scope>): <short description> (closes #<ID>)" \
-      --body "### Summary of Changes"$'\n'"- Implemented targeted fix for issue #<ID>."$'\n\n'"### Verification"$'\n'"- All linters, unit tests, and regression suites passed locally."$'\n\n'"### Milestone"$'\n'"Tied to issue milestone for release tracking." \
-      --base <default-branch>
+      --body "### Summary of Changes"$'\n'"- Implemented targeted fix for issue #<ID>."$'\n\n'"### Verification"$'\n'"- :app:lintDebug, :app:testDebugUnitTest, and :app:assembleDebug passed locally."$'\n\n'"Closes #<ID>" \
+      --base master \
+      --head <branch-name> \
+      --milestone "<milestone>" \
+      --label "<label1>,<label2>" \
+      --assignee "@me"
     ```
 
-  - **Critical:** The `closes #<ID>` text in the PR title and/or body **must** reference the issue ID. GitHub will automatically close the issue when the PR merges.
-  - Verify the issue is bound to the correct milestone before opening the PR (it will be inherited from the issue).
+  - **Critical:** Propagate the issue's `--milestone`, `--label`s, and `--assignee "@me"`, and include `Closes #<ID>` on its own line in the PR body (per `AGENTS.md` Section 7).
 
 ---
 

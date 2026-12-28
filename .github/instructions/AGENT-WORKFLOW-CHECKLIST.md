@@ -55,9 +55,11 @@ git checkout -b fix/issue-<ID>-<kebab-case-slug>
 - Add tests (unit or integration) as required by the instructions for that layer.
 - Do not refactor unrelated code.
 - Do not upgrade dependencies out of scope.
-- When done, verify locally:
+- When done, verify locally (in order, stop on first failure; substitute `./gradlew` on macOS/Linux):
   ```powershell
-  ./gradlew lint test
+  .\gradlew.bat :app:lintDebug
+  .\gradlew.bat :app:testDebugUnitTest
+  .\gradlew.bat :app:assembleDebug
   # Fix any errors. Zero failures allowed.
   ```
 
@@ -88,8 +90,8 @@ Closes #42
 
 **Staging rule:** Explicitly stage files by path, never bulk-add:
 ```powershell
-git add app/src/main/java/com/example/tigerplayer/data/AuthInterceptor.kt
-git add app/src/test/java/com/example/tigerplayer/data/AuthInterceptorTest.kt
+git add app/src/main/java/com/tigerplayer/data/repository/AuthInterceptor.kt
+git add app/src/test/java/com/tigerplayer/data/repository/AuthInterceptorTest.kt
 git commit -m "fix(auth): prevent null auth token from caching
 
 - Store auth token check at interceptor, not in cache layer
@@ -108,23 +110,13 @@ git push -u origin <branch-name>
 Open the PR with explicit issue linkage:
 
 ```powershell
-gh pr create \
-  --title "fix(auth): prevent null auth token from caching (closes #42)" \
-  --body "### Summary of Changes
-- Store auth token check at interceptor, not in cache layer
-- Add test covering missing token edge case
-
-### Verification
-- All linters, unit tests, and regression suites passed locally.
-
-### Milestone
-- Tied to the issue milestone for release tracking.
-
-Closes #42" \
-  --base master \
-  --head fix/issue-42-null-auth-token \
-  --milestone "v2.1.0" \
-  --label "area:security,bug,P1-high" \
+gh pr create `
+  --title "fix(auth): prevent null auth token from caching (closes #42)" `
+  --body "### Summary of Changes`n- Store auth token check at interceptor, not in cache layer`n- Add test covering missing token edge case`n`n### Verification`n- :app:lintDebug, :app:testDebugUnitTest, and :app:assembleDebug passed locally.`n`nCloses #42" `
+  --base master `
+  --head fix/issue-42-null-auth-token `
+  --milestone "<milestone>" `
+  --label "area:security,bug,P1-high" `
   --assignee "@me"
 ```
 

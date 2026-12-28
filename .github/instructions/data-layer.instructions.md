@@ -1,5 +1,5 @@
 ---
-applyTo: 'app/src/main/java/com/example/tigerplayer/data/**'
+applyTo: 'app/src/main/java/com/tigerplayer/data/**'
 ---
 
 # Data Layer Guidelines
@@ -8,8 +8,8 @@ Covers Room, DataStore, repositories, remote APIs, and the local MediaStore sour
 
 ## Room — schema changes are irreversible in the field
 
-The database currently ships at `version = 11` with **no migrations registered** and
-`exportSchema = false` (issue #43). Until that is fixed, treat any entity change as a release blocker.
+The database ships at `version = 19` with `exportSchema = true` and registered `AutoMigration`s
+covering `11 -> 19` (schemas committed under `app/schemas/com.tigerplayer.data.local.TigerDatabase/`).
 
 Every schema change requires **all** of:
 
@@ -63,8 +63,7 @@ is irreplaceable user data, and `PlaylistTrackCrossRef` carries explicit user-au
 - Apply deltas (insert / update / delete). Never rewrite the whole table because one row changed.
 - Bound memory: do not materialize an entire multi-thousand-track library into a `List` when a
   batched or streaming read will do.
-- Keep the scan/diff logic in exactly one place. It is currently duplicated between
-  `refreshLocalCache` and `getLocalTracksWithProgress`.
+- Keep the scan/diff logic in exactly one place (`applyLibraryDiff` / `LibraryCacheDiffer`).
 
 ## Remote APIs
 
