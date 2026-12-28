@@ -135,6 +135,7 @@ class MediaControllerManager @Inject constructor(
     internal var elapsedRealtimeProvider: () -> Long = { SystemClock.elapsedRealtime() }
     private var retryJob: Job? = null
     private val pendingControllerActions = ArrayDeque<PendingControllerAction>()
+    private val pendingQueueJobs = java.util.concurrent.CopyOnWriteArrayList<Job>()
     private var restoreStateJob: Job? = null
     @Volatile private var playbackParamsGeneration = 0L
     @Volatile private var shuffleModeGeneration = 0L
@@ -1068,6 +1069,7 @@ class MediaControllerManager @Inject constructor(
 
     fun setPlaylistAndPlay(tracks: List<AudioTrack>, startIndex: Int = 0) {
         setPlaylistJob?.cancel()
+        infinitePlayJob?.cancel()
         val replaceGen = synchronized(connectionLock) {
             pendingControllerActions.removeAll { it.supersededByPlaylistReplace }
             ++playlistReplaceGeneration
@@ -1127,7 +1129,7 @@ class MediaControllerManager @Inject constructor(
     fun playNextBatch(tracks: List<AudioTrack>) {
         if (tracks.isEmpty()) return
         val replaceGen = synchronized(connectionLock) { playlistReplaceGeneration }
-        managerScope.launch {
+        val job = managerScope.launch {
             val mediaItems = withContext(Dispatchers.Default) {
                 tracks.map { createMediaItem(it.copy(isAutoQueued = false)) }
             }
@@ -1149,6 +1151,8 @@ class MediaControllerManager @Inject constructor(
                 saveCurrentState()
             }
         }
+        pendingQueueJobs.add(job)
+        job.invokeOnCompletion { pendingQueueJobs.remove(job) }
     }
 
     fun addToQueue(track: AudioTrack) {
@@ -1162,7 +1166,7 @@ class MediaControllerManager @Inject constructor(
     fun addBatchToQueue(tracks: List<AudioTrack>) {
         if (tracks.isEmpty()) return
         val replaceGen = synchronized(connectionLock) { playlistReplaceGeneration }
-        managerScope.launch {
+        val job = managerScope.launch {
             val mediaItems = withContext(Dispatchers.Default) {
                 tracks.map { createMediaItem(it.copy(isAutoQueued = false)) }
             }
@@ -1191,6 +1195,8 @@ class MediaControllerManager @Inject constructor(
                 saveCurrentState()
             }
         }
+        pendingQueueJobs.add(job)
+        job.invokeOnCompletion { pendingQueueJobs.remove(job) }
     }
 
     /**
@@ -1782,7 +1788,13 @@ class MediaControllerManager @Inject constructor(
                 action(activeController)
             } else {
                 managerScope.launch {
-                    mediaController?.takeIf { it.isConnected }?.let(action)
+                    val controllerToUse = synchronized(connectionLock) {
+                        if (expectedPlaylistGeneration != null && expectedPlaylistGeneration != playlistReplaceGeneration) {
+                            return@launch
+                        }
+                        mediaController?.takeIf { it.isConnected }
+                    }
+                    controllerToUse?.let(action)
                 }
             }
             return
@@ -1793,6 +1805,10 @@ class MediaControllerManager @Inject constructor(
 
     internal suspend fun awaitSetPlaylistJobForTest() {
         setPlaylistJob?.join()
+    }
+
+    internal suspend fun awaitPendingQueueJobsForTest() {
+        pendingQueueJobs.toList().forEach { it.join() }
     }
 
     internal suspend fun awaitRestoreStateJobForTest() {

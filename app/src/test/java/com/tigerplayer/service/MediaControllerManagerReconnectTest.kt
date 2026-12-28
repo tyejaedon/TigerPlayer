@@ -158,7 +158,9 @@ class MediaControllerManagerReconnectTest {
 
     @Test
     fun `resume queued while disconnected replays play on reconnect`() = runTest(testDispatcher) {
-        val controller = mockConnectedController(itemCount = 1, playing = false)
+        val controller = mockConnectedController(itemCount = 1, playing = false).apply {
+            every { getMediaItemAt(any()) } returns MediaItem.Builder().setMediaId("existing-1").build()
+        }
         every { controller.playbackState } returns Player.STATE_READY
 
         manager.resume()
@@ -266,7 +268,9 @@ class MediaControllerManagerReconnectTest {
         every { playbackPrefs.playbackSpeed } returns flowOf(1.0f)
         every { playbackPrefs.pitch } returns flowOf(1.0f)
 
-        val controller = mockConnectedController(itemCount = 1, playing = false)
+        val controller = mockConnectedController(itemCount = 1, playing = false).apply {
+            every { getMediaItemAt(any()) } returns MediaItem.Builder().setMediaId("existing-1").build()
+        }
 
         manager.setPlaybackParameters(1.5f, 1.1f)
         manager.onControllerConnected(controller)
@@ -315,7 +319,9 @@ class MediaControllerManagerReconnectTest {
 
     @Test
     fun `maybeResumeOnRouteConnect and sendCustomCommand queue while disconnected and replay on reconnect`() = runTest(testDispatcher) {
-        val controller = mockConnectedController(itemCount = 1, playing = false)
+        val controller = mockConnectedController(itemCount = 1, playing = false).apply {
+            every { getMediaItemAt(any()) } returns MediaItem.Builder().setMediaId("existing-1").build()
+        }
         every { controller.playbackState } returns Player.STATE_READY
 
         val command = SessionCommand(AudioPlayerService.ACTION_SET_ACOUSTIC_ENV, Bundle.EMPTY)
@@ -532,7 +538,9 @@ class MediaControllerManagerReconnectTest {
 
     @Test
     fun `sendCustomCommand coalesces by commandCode when customAction is empty`() = runTest(testDispatcher) {
-        val controller = mockConnectedController(itemCount = 1, playing = false)
+        val controller = mockConnectedController(itemCount = 1, playing = false).apply {
+            every { getMediaItemAt(any()) } returns MediaItem.Builder().setMediaId("existing-1").build()
+        }
         val ratingCommand = SessionCommand(SessionCommand.COMMAND_CODE_SESSION_SET_RATING)
         val libraryCommand = SessionCommand(SessionCommand.COMMAND_CODE_LIBRARY_GET_LIBRARY_ROOT)
 
@@ -558,10 +566,32 @@ class MediaControllerManagerReconnectTest {
         manager.playNextBatch(listOf(staleTrack1))
         manager.addBatchToQueue(listOf(staleTrack2))
         manager.setPlaylistAndPlay(listOf(replacementTrack), startIndex = 0)
+        manager.awaitPendingQueueJobsForTest()
         manager.awaitSetPlaylistJobForTest()
         testScheduler.advanceUntilIdle()
-        // Allow Dispatchers.Default item-mapping coroutines to resume and attempt enqueue.
-        Thread.sleep(150L)
+
+        manager.onControllerConnected(controller)
+        testScheduler.advanceUntilIdle()
+
+        val itemsSlot = slot<List<MediaItem>>()
+        verify(exactly = 1) { controller.setMediaItems(capture(itemsSlot), 0, C.TIME_UNSET) }
+        assertEquals(listOf("replacement-1"), itemsSlot.captured.map { it.mediaId })
+    }
+
+    @Test
+    fun `late playNextBatch and addBatchToQueue initiated before setPlaylistAndPlay do not append to populated controller`() = runTest(testDispatcher) {
+        val staleTrack1 = sampleTrack("stale-1")
+        val staleTrack2 = sampleTrack("stale-2")
+        val replacementTrack = sampleTrack("replacement-1")
+        val controller = mockConnectedController(itemCount = 1, playing = false).apply {
+            every { getMediaItemAt(any()) } returns MediaItem.Builder().setMediaId("existing-1").build()
+        }
+
+        manager.playNextBatch(listOf(staleTrack1))
+        manager.addBatchToQueue(listOf(staleTrack2))
+        manager.setPlaylistAndPlay(listOf(replacementTrack), startIndex = 0)
+        manager.awaitPendingQueueJobsForTest()
+        manager.awaitSetPlaylistJobForTest()
         testScheduler.advanceUntilIdle()
 
         manager.onControllerConnected(controller)
