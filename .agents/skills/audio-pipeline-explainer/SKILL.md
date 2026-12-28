@@ -22,7 +22,7 @@ Provide an ASCII or Mermaid diagram illustrating the data flow, highlighting thr
 
 ### Step 3: Deep Technical Breakdown with Inline Definitions
 Explain the implementation using accurate engineering jargon. Every time a domain-specific term is introduced, define it immediately inline using parenthetical or em-dash notation.
-* *Example:* "ExoPlayer feeds raw **PCM** (*Pulse-Code Modulation* — the uncompressed, digital numeric representation of analog sound waves) audio frames into `AdaptiveDspEngine`. This engine runs on the dedicated audio output thread and uses a **circular look-ahead buffer** (*a fixed-size memory ring that delays the signal by 5 milliseconds to detect upcoming volume spikes before they reach the speakers*) to prevent **clipping** (*harsh digital distortion occurring when audio signal amplitude exceeds maximum allowable digital range*)."
+* *Example:* "ExoPlayer feeds raw **PCM** (*Pulse-Code Modulation* — the uncompressed, digital numeric representation of analog sound waves) audio frames into `AdaptiveDspEngine`. This engine runs on the dedicated audio output thread and uses a **zero-latency true-peak limiter** (*a real-time ceiling guard that catches peaks at 0.0 dBFS without adding a look-ahead delay buffer, preserving sample-accurate gapless transitions*) to prevent **clipping** (*harsh digital distortion occurring when audio signal amplitude exceeds maximum allowable digital range*)."
 
 ### Step 4: Tabulated Jargon Glossary
 Conclude every architectural section with a structured Markdown table defining every technical term used, its specific role in the pipeline, and what happens if it fails.
@@ -31,7 +31,7 @@ Conclude every architectural section with a structured Markdown table defining e
 | :--- | :--- | :--- | :--- |
 | **PCM (Pulse-Code Modulation)** | The raw numeric values representing sound waves. | Input and output format for all internal `AudioProcessor` stages. | Audio cannot be digitally manipulated or rendered. |
 | **AudioSink** | The destination audio consumer that manages hardware output buffers. | Bridges ExoPlayer's decoding output to the Android system audio server (`AudioTrack`). | Audio stutter, buffer underruns, or complete silence. |
-| **Look-Ahead Limiter** | A safety cushion that inspects upcoming audio peaks before outputting them. | Prevents digital overs/distortion when multiple EQ bands or reverbs are boosted. | Harsh acoustic clipping, cracking, or speaker distortion. |
+| **Zero-Latency True-Peak Limiter** | A real-time ceiling guard that prevents overs without adding buffer delay. | Prevents digital overs/distortion when multiple EQ bands or reverbs are boosted while preserving gapless sample counts (`#290`). | Harsh acoustic clipping, cracking, or speaker distortion. |
 
 ---
 
@@ -54,16 +54,15 @@ Use this reference when explaining TigerPlayer's specific audio subsystems:
     │                                           │
     │ 1. AdaptiveDspEngine                      │
     │    ├── ReplayGain Normalization           │
+    │    ├── Binaural Crossfeed Processor       │
     │    ├── M/S Stereo Widener                 │
     │    ├── Cytotoxic Parametric EQ (SVF)      │
     │    ├── Schroeder Hall Reverb              │
     │    ├── Prism 3-Stem Isolator              │
-    │    └── Look-Ahead Peak Limiter & AGC      │
+    │    ├── 6-band FFT Spectral Analyzer       │
+    │    └── Zero-Latency True-Peak Limiter     │
     │                                           │
-    │ 2. FftProcessor                           │
-    │    └── 6-band FFT spectral bin analysis   │
-    │                                           │
-    │ 3. WaveformCaptureProcessor               │
+    │ 2. WaveformCaptureProcessor               │
     │    └── Downsampled PCM wave ring-buffer   │
     └──────────────────┬────────────────────────┘
                        │

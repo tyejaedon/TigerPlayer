@@ -5,7 +5,7 @@ description: Architecture, rendering performance, and haptic synchronization for
 
 # Audio-Reactive UI & Visualizer Skill
 
-This skill provides implementation patterns, performance guardrails, and rendering mechanics for TigerPlayer's audio-reactive visualization suite (such as `TigerVortexRender`, `FluidRenderEngine`, `CoverScreenDiscoveryView`, and `AudioPlayerService` haptics).
+This skill provides implementation patterns, performance guardrails, and rendering mechanics for TigerPlayer's audio-reactive visualization suite (such as `TigerVortexRender`, `FluidRenderer`, `CoverScreenDiscoveryView`, and `AudioPlayerService` haptics).
 
 ---
 
@@ -25,9 +25,9 @@ Think of the **Visualizer & Haptics Engine** as the senses of the music player�
             │
             ▼
 ┌───────────────────────────┐
-│ Media3 AudioProcessor     │
-│ 1. FftProcessor           │ ──> Performs 512/1024-point Fast Fourier Transform
-│ 2. WaveformCaptureProc    │ ──> Computes RMS amplitude & downsamples waveform
+│ Media3 AudioProcessor        │
+│ 1. AdaptiveDspEngine         │ ──> Runs FftSpectralAnalyzer for 6-band energy
+│ 2. WaveformCaptureProcessor  │ ──> Computes RMS amplitude & downsamples waveform
 └───────────┬───────────────┘
             │
             ▼
@@ -52,7 +52,7 @@ Rendering complex graphics in real time requires strict adherence to Android per
 * **The Solution:** Pre-allocate vectors, coordinate arrays, and paint objects inside `remember` blocks or ViewModel holders. Re-use existing buffers across frame updates to prevent Android Garbage Collection (GC) pauses that cause stutter.
 
 ### Guardrail 2: 6-Band Spectral Energy Partitioning
-The `FftProcessor` categorizes raw spectral frequencies into 6 human-perceptible dynamic bands:
+`AdaptiveDspEngine` (via `FftSpectralAnalyzer`) categorizes raw spectral frequencies into 6 human-perceptible dynamic bands:
 1. **Sub-Bass (< 60 Hz):** Powers foundational canvas pulse, camera zoom, and deep haptics.
 2. **Bass (60 - 250 Hz):** Drives primary rhythm rings, bar visualizers, and beat pulses.
 3. **Low-Mid (250 - 500 Hz):** Controls harmonic warmth and core particle movement.
@@ -77,7 +77,7 @@ Where **Spectral Flux** measures the rate of energy increase from the previous f
 * **Refractory Cooldown:** Enforces a minimum `90 ms` cooldown (`AUDIO_REACTIVE_HAPTIC_COOLDOWN_MS`) between pulses. This prevents the phone vibrator motor from overheating or blurring individual drum hits into an unappealing continuous hum.
 
 ### 3. Vibration Profiles & Safety Bounds
-* **Profiles:** `BALANCED`, `PUNCHY`, `SUBTLE`.
+* **Profiles:** `SUBTLE`, `BALANCED`, `AGGRESSIVE` (`AudioReactiveHapticsProfile`).
 * **Clamping:** Amplitudes are constrained between `40` (minimum perceptible tick) and `255` (maximum motor limit). Pulse durations are bounded between `10 ms` and `20 ms` for crisp, percussive haptic clicks.
 
 ---

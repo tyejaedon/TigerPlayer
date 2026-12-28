@@ -85,7 +85,11 @@
                                 │
                                 ▼
                 ┌───────────────────────────────┐
-                │  ./gradlew lint test          │
+                │  ./gradlew.bat :app:lintDebug │
+                │  ./gradlew.bat                │
+                │    :app:testDebugUnitTest     │
+                │  ./gradlew.bat                │
+                │    :app:assembleDebug         │
                 │  ✅ All pass?                 │
                 └────────────┬──────────────────┘
                              │
@@ -179,20 +183,14 @@ Closes #42
 ## PR Title & Body Template
 
 ```powershell
-gh pr create \
-  --title "fix(scope): description (closes #<ID>)" \
-  --body "### Summary of Changes
-- Change 1
-- Change 2
-
-### Verification
-- All linters, unit tests, and regression suites passed locally.
-
-### Milestone
-- Tied to issue milestone for release tracking.
-
-Closes #<ID>" \
-  --base master
+gh pr create `
+  --title "fix(scope): description (closes #<ID>)" `
+  --body "### Summary of Changes`n- Change 1`n- Change 2`n`n### Verification`n- :app:lintDebug, :app:testDebugUnitTest, and :app:assembleDebug passed locally.`n`nCloses #<ID>" `
+  --base master `
+  --head <branch-name> `
+  --milestone "<milestone>" `
+  --label "<label1>,<label2>" `
+  --assignee "@me"
 ```
 
 **Critical Points:**

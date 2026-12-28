@@ -1,5 +1,5 @@
 ---
-applyTo: 'app/src/main/java/com/example/tigerplayer/service/**,app/src/main/java/com/example/tigerplayer/engine/**'
+applyTo: 'app/src/main/java/com/tigerplayer/service/**,app/src/main/java/com/tigerplayer/engine/**'
 ---
 
 # Audio, Playback & DSP Guidelines
@@ -12,7 +12,7 @@ audible, hard to reproduce, and frequently device-specific. Apply extra care.
 `AudioPlayerService` installs a custom `DefaultAudioSink` whose processor chain is, in order:
 
 ```
-AdaptiveDspEngine -> FftProcessor -> WaveformCaptureProcessor
+AdaptiveDspEngine -> WaveformCaptureProcessor
 ```
 
 Anything inside an `AudioProcessor.queueInput` implementation runs on the **audio thread**.
@@ -50,7 +50,7 @@ The app offers a bit-perfect route (`routeToSystemDecoderDsp` / audio offload). 
 
 ## Media3 session rules
 
-- `AudioPlayerService` is a `MediaSessionService`. All `Player` access must be on the application
+- `AudioPlayerService` is a `MediaLibraryService` (migrated from `MediaSessionService` in `#60`). All `Player` access must be on the application
   main thread — Media3 is not thread-safe.
 - Register custom `SessionCommand`s in `onConnect` **and** handle them in `onCustomCommand`.
   Call `invalidateCustomLayout()` after any state change that alters a button icon or label.

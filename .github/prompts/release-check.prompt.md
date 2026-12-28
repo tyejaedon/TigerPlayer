@@ -13,16 +13,21 @@ explicitly asked. Produce a go / no-go verdict.
 Check the state of each and report open/closed:
 
 ```powershell
-gh issue list --milestone "v2.1.1 Foundation" --label P0-blocker --state all
+gh issue list --milestone "v2.9.2" --label P0-blocker --state open
 ```
 
-| Issue | Blocker                                                         |
-|-------|-----------------------------------------------------------------|
-| #42   | Listening stats inflated — analytics present fabricated data    |
-| #43   | Room has no migrations — upgrade crash for every existing user  |
-| #44   | Navidrome URLs malformed + expiring tokens cached               |
-| #45   | `versionCode = 1`, `applicationId` is `com.example.tigerplayer` |
-| #46   | Spotify client secret shipped in the APK                        |
+Also verify any other active release milestone (`v2.2 Parity`, `v2.3 Signature`). Current known
+`v2.9.2` P0 blockers include:
+
+| Issue | Blocker                                                                 |
+|-------|-------------------------------------------------------------------------|
+| #548  | Storage: Room DB filename / estimated DB bytes vs purgeable totals      |
+| #549  | Network/security: `cleartextTrafficPermitted=false` vs Navidrome HTTP   |
+| #550  | Data/testing: `Dispatchers.IO` SharedPreferences NPE in Android CI      |
+| #551  | Build/CI: `versionCode` floor & `compileSdk 37` vs CI SDK 36 mismatch   |
+| #552  | Playback/coverscreen: racy `onShufflePlay` queue replacement            |
+
+*(Earlier v2.1.1 foundation blockers `#42`–`#46`, `#48`, and `#75` are closed.)*
 
 ## 2. Build configuration
 
@@ -48,7 +53,7 @@ git --no-pager log --all --oneline -- secrets.properties local.properties "*.jks
 
 ## 4. Manifest & security
 
-- [ ] `usesCleartextTraffic` is not enabled app-wide (issue #47)
+- [ ] `usesCleartextTraffic` is not enabled app-wide; self-hosted Navidrome HTTP consent aligns with `network_security_config.xml` (issue `#549`)
 - [ ] Permissions are minimal and justified; each dangerous permission has a runtime rationale
 - [ ] Receivers registered in code use an explicit export flag (issue #48)
 - [ ] `foregroundServiceType="mediaPlayback"` is declared with the matching permission
@@ -58,10 +63,11 @@ git --no-pager log --all --oneline -- secrets.properties local.properties "*.jks
 ```powershell
 .\gradlew.bat :app:lintDebug
 .\gradlew.bat :app:testDebugUnitTest
+.\gradlew.bat :app:assembleFossDebug
 .\gradlew.bat :app:assembleRelease
 ```
 
-- [ ] All three pass
+- [ ] All four pass (including `foss` flavor parity and CI SDK alignment, `#551`)
 - [ ] **Release build installed and smoke-tested on a physical device** — R8 stripping and missing
       ProGuard keep rules do not surface in debug builds
 - [ ] Playback, Navidrome sync, and Spotify auth verified on device (CI uses placeholder secrets,

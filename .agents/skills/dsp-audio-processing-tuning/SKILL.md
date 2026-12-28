@@ -1,11 +1,11 @@
 ---
 name: dsp-audio-processing-tuning
-description: Algorithmic guide and tuning reference for real-time PCM audio processing in AdaptiveDspEngine, including State Variable Filters, Linkwitz-Riley crossovers, Schroeder reverb, look-ahead limiting, and ReplayGain.
+description: Algorithmic guide and tuning reference for real-time PCM audio processing in AdaptiveDspEngine, including State Variable Filters, Linkwitz-Riley crossovers, Schroeder reverb, binaural crossfeed, zero-latency true-peak limiting, and ReplayGain.
 ---
 
 # DSP Audio Processing & Tuning Skill
 
-This skill provides algorithmic details, tuning parameters, and verification procedures for TigerPlayer's digital signal processing (DSP) pipeline implemented in `AdaptiveDspEngine.kt` and its satellite processing classes.
+This skill provides algorithmic details, tuning parameters, and verification procedures for TigerPlayer's digital signal processing (DSP) pipeline implemented in `engine/dsp/DspEngine.kt` and its satellite processing classes.
 
 ---
 
@@ -22,7 +22,7 @@ Think of the **DSP Engine** (*Digital Signal Processing Engine*) as a master rec
 ## 2. Core Processing Compartments & Algorithms
 
 ### Compartment A: Parametric Equalizer (Cytotoxic State Variable Filters & Auto-Headroom)
-* **Location:** `StateVariableFilter.kt`, `BiquadDesigner.kt`, and `AdaptiveDspEngine.kt`
+* **Location:** `StateVariableFilter.kt`, `BiquadDesigner.kt`, and `engine/dsp/DspEngine.kt`
 * **Algorithm:** Topology-Preserving Transform (TPT) State Variable Filter (SVF).
 * **Composite Peak Auto-Headroom:**
   Instead of summing positive gains algebraically (e.g. $5\text{ dB} + 4\text{ dB} = 9\text{ dB}$ attenuation), `BiquadDesigner.calculateCompositePeakGainDb()` evaluates the true peak composite filter response curve across the audible spectrum ($20\text{ Hz} - 20\text{ kHz}$) using the cascaded transfer functions. Headroom attenuation is set strictly to:
@@ -52,15 +52,13 @@ Think of the **DSP Engine** (*Digital Signal Processing Engine*) as a master rec
   - 2 series All-Pass Filters (`delay = 225` and `556` samples) to diffuse sound reflections smoothly across stereo channels.
   - Stereophonic decorrelation via small right-channel delay offsets.
 
-### Compartment D: Look-Ahead True-Peak Limiter & AGC Protection
-* **Location:** `AdaptiveDspEngine.kt`
+### Compartment D: Zero-Latency True-Peak Limiter & AGC Protection
+* **Location:** `engine/dsp/DspEngine.kt`
 * **Configuration:**
-  - `LOOK_AHEAD_BUFFER_SIZE = 1024` samples (fixed allocation to prevent GC churn).
-  - `lookAheadDelaySamples = 240` samples (approx. `4.5 - 5.4 ms` sample-rate aware).
+  - Zero-latency limiting (the legacy 216/240-sample look-ahead delay buffer was removed in `#290` so gapless FLAC transitions preserve exact sample counts with zero inserted silence or dropped tails).
   - `TRUE_PEAK_THRESHOLD = 1.0f` ($0.0\text{ dBFS}$ transparent ceiling).
-  - `LIMITER_ATTACK_SEC = 0.0008f` ($0.8\text{ ms}$ look-ahead settling attack).
-  - `LIMITER_RELEASE_SEC = 0.050f` ($50\text{ ms}$ rapid recovery release, zero pumping).
-* **Operation:** Audio frames enter a circular delay line. The detector inspects upcoming signal peaks ahead of output generation. On lossless streams (`audio/flac`, `audio/wav`, `audio/alac`, `audio/aiff`, and 24-bit/Float PCM), AGC gain reduction is completely bypassed when EQ bands have zero or negative boost, guaranteeing $0\text{ dB}$ gain reduction up to $0\text{ dBFS}$. When digital overs are imminent (positive EQ boosts, Schroeder reverb summing), the look-ahead curve engages smoothly to catch peaks at $1.0f$ without hard digital clipping or dynamic pumping.
+  - ReplayGain transitions ramp per sample over a 5 ms slew window via lock-free atomic targets.
+* **Operation:** On lossless streams (`audio/flac`, `audio/wav`, `audio/alac`, `audio/aiff`, and 24-bit/Float PCM) with flat/disabled EQ, `STUDIO` environment, inactive crossfeed, `BYPASS` Prism mode, and unity ReplayGain (or bit-perfect mode), `AdaptiveDspEngine` takes a zero-allocation byte-copy fast path (`#282`). When positive EQ boosts or reverb summing approach `0 dBFS`, the true-peak limiter engages smoothly without hard digital clipping.
 
 ### Compartment E: ReplayGain Dynamic Scaling
 * **Location:** `ReplayGainCalculator.kt` & `ReplayGainTagParser.kt`
@@ -74,11 +72,11 @@ Think of the **DSP Engine** (*Digital Signal Processing Engine*) as a master rec
 ## 3. Hardware Quirk Handling (Samsung Compatibility)
 
 * **Float vs Integer PCM:** Many Samsung audio drivers crash or drop frames in the hardware HAL when feeding 32-bit floating point audio directly to certain Bluetooth decoders or SoundAlive post-processors.
-* **Guardrail:** In `AudioPlayerService.kt`:
+* **Guardrail:** `DirectOutputPolicy` (`engine/dsp/DirectOutputPolicy.kt`) and `AudioPlayerService.kt` negotiate direct 44.1 kHz–192 kHz PCM output via `AudioTrack.isDirectPlaybackSupported` (API 29+) and `AudioManager.getDirectPlaybackSupport` (API 33+), keeping `enableFloatOutput` guarded to preserve the Samsung PCM exception:
   ```kotlin
   val enableFloatOutput = !isSamsungDevice
   ```
-  On Samsung hardware, the sink processes internally as float but down-samples cleanly to 16-bit integer PCM before passing buffers to Android `AudioTrack`.
+  On Samsung hardware, the sink processes internally as float and passes integer PCM to Android `AudioTrack`.
 
 ---
 
@@ -92,5 +90,5 @@ Think of the **DSP Engine** (*Digital Signal Processing Engine*) as a master rec
 | **Linkwitz-Riley (LR4)** | A 4th-order crossover filter with a 24 dB/octave slope. | Ensures adjacent frequency stems sum to a perfectly flat response. | Volume dips or phase distortion at the crossover point. |
 | **Comb Filter** | A delayed version of a signal added to itself. | Simulates the multiple acoustic room reflections in the Schroeder reverb. | Metallic ringing if loop gain exceeds stability limits. |
 | **All-Pass Filter** | A filter that modifies phase without altering frequency amplitudes. | Diffuses echo reflections in the reverb stage to sound like a spacious room. | Flat, mechanical-sounding artificial reverb. |
-| **Look-Ahead Limiter** | An anticipatory volume limiter that buffers sound briefly. | Detects upcoming peaks and clamps gain before digital clipping occurs. | Audible clipping crackles or distorted transient kicks. |
+| **Zero-Latency True-Peak Limiter** | A real-time ceiling guard that adds no buffer delay. | Clamps gain smoothly before digital clipping while preserving gapless sample counts (`#290`). | Audible clipping crackles or distorted transient kicks. |
 | **ReplayGain** | Metadata specifying volume adjustments to match perceived loudness. | Normalizes volume differences between tracks from different albums. | Sudden volume jumps when switching songs in shuffle mode. |

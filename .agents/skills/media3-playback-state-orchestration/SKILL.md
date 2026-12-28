@@ -1,6 +1,6 @@
 ---
 name: media3-playback-state-orchestration
-description: State management, dual-transport routing, gapless pre-buffering, and mutex-guarded offload volume transitions using AndroidX Media3 and MediaSessionService.
+description: State management, dual-transport routing, gapless pre-buffering, and mutex-guarded offload volume transitions using AndroidX Media3 and MediaLibraryService.
 ---
 
 # Media3 Playback State & Orchestration Skill
@@ -21,10 +21,10 @@ Think of the **Media Orchestration Layer** as an air-traffic controller for musi
 ## 2. Core Orchestration Mechanisms
 
 ### Compartment A: Foreground Service & MediaSession Lifecycle
-* **Host Service:** `AudioPlayerService` inherits from AndroidX Media3 `MediaSessionService`.
+* **Host Service:** `AudioPlayerService` inherits from AndroidX Media3 `MediaLibraryService` (migrated from `MediaSessionService` in `#60`).
 * **Foreground Contract:**
   - Manages `MediaNotification.Builder` using `MediaStyle` notification.
-  - Automatically updates metadata (`MediaMetadataCompat`), album art, playback state flags, and custom action commands (`ACTION_SHUFFLE`, `ACTION_REPEAT`, `ACTION_TOGGLE_DSP`, `ACTION_LOAD_PEQ`).
+  - Automatically updates Media3 `MediaMetadata`, album art, playback state flags, and custom action commands (`ACTION_SHUFFLE`, `ACTION_REPEAT`, `ACTION_TOGGLE_DSP`, `ACTION_LOAD_PEQ`).
   - Releases system resources and cancels background coroutine scopes safely on `onDestroy()`.
 
 ### Compartment B: Hardware Offload Volume Ramp (`offloadTransitionMutex`)

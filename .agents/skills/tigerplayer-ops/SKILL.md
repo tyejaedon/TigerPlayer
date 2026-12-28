@@ -9,14 +9,14 @@ This skill provides fast, token-efficient procedures for building, testing, and 
 
 ## 1. Quality Gate Toolchain
 
-Always run these sequentially on Windows PowerShell from `C:\TigerPlayer`:
+Always run these sequentially from the repository root (`.\gradlew.bat` on Windows PowerShell, `./gradlew` on macOS/Linux), stopping at the first failure:
 
 ```powershell
-# 1. JVM Unit tests (JVM fast path)
-.\gradlew.bat :app:testDebugUnitTest
-
-# 2. Lint check
+# 1. Static analysis / lint
 .\gradlew.bat :app:lintDebug
+
+# 2. JVM Unit tests
+.\gradlew.bat :app:testDebugUnitTest
 
 # 3. Assemble check
 .\gradlew.bat :app:assembleDebug
@@ -51,7 +51,7 @@ Verify each flavor independently:
 ```
 
 ## 4. Audio Engine & Playback Verification
-- Inspect `PlaybackEngine.kt` and `PlaybackService.kt` for MediaSession callbacks.
+- Inspect `PlaybackEngine.kt` and `AudioPlayerService.kt` for `MediaLibrarySession` callbacks.
 - Ensure all remote calls to Spotify App Remote are safely isolated behind `SpotifyAppRemoteClient` interface.
 - Never import `com.spotify.android.appremote.*` in common `src/main` code.
 

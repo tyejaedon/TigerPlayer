@@ -20,12 +20,12 @@ Room persistence, unifying a local library with Navidrome (Subsonic) and Spotify
 
 | Property                              | Value                                   |
 |---------------------------------------|-----------------------------------------|
-| Language                              | Kotlin `2.2.20`                         |
+| Language                              | Kotlin `2.4.20`                         |
 | JDK                                   | 17                                      |
-| `minSdk` / `targetSdk` / `compileSdk` | 29 / 36 / 36                            |
+| `minSdk` / `targetSdk` / `compileSdk` | 29 / 37 / 37                            |
 | DI                                    | Hilt (KSP)                              |
-| Persistence                           | Room + DataStore Preferences            |
-| Playback                              | AndroidX Media3 (`MediaSessionService`) |
+| Persistence                           | Room (`v19`, `exportSchema = true`) + DataStore Preferences |
+| Playback                              | AndroidX Media3 `1.11.1` (`MediaLibraryService`) |
 | Networking                            | Retrofit + Gson                         |
 | Images                                | Coil                                    |
 | Build                                 | Gradle Kotlin DSL + version catalog     |
@@ -72,6 +72,7 @@ Run a single test class:
 ```properties
 SPOTIFY_CLIENT_ID=...
 LASTFM_API_KEY=...
+LASTFM_API_SECRET=...
 YOUTUBE_API_KEY=...
 ```
 
@@ -85,15 +86,18 @@ The build **will still succeed** without it, so a green build does not prove clo
 ## 3. Repository map
 
 ```
-app/src/main/java/com/example/tigerplayer/
+app/src/main/java/com/tigerplayer/
   data/
-    local/          Room DB, DAOs, entities, DataStore, encrypted prefs
-    remote/api/     Retrofit interfaces (Subsonic, Spotify, Last.fm, LRCLIB, iTunes, YouTube, Wikipedia)
+    local/          Room DB (v19), DAOs, entities, DataStore, encrypted prefs
+    remote/api/     Retrofit interfaces (Subsonic, Spotify, Last.fm, LRCLIB, iTunes, YouTube, Wikipedia, Deezer, Netease, Kugou, AutoEq)
+    remote/provider/ Pluggable lyrics providers (LRCLIB, Kugou, Netease, local)
     repository/     Repositories - the only layer that talks to data sources
-    source/         LocalAudioDataSource (MediaStore)
-    model/          AudioTrack, Playlist domain models
-  engine/           Domain orchestration - see section 4
-  service/          AudioPlayerService, MediaControllerManager, audio processors
+    source/         LocalAudioDataSource (MediaStore), LocalTagDataSource, LocalLyricsSource
+    backup/         BackupManager JSON export/import
+    model/          AudioTrack, Playlist, ApiStatus, StorageBreakdown domain models
+  engine/           Domain orchestration (dsp/, graphics/, library/, network/, playback/, scrobble/, stats/) - see section 4
+  service/          AudioPlayerService (MediaLibraryService), MediaControllerManager, audio processors
+  widget/           Glance home screen & cover screen widgets
   ui/               Compose screens, grouped by feature
   navigation/       NavGraph + Screen routes
   di/               Hilt modules
@@ -114,9 +118,12 @@ UI (Compose) -> ViewModel -> Engine -> Repository -> DataSource / DAO / API
 
 - **Composables** receive state and lambdas. No `ViewModel` business logic, no direct repository access.
 - **ViewModels** expose `StateFlow`. They orchestrate engines; they do not contain domain logic.
-- **Engines** (`engine/`) hold domain logic and are plain `@Inject` classes, not Android-aware.
-  Existing: `PlaybackEngine`, `LibraryEngine`, `MetadataEngine`, `StatsEngine`, `NetworkEngine`,
-  `WaveformEngine`, `AdaptiveDspEngine`, `GraphicsEngine`, `FluidRenderEngine`, `VizualizerEngine`.
+- **Engines** (`engine/`) hold domain logic and are plain `@Inject` classes, not Android-aware, grouped by domain:
+  `dsp/` (`AdaptiveDspEngine`, `AudioDeviceEngine`, `BinauralCrossfeedProcessor`, `DirectOutputPolicy`, `OffloadVolumePolicy`, `ReplayGainCalculator`, `SchroederHallProcessor`),
+  `graphics/` (`GraphicsEngine`, `FluidRenderer`, `VizualizerEngine`, `WaveformEngine`, `WaveformComputation`, `FftSpectralAnalyzer`, `PrismIsolator`),
+  `library/` (`LibraryEngine`, `MetadataEngine`, `FolderTreeBuilder`, `MediaBrowseTree`, `SmartPlaylistEngine`),
+  `network/` (`NetworkEngine`), `playback/` (`PlaybackEngine`, `PlaybackQueuePolicy`, `RecommendationRanker`, `SleepTimerController`),
+  `scrobble/` (`ScrobbleEngine`), `stats/` (`StatsEngine`).
 - **Repositories** own data access and caching. `@Singleton`.
 - Prefer adding to an existing engine over creating a new one.
 
@@ -151,8 +158,7 @@ UI (Compose) -> ViewModel -> Engine -> Repository -> DataSource / DAO / API
    `*.jks` / `*.keystore`. Never echo a token, password, or `BuildConfig` secret into logs or chat.
 3. **Never** log user library content (track titles, paths, artist names) at `Log.d`/`Log.i`
    in code that ships. Gate diagnostics behind `if (BuildConfig.DEBUG)`.
-4. **Never** bump the Room `version` in `TigerDatabase` without adding a migration **and** a
-   migration test. See issue #43 — there are currently no migrations at all.
+4. **Never** bump the Room `version` in `TigerDatabase` without adding a migration (or `@AutoMigration`), committing the updated `app/schemas/` JSON, **and** adding a migration test (`exportSchema = true`, currently `version = 19` with `AutoMigration 11 -> 19`).
 5. **Never** add a dependency version inline. Use `gradle/libs.versions.toml`.
 6. **Never** reintroduce `configurations.all { resolutionStrategy { force(...) } }` in `app/build.gradle.kts`.
    The legacy stdlib workaround has been decommissioned (issue #75).
@@ -172,16 +178,10 @@ UI (Compose) -> ViewModel -> Engine -> Repository -> DataSource / DAO / API
 
 ## 6. Known-bad areas
 
-Do not treat existing code in these areas as a pattern to copy. Each has an open issue.
+Do not treat existing code in these areas as a pattern to copy. Issues `#42`, `#43`, `#44`, `#46`, `#48`, and `#72` have been resolved; the remaining open tracking item is below:
 
 | Area                                         | Problem                                                                  | Issue |
 |----------------------------------------------|--------------------------------------------------------------------------|-------|
-| `StatsEngine` / `HistoryRepository`          | Plays recorded at track start with full duration; all analytics inflated | #42   |
-| `DatabaseModule` / `TigerDatabase`           | No migrations, `exportSchema = false`                                    | #43   |
-| `AudioRepository.toAudioTrack`               | Malformed Navidrome URL; auth tokens cached into URIs                    | #44   |
-| `SpotifyAuthManager`                         | Client secret shipped in APK; no refresh-token handling                  | #46   |
-| `MediaControllerManager`                     | `release()` never called; receiver registered without export flag        | #48   |
-| `PlayerViewModel`                            | 603-line god object shared across all screens                            | #72   |
 | `MediaControllerManager` queue serialization | 18 positional fields, index-parsed, untested                             | #73   |
 
 ---

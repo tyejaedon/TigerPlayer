@@ -40,10 +40,10 @@ alpha dependency (`androidx.compose.remote.creation`) has been decommissioned an
 
 ## Versioning
 
-- `versionCode` must increase monotonically and never regress. It is currently `1` against a `2.x`
-  `versionName`, which blocks store distribution (issue #45).
-- `applicationId` is a one-way door once published. It is currently `com.example.tigerplayer`,
-  which stores reject.
+- `versionCode` must increase monotonically and never regress. SemVer-derived computation enforces
+  a monotonic floor past `v2.9.1` (`2090199`): `2.2.0-beta.24+` resolves to `2090200 + betaNum`
+  (strictly below the `2090299` stable floor).
+- `applicationId` is `com.tigerplayer` (migrated from `com.example.tigerplayer`; issue `#45` closed).
 
 ## Release configuration
 
