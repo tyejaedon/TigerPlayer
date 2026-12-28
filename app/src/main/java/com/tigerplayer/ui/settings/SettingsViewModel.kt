@@ -122,9 +122,7 @@ class SettingsViewModel @Inject constructor(
     private val _storageEventMessage = MutableStateFlow<String?>(null)
     val storageEventMessage: StateFlow<String?> = _storageEventMessage.asStateFlow()
 
-    private val _apiStatuses = MutableStateFlow(
-        apiHealthRepository?.buildInitialStatuses().orEmpty()
-    )
+    private val _apiStatuses = MutableStateFlow<List<com.tigerplayer.data.model.ApiEndpointStatus>>(emptyList())
     val apiStatuses: StateFlow<List<com.tigerplayer.data.model.ApiEndpointStatus>> = _apiStatuses.asStateFlow()
 
     private val _isCheckingApis = MutableStateFlow(false)
@@ -132,6 +130,11 @@ class SettingsViewModel @Inject constructor(
 
     init {
         refreshStorageBreakdown()
+        viewModelScope.launch {
+            runCatching { lastFmRepository?.ensureHydrated() }
+            runCatching { navidromePrefs.ensureHydrated() }
+            apiHealthRepository?.let { _apiStatuses.value = it.buildInitialStatuses() }
+        }
     }
 
     fun refreshApiHealth() {

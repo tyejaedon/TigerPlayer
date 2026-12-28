@@ -99,6 +99,7 @@ class ScrobbleEngine(
      */
     fun onTrackStarted(track: AudioTrack) {
         scope.launch {
+            lastFmRepository.ensureHydrated()
             if (!lastFmRepository.isConnected.value) return@launch
             val settings = settingsDataStore.settingsFlow.first()
             if (!settings.lastfmScrobbleEnabled || !settings.lastfmNowPlayingEnabled) return@launch
@@ -123,6 +124,7 @@ class ScrobbleEngine(
      * Enqueues a [QualifiedPlay] emitted by [StatsEngine] and attempts immediate delivery.
      */
     internal suspend fun handleQualifiedPlay(play: QualifiedPlay) {
+        lastFmRepository.ensureHydrated()
         if (!lastFmRepository.isConnected.value) return
         val settings = runCatching { settingsDataStore.settingsFlow.first() }.getOrDefault(latestSettings)
         if (!settings.lastfmScrobbleEnabled) return
@@ -148,6 +150,7 @@ class ScrobbleEngine(
      */
     suspend fun flushQueue() {
         flushMutex.withLock {
+            lastFmRepository.ensureHydrated()
             if (!lastFmRepository.isConnected.value) return
             while (true) {
                 val nowMs = clockMs()

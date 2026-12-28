@@ -3,7 +3,9 @@ package com.tigerplayer.data.local
 import android.content.Context
 import android.os.Looper
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.runTest
 import org.junit.After
@@ -17,6 +19,8 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -58,7 +62,7 @@ class SecurePrefsHydrationTest {
         testScheduler.advanceUntilIdle()
         assertEquals("No decrypt should run eagerly during init", 0, decryptCalls.get())
 
-        // StateFlow getters must also remain non-blocking / non-hydrating until ensureHydrated().
+        // StateFlow getters must remain non-blocking / non-hydrating until ensureHydrated().
         assertFalse(lastfmPrefs.isConnected.value)
         assertNull(lastfmPrefs.username.value)
         assertEquals(0, decryptCalls.get())
@@ -67,6 +71,19 @@ class SecurePrefsHydrationTest {
         assertNull(navidromePrefs.serverUrlSnapshot())
         assertTrue(decryptCalls.get() > 0)
         assertNull(spotifyPrefs.accessToken.first())
+    }
+
+    @Test
+    fun `LastfmPrefs ensureHydrated populates isConnected and username on cold start without sessionKeySnapshot`() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        val writer = LastfmPrefs(context, dispatcher, fakeCipher)
+        writer.saveSession("sk-cold-start", "alice")
+
+        val cold = LastfmPrefs(context, dispatcher, fakeCipher)
+        assertFalse(cold.isConnected.value)
+        cold.ensureHydrated()
+        assertTrue(cold.isConnected.value)
+        assertEquals("alice", cold.username.value)
     }
 
     @Test
@@ -141,5 +158,50 @@ class SecurePrefsHydrationTest {
         assertNull(updater.tokenTimestamp.first())
         assertNull(updater.refreshToken.first())
         assertNull(updater.grantedScope.first())
+    }
+
+    @Test
+    fun `concurrent hydrate and saveCredentials never publish torn NavidromePrefs state`() {
+        val callerExecutor = Executors.newFixedThreadPool(4)
+        val ioExecutor = Executors.newFixedThreadPool(4)
+        val dispatcher = ioExecutor.asCoroutineDispatcher()
+        try {
+            val prefs = NavidromePrefs(context, dispatcher, fakeCipher)
+            val errors = AtomicInteger(0)
+            val futures = (0 until 4).map { worker ->
+                callerExecutor.submit {
+                    runBlocking {
+                        for (i in 0 until 50) {
+                            val tag = "w${worker}_$i"
+                            if (i % 3 == 0) {
+                                prefs.saveCredentials("https://$tag.example/", "u_$tag", "p_$tag")
+                            } else if (i % 3 == 1) {
+                                prefs.ensureHydrated()
+                            } else {
+                                val u = prefs.serverUrlSnapshot()
+                                if (u != null && !u.startsWith("https://")) {
+                                    errors.incrementAndGet()
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            futures.forEach { it.get(10, TimeUnit.SECONDS) }
+            assertEquals("No invalid/torn states allowed", 0, errors.get())
+
+            // Final sequential save must deterministically match both disk and StateFlows.
+            runBlocking {
+                prefs.saveCredentials("https://final.example/", "finalUser", "finalPass")
+                assertEquals("https://final.example/", prefs.serverUrl.first())
+                assertEquals("finalUser", prefs.username.first())
+                assertEquals("finalPass", prefs.password.first())
+            }
+        } finally {
+            callerExecutor.shutdownNow()
+            ioExecutor.shutdownNow()
+            callerExecutor.awaitTermination(5, TimeUnit.SECONDS)
+            ioExecutor.awaitTermination(5, TimeUnit.SECONDS)
+        }
     }
 }

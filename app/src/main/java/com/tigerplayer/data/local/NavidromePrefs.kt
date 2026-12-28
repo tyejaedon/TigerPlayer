@@ -10,7 +10,6 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.withContext
-import java.util.concurrent.atomic.AtomicLong
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -25,6 +24,12 @@ class NavidromePrefs internal constructor(
         @IoDispatcher ioDispatcher: CoroutineDispatcher
     ) : this(context, ioDispatcher, SecurePrefsCipher(KEYSTORE_ALIAS))
 
+    private data class State(
+        val serverUrl: String?,
+        val username: String?,
+        val password: String?
+    )
+
     private companion object {
         const val PREF_FILE = "navidrome_secure_prefs"
         const val KEY_SERVER_URL = "server_url"
@@ -36,10 +41,14 @@ class NavidromePrefs internal constructor(
     private val securePrefs: SharedPreferences by lazy {
         context.getSharedPreferences(PREF_FILE, Context.MODE_PRIVATE)
     }
-    private val mutationVersion = AtomicLong(0L)
+    // ioLock serializes disk/cipher I/O and stateEpoch; publishLock only guards in-memory StateFlow updates.
+    private val ioLock = Any()
+    private val publishLock = Any()
 
     @Volatile
-    private var isHydrated = false
+    private var hydratedState: State? = null
+    private var stateEpoch: Long = 0L
+    private var publishedEpoch: Long = 0L
 
     private fun readEncrypted(key: String): String? = cipher.decrypt(securePrefs.getString(key, null))
 
@@ -51,68 +60,73 @@ class NavidromePrefs internal constructor(
     val username: Flow<String?> = _username.onStart { ensureHydrated() }
     val password: Flow<String?> = _password.onStart { ensureHydrated() }
 
-    private fun hydrateIfNeeded() {
-        if (isHydrated) return
-        val versionBeforeRead = mutationVersion.get()
-        val initServerUrl = readEncrypted(KEY_SERVER_URL)
-        val initUsername = readEncrypted(KEY_USERNAME)
-        val initPassword = readEncrypted(KEY_PASSWORD)
-        // Publish outside any lock and skip if a save/clear ran concurrently.
-        if (mutationVersion.get() == versionBeforeRead) {
-            _serverUrl.value = initServerUrl
-            _username.value = initUsername
-            _password.value = initPassword
-            isHydrated = true
+    private fun publishState(state: State, epoch: Long) {
+        synchronized(publishLock) {
+            if (epoch >= publishedEpoch) {
+                publishedEpoch = epoch
+                _serverUrl.value = state.serverUrl
+                _username.value = state.username
+                _password.value = state.password
+            }
         }
     }
 
-    suspend fun ensureHydrated() = withContext(ioDispatcher) {
+    private fun hydrateIfNeeded(): State {
+        hydratedState?.let { return it }
+        val (state, epoch) = synchronized(ioLock) {
+            hydratedState?.let { return it }
+            val loaded = State(
+                serverUrl = readEncrypted(KEY_SERVER_URL),
+                username = readEncrypted(KEY_USERNAME),
+                password = readEncrypted(KEY_PASSWORD)
+            )
+            hydratedState = loaded
+            loaded to ++stateEpoch
+        }
+        publishState(state, epoch)
+        return state
+    }
+
+    suspend fun ensureHydrated(): Unit = withContext(ioDispatcher) {
         hydrateIfNeeded()
     }
 
     // Synchronous snapshots for callers that cannot suspend - notably the Media3 data-source
     // resolver and the Coil interceptor, which sign requests on a loading thread (issue #44).
     // Hydrates lazily on first access instead of leaking an eager Dispatchers.IO coroutine (issue #550).
-    fun serverUrlSnapshot(): String? {
-        hydrateIfNeeded()
-        return _serverUrl.value
-    }
+    fun serverUrlSnapshot(): String? = hydrateIfNeeded().serverUrl
 
-    fun usernameSnapshot(): String? {
-        hydrateIfNeeded()
-        return _username.value
-    }
+    fun usernameSnapshot(): String? = hydrateIfNeeded().username
 
-    fun passwordSnapshot(): String? {
-        hydrateIfNeeded()
-        return _password.value
-    }
+    fun passwordSnapshot(): String? = hydrateIfNeeded().password
 
     /**
      * Stores the credentials. This is called when you hit "Initiate Sync".
      */
     suspend fun saveCredentials(url: String, user: String, pass: String) = withContext(ioDispatcher) {
-        mutationVersion.incrementAndGet()
-        securePrefs.edit {
-            putString(KEY_SERVER_URL, cipher.encrypt(url))
-            putString(KEY_USERNAME, cipher.encrypt(user))
-            putString(KEY_PASSWORD, cipher.encrypt(pass))
+        val (next, epoch) = synchronized(ioLock) {
+            securePrefs.edit {
+                putString(KEY_SERVER_URL, cipher.encrypt(url))
+                putString(KEY_USERNAME, cipher.encrypt(user))
+                putString(KEY_PASSWORD, cipher.encrypt(pass))
+            }
+            val updated = State(serverUrl = url, username = user, password = pass)
+            hydratedState = updated
+            updated to ++stateEpoch
         }
-        _serverUrl.value = url
-        _username.value = user
-        _password.value = pass
-        isHydrated = true
+        publishState(next, epoch)
     }
 
     /**
      * Clears all server data. Perfect for a "Logout" or "De-link" ritual.
      */
     suspend fun clearCredentials() = withContext(ioDispatcher) {
-        mutationVersion.incrementAndGet()
-        securePrefs.edit { clear() }
-        _serverUrl.value = null
-        _username.value = null
-        _password.value = null
-        isHydrated = true
+        val (next, epoch) = synchronized(ioLock) {
+            securePrefs.edit { clear() }
+            val cleared = State(serverUrl = null, username = null, password = null)
+            hydratedState = cleared
+            cleared to ++stateEpoch
+        }
+        publishState(next, epoch)
     }
 }
