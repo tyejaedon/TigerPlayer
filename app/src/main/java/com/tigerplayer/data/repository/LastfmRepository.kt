@@ -51,6 +51,8 @@ class LastFmRepository(
     val isConnected: StateFlow<Boolean> = lastfmPrefs.isConnected
     val username: StateFlow<String?> = lastfmPrefs.username
 
+    suspend fun ensureHydrated() = lastfmPrefs.ensureHydrated()
+
     fun isConfigured(): Boolean {
         return apiKey.isNotBlank() &&
             apiKey != "MISSING_API_KEY" &&

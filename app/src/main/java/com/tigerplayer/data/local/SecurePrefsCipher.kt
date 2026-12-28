@@ -10,7 +10,12 @@ import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
 
-internal class SecurePrefsCipher(private val keyAlias: String) {
+internal interface PrefsValueCipher {
+    fun encrypt(plainText: String): String
+    fun decrypt(payload: String?): String?
+}
+
+internal class SecurePrefsCipher(private val keyAlias: String) : PrefsValueCipher {
 
     companion object {
         private const val KEYSTORE_PROVIDER = "AndroidKeyStore"
@@ -26,7 +31,7 @@ internal class SecurePrefsCipher(private val keyAlias: String) {
         KeyStore.getInstance(KEYSTORE_PROVIDER).apply { load(null) }
     }
 
-    fun encrypt(plainText: String): String {
+    override fun encrypt(plainText: String): String {
         val cipher = Cipher.getInstance(TRANSFORMATION)
         cipher.init(Cipher.ENCRYPT_MODE, getOrCreateSecretKey())
         val iv = cipher.iv
@@ -34,7 +39,7 @@ internal class SecurePrefsCipher(private val keyAlias: String) {
         return "${encode(iv)}:${encode(encrypted)}"
     }
 
-    fun decrypt(payload: String?): String? {
+    override fun decrypt(payload: String?): String? {
         if (payload.isNullOrBlank()) return null
         val split = payload.split(':', limit = 2)
         if (split.size != 2) return null

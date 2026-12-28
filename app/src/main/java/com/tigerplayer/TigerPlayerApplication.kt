@@ -9,11 +9,13 @@ import coil.memory.MemoryCache
 import com.tigerplayer.data.remote.NavidromeArtInterceptor
 import com.tigerplayer.data.remote.NavidromeUrlSigner
 import com.tigerplayer.data.repository.StatsEpoch
+import dagger.Lazy
 import dagger.hilt.android.HiltAndroidApp
 import javax.inject.Inject
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 
 @HiltAndroidApp
@@ -23,7 +25,7 @@ class TigerPlayerApplication : Application(), ImageLoaderFactory {
 	lateinit var statsEpoch: StatsEpoch
 
 	@Inject
-	lateinit var navidromeUrlSigner: NavidromeUrlSigner
+	lateinit var navidromeUrlSigner: Lazy<NavidromeUrlSigner>
 
 	private val applicationScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
@@ -42,6 +44,11 @@ class TigerPlayerApplication : Application(), ImageLoaderFactory {
 		}
 	}
 
+	override fun onTerminate() {
+		applicationScope.cancel()
+		super.onTerminate()
+	}
+
 	/**
 	 * Coil loader that resolves opaque `navidrome://art/<id>` URIs into freshly signed URLs at
 	 * request time (issue #44).
@@ -56,7 +63,7 @@ class TigerPlayerApplication : Application(), ImageLoaderFactory {
 				.build()
 		}
 		.components {
-			add(NavidromeArtInterceptor(navidromeUrlSigner))
+			add(NavidromeArtInterceptor(navidromeUrlSigner.get()))
 		}
 		.build()
 

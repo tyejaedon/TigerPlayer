@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import android.app.Activity
 import android.content.Context
 import android.net.Uri
+import android.util.Log
 import com.tigerplayer.BuildConfig
 import com.tigerplayer.MainActivity
 import com.tigerplayer.data.backup.BackupManager
@@ -32,6 +33,7 @@ import com.tigerplayer.service.HapticsDebugState
 import com.tigerplayer.utils.findActivity
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -122,9 +124,7 @@ class SettingsViewModel @Inject constructor(
     private val _storageEventMessage = MutableStateFlow<String?>(null)
     val storageEventMessage: StateFlow<String?> = _storageEventMessage.asStateFlow()
 
-    private val _apiStatuses = MutableStateFlow(
-        apiHealthRepository?.buildInitialStatuses().orEmpty()
-    )
+    private val _apiStatuses = MutableStateFlow<List<com.tigerplayer.data.model.ApiEndpointStatus>>(emptyList())
     val apiStatuses: StateFlow<List<com.tigerplayer.data.model.ApiEndpointStatus>> = _apiStatuses.asStateFlow()
 
     private val _isCheckingApis = MutableStateFlow(false)
@@ -132,6 +132,27 @@ class SettingsViewModel @Inject constructor(
 
     init {
         refreshStorageBreakdown()
+        viewModelScope.launch {
+            try {
+                lastFmRepository?.ensureHydrated()
+            } catch (ce: CancellationException) {
+                throw ce
+            } catch (e: Exception) {
+                Log.w(TAG, "Last.fm hydration failed", e)
+            }
+            val navidromeHydrated = try {
+                navidromePrefs.ensureHydrated()
+                true
+            } catch (ce: CancellationException) {
+                throw ce
+            } catch (e: Exception) {
+                Log.w(TAG, "Navidrome hydration failed", e)
+                false
+            }
+            if (navidromeHydrated && _apiStatuses.value.isEmpty() && !_isCheckingApis.value) {
+                apiHealthRepository?.let { _apiStatuses.value = it.buildInitialStatuses() }
+            }
+        }
     }
 
     fun refreshApiHealth() {
@@ -529,5 +550,9 @@ class SettingsViewModel @Inject constructor(
 
     fun consumeStorageEventMessage() {
         _storageEventMessage.value = null
+    }
+
+    companion object {
+        private const val TAG = "SettingsViewModel"
     }
 }
