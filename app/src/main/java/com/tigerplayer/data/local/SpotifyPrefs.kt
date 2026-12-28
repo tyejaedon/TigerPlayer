@@ -2,16 +2,15 @@ package com.tigerplayer.data.local
 
 import android.content.Context
 import android.content.SharedPreferences
-import android.os.StrictMode
 import androidx.core.content.edit
 import com.tigerplayer.di.IoDispatcher
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CoroutineDispatcher
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.withContext
+import java.util.concurrent.atomic.AtomicLong
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -26,8 +25,6 @@ class SpotifyPrefs internal constructor(
         @IoDispatcher ioDispatcher: CoroutineDispatcher
     ) : this(context, ioDispatcher, SecurePrefsCipher(KEYSTORE_ALIAS))
 
-    constructor(context: Context) : this(context, Dispatchers.IO)
-
     private companion object {
         const val PREF_FILE = "spotify_secure_prefs"
         const val ACCESS_TOKEN = "access_token"
@@ -40,7 +37,7 @@ class SpotifyPrefs internal constructor(
     private val securePrefs: SharedPreferences by lazy {
         context.getSharedPreferences(PREF_FILE, Context.MODE_PRIVATE)
     }
-    private val hydrationLock = Any()
+    private val mutationVersion = AtomicLong(0L)
 
     @Volatile
     private var isHydrated = false
@@ -63,18 +60,18 @@ class SpotifyPrefs internal constructor(
 
     private fun hydrateIfNeeded() {
         if (isHydrated) return
-        synchronized(hydrationLock) {
-            if (isHydrated) return
-            val oldPolicy = StrictMode.allowThreadDiskReads()
-            try {
-                _accessToken.value = readEncrypted(ACCESS_TOKEN)
-                _tokenTimestamp.value = readLongOrNull(TOKEN_TIMESTAMP)
-                _refreshToken.value = readEncrypted(REFRESH_TOKEN)
-                _grantedScope.value = readEncrypted(GRANTED_SCOPE)
-                isHydrated = true
-            } finally {
-                StrictMode.setThreadPolicy(oldPolicy)
-            }
+        val versionBeforeRead = mutationVersion.get()
+        val initAccessToken = readEncrypted(ACCESS_TOKEN)
+        val initTokenTimestamp = readLongOrNull(TOKEN_TIMESTAMP)
+        val initRefreshToken = readEncrypted(REFRESH_TOKEN)
+        val initGrantedScope = readEncrypted(GRANTED_SCOPE)
+        // Publish outside any lock and skip if saveToken/clearToken ran concurrently.
+        if (mutationVersion.get() == versionBeforeRead) {
+            _accessToken.value = initAccessToken
+            _tokenTimestamp.value = initTokenTimestamp
+            _refreshToken.value = initRefreshToken
+            _grantedScope.value = initGrantedScope
+            isHydrated = true
         }
     }
 
@@ -88,42 +85,44 @@ class SpotifyPrefs internal constructor(
         refreshToken: String? = null,
         grantedScope: String? = null
     ) = withContext(ioDispatcher) {
-        synchronized(hydrationLock) {
+        // Only hydrate existing optional fields when either is omitted by the caller.
+        if (refreshToken == null || grantedScope == null) {
             hydrateIfNeeded()
-            securePrefs.edit {
-                putString(ACCESS_TOKEN, cipher.encrypt(token))
-                putString(TOKEN_TIMESTAMP, cipher.encrypt(timestamp.toString()))
-                if (refreshToken != null) {
-                    putString(REFRESH_TOKEN, cipher.encrypt(refreshToken))
-                }
-                if (grantedScope != null) {
-                    putString(GRANTED_SCOPE, cipher.encrypt(grantedScope))
-                }
-            }
-            _accessToken.value = token
-            _tokenTimestamp.value = timestamp
+        }
+        mutationVersion.incrementAndGet()
+        securePrefs.edit {
+            putString(ACCESS_TOKEN, cipher.encrypt(token))
+            putString(TOKEN_TIMESTAMP, cipher.encrypt(timestamp.toString()))
             if (refreshToken != null) {
-                _refreshToken.value = refreshToken
+                putString(REFRESH_TOKEN, cipher.encrypt(refreshToken))
             }
             if (grantedScope != null) {
-                _grantedScope.value = grantedScope
+                putString(GRANTED_SCOPE, cipher.encrypt(grantedScope))
             }
         }
+        _accessToken.value = token
+        _tokenTimestamp.value = timestamp
+        if (refreshToken != null) {
+            _refreshToken.value = refreshToken
+        }
+        if (grantedScope != null) {
+            _grantedScope.value = grantedScope
+        }
+        isHydrated = true
     }
 
     suspend fun clearToken() = withContext(ioDispatcher) {
-        synchronized(hydrationLock) {
-            securePrefs.edit {
-                remove(ACCESS_TOKEN)
-                remove(TOKEN_TIMESTAMP)
-                remove(REFRESH_TOKEN)
-                remove(GRANTED_SCOPE)
-            }
-            _accessToken.value = null
-            _tokenTimestamp.value = null
-            _refreshToken.value = null
-            _grantedScope.value = null
-            isHydrated = true
+        mutationVersion.incrementAndGet()
+        securePrefs.edit {
+            remove(ACCESS_TOKEN)
+            remove(TOKEN_TIMESTAMP)
+            remove(REFRESH_TOKEN)
+            remove(GRANTED_SCOPE)
         }
+        _accessToken.value = null
+        _tokenTimestamp.value = null
+        _refreshToken.value = null
+        _grantedScope.value = null
+        isHydrated = true
     }
 }

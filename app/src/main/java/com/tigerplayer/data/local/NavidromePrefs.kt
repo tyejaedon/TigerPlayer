@@ -2,16 +2,15 @@ package com.tigerplayer.data.local
 
 import android.content.Context
 import android.content.SharedPreferences
-import android.os.StrictMode
 import androidx.core.content.edit
 import com.tigerplayer.di.IoDispatcher
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CoroutineDispatcher
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.withContext
+import java.util.concurrent.atomic.AtomicLong
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -26,8 +25,6 @@ class NavidromePrefs internal constructor(
         @IoDispatcher ioDispatcher: CoroutineDispatcher
     ) : this(context, ioDispatcher, SecurePrefsCipher(KEYSTORE_ALIAS))
 
-    constructor(context: Context) : this(context, Dispatchers.IO)
-
     private companion object {
         const val PREF_FILE = "navidrome_secure_prefs"
         const val KEY_SERVER_URL = "server_url"
@@ -39,7 +36,7 @@ class NavidromePrefs internal constructor(
     private val securePrefs: SharedPreferences by lazy {
         context.getSharedPreferences(PREF_FILE, Context.MODE_PRIVATE)
     }
-    private val hydrationLock = Any()
+    private val mutationVersion = AtomicLong(0L)
 
     @Volatile
     private var isHydrated = false
@@ -56,17 +53,16 @@ class NavidromePrefs internal constructor(
 
     private fun hydrateIfNeeded() {
         if (isHydrated) return
-        synchronized(hydrationLock) {
-            if (isHydrated) return
-            val oldPolicy = StrictMode.allowThreadDiskReads()
-            try {
-                _serverUrl.value = readEncrypted(KEY_SERVER_URL)
-                _username.value = readEncrypted(KEY_USERNAME)
-                _password.value = readEncrypted(KEY_PASSWORD)
-                isHydrated = true
-            } finally {
-                StrictMode.setThreadPolicy(oldPolicy)
-            }
+        val versionBeforeRead = mutationVersion.get()
+        val initServerUrl = readEncrypted(KEY_SERVER_URL)
+        val initUsername = readEncrypted(KEY_USERNAME)
+        val initPassword = readEncrypted(KEY_PASSWORD)
+        // Publish outside any lock and skip if a save/clear ran concurrently.
+        if (mutationVersion.get() == versionBeforeRead) {
+            _serverUrl.value = initServerUrl
+            _username.value = initUsername
+            _password.value = initPassword
+            isHydrated = true
         }
     }
 
@@ -96,30 +92,27 @@ class NavidromePrefs internal constructor(
      * Stores the credentials. This is called when you hit "Initiate Sync".
      */
     suspend fun saveCredentials(url: String, user: String, pass: String) = withContext(ioDispatcher) {
-        synchronized(hydrationLock) {
-            securePrefs.edit {
-                putString(KEY_SERVER_URL, cipher.encrypt(url))
-                putString(KEY_USERNAME, cipher.encrypt(user))
-                putString(KEY_PASSWORD, cipher.encrypt(pass))
-            }
-
-            _serverUrl.value = url
-            _username.value = user
-            _password.value = pass
-            isHydrated = true
+        mutationVersion.incrementAndGet()
+        securePrefs.edit {
+            putString(KEY_SERVER_URL, cipher.encrypt(url))
+            putString(KEY_USERNAME, cipher.encrypt(user))
+            putString(KEY_PASSWORD, cipher.encrypt(pass))
         }
+        _serverUrl.value = url
+        _username.value = user
+        _password.value = pass
+        isHydrated = true
     }
 
     /**
      * Clears all server data. Perfect for a "Logout" or "De-link" ritual.
      */
     suspend fun clearCredentials() = withContext(ioDispatcher) {
-        synchronized(hydrationLock) {
-            securePrefs.edit { clear() }
-            _serverUrl.value = null
-            _username.value = null
-            _password.value = null
-            isHydrated = true
-        }
+        mutationVersion.incrementAndGet()
+        securePrefs.edit { clear() }
+        _serverUrl.value = null
+        _username.value = null
+        _password.value = null
+        isHydrated = true
     }
 }
