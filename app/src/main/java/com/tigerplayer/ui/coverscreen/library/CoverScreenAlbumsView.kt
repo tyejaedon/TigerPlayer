@@ -2,6 +2,7 @@ package com.tigerplayer.ui.coverscreen.library
 
 import android.view.HapticFeedbackConstants
 import android.widget.Toast
+import com.tigerplayer.ui.coverscreen.shufflePlayCollection
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
@@ -96,26 +97,21 @@ fun CoverScreenAlbumsView(
     onToggleLike: (AudioTrack) -> Unit = {},
     onRemoveFromQueue: (AudioTrack) -> Unit,
     modifier: Modifier = Modifier,
-    onPlayAll: (List<AudioTrack>) -> Unit = {
-        if (it.isNotEmpty()) {
-            onPlayTrack(it.first())
-            it.drop(1).forEach(onAddToQueue)
-        }
-    },
+    onPlayAll: ((List<AudioTrack>) -> Unit)? = null,
     currentTrackId: String? = null,
     isPlaying: Boolean = false,
     onPlayTrackAtIndex: ((List<AudioTrack>, Int) -> Unit)? = null,
     onPlayNextAlbum: ((List<AudioTrack>) -> Unit)? = null,
     onAddAlbumToQueue: ((List<AudioTrack>) -> Unit)? = null,
     onShuffleToQueue: ((List<AudioTrack>) -> Unit)? = null,
-    onShufflePlay: (List<AudioTrack>) -> Unit = {
-        if (it.isNotEmpty()) {
-            val shuffled = it.shuffled()
-            onPlayTrack(shuffled.first())
-            shuffled.drop(1).forEach(onAddToQueue)
-        }
-    }
+    onShufflePlay: ((List<AudioTrack>) -> Unit)? = null
 ) {
+    val resolvedPlayAll: (List<AudioTrack>) -> Unit = onPlayAll ?: { tracksToPlay ->
+        defaultAlbumPlayAll(tracksToPlay, onPlayTrackAtIndex, onPlayTrack)
+    }
+    val resolvedShufflePlay: (List<AudioTrack>) -> Unit = onShufflePlay ?: { tracksToPlay ->
+        shufflePlayCollection(tracksToPlay, resolvedPlayAll)
+    }
     val view = LocalView.current
     val context = LocalContext.current
     var revealedTrackId by remember { mutableStateOf<String?>(null) }
@@ -399,12 +395,12 @@ fun CoverScreenAlbumsView(
                 accentColor = MaterialTheme.aardBlue,
                 onPlayClick = {
                     view.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
-                    onPlayAll(tracks)
+                    resolvedPlayAll(tracks)
                 },
                 onShuffleClick = {
                     if (tracks.isNotEmpty()) {
                         view.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
-                        onShufflePlay(tracks)
+                        resolvedShufflePlay(tracks)
                     }
                 },
                 onPlayNextAlbum = onPlayNextAlbum?.let { action ->
@@ -699,4 +695,13 @@ private fun formatTotalDuration(durationMs: Long): String {
 internal fun formatTrackDuration(durationMs: Long): String {
     val totalSeconds = (durationMs.coerceAtLeast(0L) / 1_000L).toInt()
     return "%d:%02d".format(totalSeconds / 60, totalSeconds % 60)
+}
+
+internal fun defaultAlbumPlayAll(
+    tracks: List<AudioTrack>,
+    onPlayTrackAtIndex: ((List<AudioTrack>, Int) -> Unit)?,
+    onPlayTrack: (AudioTrack) -> Unit
+) {
+    if (tracks.isEmpty()) return
+    onPlayTrackAtIndex?.invoke(tracks, 0) ?: onPlayTrack(tracks.first())
 }
