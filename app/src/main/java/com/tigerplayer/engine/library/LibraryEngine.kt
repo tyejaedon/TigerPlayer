@@ -315,17 +315,19 @@ class LibraryEngine @Inject constructor(
         return true
     }
 
-    /** Toggles the liked status of an audio track, updating the liked songs playlist. */
+    /** Toggles the liked status of an audio track atomically, updating the liked songs playlist. */
     suspend fun toggleTrackLikeStatus(track: AudioTrack): Boolean {
-        val newState = !track.isLiked
-        if (newState) {
-            ensureLikedPlaylistExists()
-            audioRepository.addTrackToPlaylist(LIKED_SONGS_ID, track.id)
-        } else {
-            audioRepository.removeTrackFromPlaylist(LIKED_SONGS_ID, track.id)
+        return audioRepository.toggleTrackLikeAtomic(
+            trackId = track.id,
+            fallbackIsLiked = track.isLiked
+        ) { newState ->
+            if (newState) {
+                ensureLikedPlaylistExists()
+                audioRepository.addTrackToPlaylist(LIKED_SONGS_ID, track.id)
+            } else {
+                audioRepository.removeTrackFromPlaylist(LIKED_SONGS_ID, track.id)
+            }
         }
-        audioRepository.updateTrackLikeStatus(track.id, newState)
-        return newState
     }
 
     /** Observes reactive liked state changes for a specific track ID from persistent storage. */

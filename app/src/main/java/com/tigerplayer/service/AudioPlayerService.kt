@@ -129,6 +129,16 @@ class AudioPlayerService : MediaLibraryService() {
 
     private var currentTrackLiked = false
     private var currentLikeObserverJob: Job? = null
+    private val likeCommandGenerations = java.util.concurrent.ConcurrentHashMap<String, Long>()
+
+    private fun nextLikeCommandGeneration(trackId: String): Long = synchronized(likeCommandGenerations) {
+        val next = (likeCommandGenerations[trackId] ?: 0L) + 1L
+        likeCommandGenerations[trackId] = next
+        next
+    }
+
+    private fun isLatestLikeCommandGeneration(trackId: String, generation: Long): Boolean =
+        synchronized(likeCommandGenerations) { likeCommandGenerations[trackId] == generation }
 
     private var isBitPerfectMode = false // Initial state to ensure first call triggers
     private var lastReplayGainMode = ReplayGainMode.OFF
@@ -1492,6 +1502,7 @@ class AudioPlayerService : MediaLibraryService() {
                         ?: return Futures.immediateFuture(SessionResult(SessionError.ERROR_BAD_VALUE))
                     val previousLiked = currentTrackLiked
                     val track = MediaItemConverter.toAudioTrack(currentItem).copy(isLiked = previousLiked)
+                    val generation = nextLikeCommandGeneration(track.id)
                     val optimisticLiked = !previousLiked
                     currentTrackLiked = optimisticLiked
                     invalidateCustomLayout()
@@ -1502,7 +1513,9 @@ class AudioPlayerService : MediaLibraryService() {
                             val persistedLiked = withContext(Dispatchers.IO) {
                                 libraryEngine.toggleTrackLikeStatus(track)
                             }
-                            if (player.currentMediaItem?.mediaId == track.id) {
+                            if (isLatestLikeCommandGeneration(track.id, generation) &&
+                                player.currentMediaItem?.mediaId == track.id
+                            ) {
                                 currentTrackLiked = persistedLiked
                                 invalidateCustomLayout()
                             }
@@ -1512,7 +1525,9 @@ class AudioPlayerService : MediaLibraryService() {
                             throw ce
                         } catch (e: Exception) {
                             Log.e(TAG, "Failed to toggle like for active media item", e)
-                            if (player.currentMediaItem?.mediaId == track.id) {
+                            if (isLatestLikeCommandGeneration(track.id, generation) &&
+                                player.currentMediaItem?.mediaId == track.id
+                            ) {
                                 currentTrackLiked = previousLiked
                                 invalidateCustomLayout()
                             }

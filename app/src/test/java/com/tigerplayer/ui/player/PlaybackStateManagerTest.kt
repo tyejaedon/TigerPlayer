@@ -131,7 +131,33 @@ class PlaybackStateManagerTest {
         val tracks = listOf(track)
 
         manager.playAll(tracks)
+        verify(exactly = 1) { playbackEngine.disableShuffleAndRepeat() }
         verify(exactly = 1) { playbackEngine.setPlaylistAndPlay(tracks, 0) }
+    }
+
+    @Test
+    fun `playAll with startIndex disables shuffle and repeat and clamps index`() = runTest(dispatcher) {
+        val manager = createManager()
+        val tracks = listOf("1", "2", "3").map { id ->
+            AudioTrack(
+                id = id,
+                title = "Track $id",
+                artist = "Artist",
+                album = "Album",
+                uri = mockk(relaxed = true),
+                artworkUri = mockk(relaxed = true),
+                durationMs = 120_000L,
+                mimeType = "audio/mp3"
+            )
+        }
+
+        manager.playAll(tracks, startIndex = 2)
+        verify(exactly = 1) { playbackEngine.disableShuffleAndRepeat() }
+        verify(exactly = 1) { playbackEngine.setPlaylistAndPlay(tracks, 2) }
+
+        manager.playAll(tracks, startIndex = 99)
+        verify(exactly = 2) { playbackEngine.disableShuffleAndRepeat() }
+        verify(exactly = 2) { playbackEngine.setPlaylistAndPlay(tracks, 2) }
     }
 
     @Test
@@ -249,6 +275,48 @@ class PlaybackStateManagerTest {
         likeFlow.value = false
         advanceUntilIdle()
         assertEquals(false, manager.playbackState.value.currentTrack?.isLiked)
+    }
+
+    @Test
+    fun `async high-res artwork update preserves fresh isLiked state`() = runTest(dispatcher) {
+        val initialTrack = AudioTrack(
+            id = "track-art",
+            title = "Song",
+            artist = "Artist",
+            album = "Album",
+            uri = mockk(relaxed = true),
+            artworkUri = mockk(relaxed = true),
+            durationMs = 180_000L,
+            mimeType = "audio/mpeg",
+            isLocal = true,
+            isRemote = false,
+            isLiked = false
+        )
+        val highResUri = mockk<android.net.Uri>(relaxed = true)
+        val queueFlow = MutableStateFlow(
+            MediaControllerManager.QueueSnapshot(tracks = listOf(initialTrack), currentIndex = 0)
+        )
+        val likeFlow = MutableStateFlow<Boolean?>(false)
+        val artworkGate = kotlinx.coroutines.CompletableDeferred<android.net.Uri?>()
+        every { playbackEngine.getQueueSnapshotFlow() } returns queueFlow
+        every { audioRepository.observeTrackLikeStatus("track-art") } returns likeFlow
+        coEvery { metadataEngine.resolveTrackArtwork(initialTrack) } coAnswers { artworkGate.await() }
+
+        val manager = createManager()
+        advanceUntilIdle()
+        likeFlow.value = true
+        advanceUntilIdle()
+        assertEquals(true, manager.playbackState.value.currentTrack?.isLiked)
+
+        artworkGate.complete(highResUri)
+        val deadlineNs = System.nanoTime() + 1_000_000_000L
+        while (manager.playbackState.value.currentTrack?.artworkUri != highResUri && System.nanoTime() < deadlineNs) {
+            advanceUntilIdle()
+            kotlinx.coroutines.yield()
+        }
+
+        assertEquals(true, manager.playbackState.value.currentTrack?.isLiked)
+        assertEquals(highResUri, manager.playbackState.value.currentTrack?.artworkUri)
     }
 
     @Test

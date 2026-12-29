@@ -573,7 +573,7 @@ private fun playCurationAt(viewModel: PlayerViewModel, tracks: List<AudioTrack>,
         // Spotify App Remote does not support loading the local Media3 queue.
         viewModel.playTrack(target)
     } else {
-        viewModel.setPlaylistAndPlay(tracks, safeIndex)
+        viewModel.playAll(tracks, safeIndex)
     }
 }
 
@@ -582,7 +582,7 @@ private fun playCurationShuffled(viewModel: PlayerViewModel, tracks: List<AudioT
     if (tracks.first().id.startsWith("spotify:")) {
         viewModel.playTrack(tracks.shuffled().first())
     } else {
-        viewModel.setPlaylistAndPlay(tracks.shuffled(), 0)
+        viewModel.playAll(tracks.shuffled())
     }
 }
 

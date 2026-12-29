@@ -381,6 +381,11 @@ class PlayerViewModel @Inject constructor(
         playbackStateManager.playAll(tracks)
     }
 
+    fun playAll(tracks: List<AudioTrack>, startIndex: Int) {
+        if (tracks.isEmpty()) return
+        playbackStateManager.playAll(tracks, startIndex)
+    }
+
     fun skipToNext() {
         playbackStateManager.skipToNext()
     }
@@ -671,8 +676,20 @@ class PlayerViewModel @Inject constructor(
         }
     }
 
+    private val likeToggleGenerations = java.util.concurrent.ConcurrentHashMap<String, Long>()
+
+    private fun nextLikeGeneration(trackId: String): Long = synchronized(likeToggleGenerations) {
+        val next = (likeToggleGenerations[trackId] ?: 0L) + 1L
+        likeToggleGenerations[trackId] = next
+        next
+    }
+
+    private fun isLatestLikeGeneration(trackId: String, generation: Long): Boolean =
+        synchronized(likeToggleGenerations) { likeToggleGenerations[trackId] == generation }
+
     fun toggleTrackLikeStatus(track: AudioTrack) {
         val authoritativeTrack = _uiState.value.currentTrack?.takeIf { it.id == track.id } ?: track
+        val generation = nextLikeGeneration(authoritativeTrack.id)
         val optimisticLiked = !authoritativeTrack.isLiked
         val optimisticTrack = authoritativeTrack.copy(isLiked = optimisticLiked)
 
@@ -684,6 +701,7 @@ class PlayerViewModel @Inject constructor(
         viewModelScope.launch {
             try {
                 val persistedLiked = libraryEngine.toggleTrackLikeStatus(authoritativeTrack)
+                if (!isLatestLikeGeneration(authoritativeTrack.id, generation)) return@launch
                 val persistedTrack = authoritativeTrack.copy(isLiked = persistedLiked)
 
                 if (_uiState.value.currentTrack?.id == authoritativeTrack.id) {
@@ -693,10 +711,12 @@ class PlayerViewModel @Inject constructor(
             } catch (ce: CancellationException) {
                 throw ce
             } catch (e: Exception) {
-                if (_uiState.value.currentTrack?.id == authoritativeTrack.id) {
-                    _uiState.update { it.copy(currentTrack = authoritativeTrack) }
+                if (isLatestLikeGeneration(authoritativeTrack.id, generation)) {
+                    if (_uiState.value.currentTrack?.id == authoritativeTrack.id) {
+                        _uiState.update { it.copy(currentTrack = authoritativeTrack) }
+                    }
+                    playbackStateManager.updateCurrentTrack(authoritativeTrack)
                 }
-                playbackStateManager.updateCurrentTrack(authoritativeTrack)
                 runCatching { Log.e("PlayerViewModel", "Failed to toggle track like status", e) }
             }
         }

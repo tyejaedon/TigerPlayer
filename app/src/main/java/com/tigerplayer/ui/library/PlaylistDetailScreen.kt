@@ -178,7 +178,7 @@ fun PlaylistDetailsScreen(
                     artworkUri = displayArt,
                     isEditMode = isEditMode,
                     onChangeCoverClick = { imagePickerLauncher.launch("image/*") },
-                    onPlayAll = { if (mutableTracks.isNotEmpty()) viewModel.setPlaylistAndPlay(mutableTracks, 0) }
+                    onPlayAll = { if (mutableTracks.isNotEmpty()) viewModel.playAll(mutableTracks) }
                 )
             }
 

@@ -93,6 +93,8 @@ class MediaControllerManager @Inject constructor(
         private const val ACTION_KEY_PLAYBACK_PARAMS = "playback_params"
         private const val ACTION_KEY_PLAY_PAUSE = "play_pause"
         private const val ACTION_KEY_ROUTE_RESUME = "route_resume"
+        private const val ACTION_KEY_SHUFFLE_MODE = "shuffle_mode"
+        private const val ACTION_KEY_REPEAT_MODE = "repeat_mode"
 
         private const val TICK_INTERVAL_MS = 250L
 
@@ -1596,7 +1598,10 @@ class MediaControllerManager @Inject constructor(
         synchronized(connectionLock) {
             shuffleModeGeneration++
         }
-        withActiveController {
+        withActiveController(
+            coalesceKey = ACTION_KEY_SHUFFLE_MODE,
+            supersededByPlaylistReplace = false
+        ) {
             if (it.shuffleModeEnabled != enabled) {
                 it.shuffleModeEnabled = enabled
             }
@@ -1607,7 +1612,10 @@ class MediaControllerManager @Inject constructor(
         synchronized(connectionLock) {
             repeatModeGeneration++
         }
-        withActiveController {
+        withActiveController(
+            coalesceKey = ACTION_KEY_REPEAT_MODE,
+            supersededByPlaylistReplace = false
+        ) {
             if (it.repeatMode != repeatMode) {
                 it.repeatMode = repeatMode
             }

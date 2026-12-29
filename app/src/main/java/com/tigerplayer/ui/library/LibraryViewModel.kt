@@ -255,14 +255,29 @@ class LibraryViewModel @Inject constructor(
         }
     }
 
+    private val likeToggleGenerations = java.util.concurrent.ConcurrentHashMap<String, Long>()
+
     fun toggleTrackLikeStatus(track: AudioTrack) {
+        val generation = synchronized(likeToggleGenerations) {
+            val next = (likeToggleGenerations[track.id] ?: 0L) + 1L
+            likeToggleGenerations[track.id] = next
+            next
+        }
         viewModelScope.launch {
-            val isLiked = libraryEngine.toggleTrackLikeStatus(track)
-            val updatedTrack = track.copy(isLiked = isLiked)
-            if (_uiState.value.currentTrack?.id == track.id) {
-                _uiState.update { it.copy(currentTrack = updatedTrack) }
+            try {
+                val isLiked = libraryEngine.toggleTrackLikeStatus(track)
+                val isLatest = synchronized(likeToggleGenerations) {
+                    likeToggleGenerations[track.id] == generation
+                }
+                if (!isLatest) return@launch
+                val updatedTrack = track.copy(isLiked = isLiked)
+                if (_uiState.value.currentTrack?.id == track.id) {
+                    _uiState.update { it.copy(currentTrack = updatedTrack) }
+                }
+                playbackStateManager.updateCurrentTrack(updatedTrack)
+            } catch (ce: kotlinx.coroutines.CancellationException) {
+                throw ce
             }
-            playbackStateManager.updateCurrentTrack(updatedTrack)
         }
     }
 

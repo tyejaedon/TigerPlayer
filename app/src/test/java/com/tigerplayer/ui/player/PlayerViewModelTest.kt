@@ -354,6 +354,53 @@ class PlayerViewModelTest {
     }
 
     @Test
+    fun `failed older toggleTrackLikeStatus does not roll back newer toggle for same track`() = runTest(dispatcher) {
+        val unliked = AudioTrack(
+            id = "track_race",
+            title = "Race",
+            artist = "Artist",
+            album = "Album",
+            uri = mockk(relaxed = true),
+            artworkUri = mockk(relaxed = true),
+            durationMs = 120_000L,
+            mimeType = "audio/mpeg",
+            isLiked = false
+        )
+        val liked = unliked.copy(isLiked = true)
+        val updates = mutableListOf<AudioTrack>()
+        val stateFlow = MutableStateFlow(PlaybackState(currentTrack = unliked))
+        every { playbackStateManager.playbackState } returns stateFlow
+        every { playbackStateManager.updateCurrentTrack(capture(updates)) } answers { }
+
+        val firstGate = kotlinx.coroutines.CompletableDeferred<Boolean>()
+        val secondGate = kotlinx.coroutines.CompletableDeferred<Boolean>()
+        var callCount = 0
+        coEvery { libraryEngine.toggleTrackLikeStatus(any()) } coAnswers {
+            callCount++
+            if (callCount == 1) firstGate.await() else secondGate.await()
+        }
+
+        val viewModel = viewModel()
+        advanceUntilIdle()
+
+        viewModel.toggleTrackLikeStatus(unliked)
+        assertEquals(true, viewModel.uiState.value.currentTrack?.isLiked)
+
+        viewModel.toggleTrackLikeStatus(unliked)
+        assertEquals(false, viewModel.uiState.value.currentTrack?.isLiked)
+
+        firstGate.completeExceptionally(RuntimeException("stale failure"))
+        runCurrent()
+        assertEquals(false, viewModel.uiState.value.currentTrack?.isLiked)
+
+        secondGate.complete(false)
+        advanceUntilIdle()
+        assertEquals(false, viewModel.uiState.value.currentTrack?.isLiked)
+        assertEquals(listOf(true, false, false), updates.map { it.isLiked })
+        assertEquals(liked.id, viewModel.uiState.value.currentTrack?.id)
+    }
+
+    @Test
     fun `adjustLyricsOffset and resetLyricsOffset update manual offset state`() = runTest(dispatcher) {
         val viewModel = viewModel()
         advanceUntilIdle()

@@ -387,6 +387,30 @@ class AudioRepository @Inject constructor(
         }
     }
 
+    private val likeToggleMutex = Mutex()
+
+    suspend fun getTrackLikeStatus(trackId: String): Boolean? {
+        return withContext(ioDispatcher) { tigerDao.getTrackLikeStatus(trackId) }
+    }
+
+    /**
+     * Serializes read-flip-write across UI ViewModels and AudioPlayerService CUSTOM_COMMAND_LIKE
+     * so rapid or concurrent toggles always flip the latest persisted Room state.
+     */
+    suspend fun toggleTrackLikeAtomic(
+        trackId: String,
+        fallbackIsLiked: Boolean,
+        onLikedChanged: suspend (Boolean) -> Unit
+    ): Boolean = withContext(ioDispatcher) {
+        likeToggleMutex.withLock {
+            val current = tigerDao.getTrackLikeStatus(trackId) ?: fallbackIsLiked
+            val next = !current
+            onLikedChanged(next)
+            tigerDao.updateTrackLikeStatus(trackId, next)
+            next
+        }
+    }
+
     suspend fun updateTrackLikeStatus(trackId: String, isLiked: Boolean) {
         tigerDao.updateTrackLikeStatus(trackId, isLiked)
     }

@@ -293,7 +293,7 @@ internal fun CoverScreenModalOverlays(
                     if (discoveryWeeklyTracks.first().id.startsWith("spotify:")) {
                         playerViewModel.playTrack(discoveryWeeklyTracks.first())
                     } else {
-                        playerViewModel.setPlaylistAndPlay(discoveryWeeklyTracks, 0)
+                        playerViewModel.playAll(discoveryWeeklyTracks)
                     }
                     onDismissDiscoveryDetail()
                 }
@@ -304,7 +304,7 @@ internal fun CoverScreenModalOverlays(
                     if (shuffled.first().id.startsWith("spotify:")) {
                         playerViewModel.playTrack(shuffled.first())
                     } else {
-                        playerViewModel.setPlaylistAndPlay(shuffled, 0)
+                        playerViewModel.playAll(shuffled)
                     }
                     onDismissDiscoveryDetail()
                 }
@@ -336,7 +336,7 @@ internal fun CoverScreenModalOverlays(
                     if (daylistTracks.first().id.startsWith("spotify:")) {
                         playerViewModel.playTrack(daylistTracks.first())
                     } else {
-                        playerViewModel.setPlaylistAndPlay(daylistTracks, 0)
+                        playerViewModel.playAll(daylistTracks)
                     }
                     onDismissDaylistDetail()
                 }
@@ -347,7 +347,7 @@ internal fun CoverScreenModalOverlays(
                     if (shuffled.first().id.startsWith("spotify:")) {
                         playerViewModel.playTrack(shuffled.first())
                     } else {
-                        playerViewModel.setPlaylistAndPlay(shuffled, 0)
+                        playerViewModel.playAll(shuffled)
                     }
                     onDismissDaylistDetail()
                 }
