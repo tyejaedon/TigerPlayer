@@ -107,4 +107,85 @@
     <string name="widget_idle_artist">Appuyez pour ouvrir TigerPlayer</string>
     <string name="widget_daylist_title">Day List</string>
     <string name="widget_heavy_rotation_subtitle">Heavy Rotation</string>
+
+    <!-- API Health & Storage -->
+    <string name="api_health_state_unknown">Non vérifié</string>
+    <string name="api_health_state_checking">Vérification…</string>
+    <string name="api_health_state_healthy">En ligne</string>
+    <string name="api_health_state_degraded">Dégradé</string>
+    <string name="api_health_state_unconfigured">Clé manquante</string>
+    <string name="api_health_state_unreachable">Hors ligne</string>
+    <string name="api_health_section_title">API et état</string>
+    <string name="api_health_header">ÉTAT ET DISPONIBILITÉ API</string>
+    <string name="api_health_summary">%1$d / %2$d configurées • clés masquées</string>
+    <string name="api_health_check">VÉRIFIER</string>
+    <string name="api_health_checking">EN COURS…</string>
+
+    <string name="storage_section_title">Stockage et cache</string>
+    <string name="storage_total_header">STOCKAGE TOTAL DE L\'APPLICATION</string>
+    <string name="storage_temp_cache">Cache temporaire : %1$s</string>
+    <string name="storage_refresh_cd">Actualiser le stockage</string>
+    <string name="storage_cat_artwork">Pochettes et miniatures</string>
+    <string name="storage_cat_other_cache">Cache HTTP et temp.</string>
+    <string name="storage_cat_external_cache">Cache externe</string>
+    <string name="storage_cat_lyrics">Paroles synchronisées (~est.)</string>
+    <string name="storage_cat_artists">Biographies d\'artistes (~est.)</string>
+    <string name="storage_cat_waveforms">Formes d\'onde (~est.)</string>
+    <string name="storage_cat_database_main">Base Room (Principale)</string>
+    <string name="storage_cat_database_journal">Journal BD (WAL / SHM)</string>
+    <string name="storage_cat_app_files">Fichiers et DataStore</string>
+    <string name="storage_cat_shared_prefs">Préférences et clés</string>
+    <string name="storage_cat_database_internal">Base principale et réglages</string>
+    <string name="storage_clear">EFFACER</string>
+    <string name="storage_protected">PROTÉGÉ</string>
+    <string name="storage_empty">VIDE</string>
+    <string name="storage_purge_all_disk">PURGER LES CACHES TEMPORAIRES (%1$s)</string>
+    <string name="storage_purge_all_with_est">PURGER LES CACHES TEMPORAIRES (%1$s + ~%2$s est. BD)</string>
+    <string name="storage_purge_dialog_title">PURGER LES CACHES TEMPORAIRES ?</string>
+    <string name="storage_purge_dialog_body">Cela libérera %1$s de cache disque en purgeant les pochettes, le cache HTTP et temporaire, le cache externe, les paroles téléchargées, les métadonnées d\'artistes et les formes d\'onde.\n\nVos playlists, votre historique et vos préférences ne seront PAS supprimés.</string>
+    <string name="storage_purge_dialog_body_with_est">Cela libérera %1$s de cache disque plus ~%2$s est. en BD en purgeant les pochettes, le cache HTTP et temporaire, le cache externe, les paroles téléchargées, les métadonnées d\'artistes et les formes d\'onde.\n\nVos playlists, votre historique et vos préférences ne seront PAS supprimés.</string>
+    <string name="storage_purge_dialog_confirm">PURGER</string>
+    <string name="storage_purge_dialog_cancel">ANNULER</string>
+    <string name="storage_subtitle_cached_files">%1$s • %2$d fichiers en cache</string>
+    <string name="storage_subtitle_files">%1$s • %2$d fichiers</string>
+    <string name="storage_subtitle_db_rows">%1$s • %2$d lignes BD</string>
+    <string name="storage_subtitle_rows">%1$s • %2$d lignes</string>
+    <string name="storage_subtitle_playlists_full">%1$s • Playlists, bibliothèque et historique</string>
+    <string name="storage_subtitle_playlists_compact">%1$s • Playlists et historique</string>
+    <string name="storage_subtitle_wal">%1$s • Journal d\'écriture (WAL)</string>
+    <string name="storage_legend_artwork">Pochettes</string>
+    <string name="storage_legend_temp_cache">Cache temp.</string>
+    <string name="storage_legend_external">Externe</string>
+    <string name="storage_legend_database">Base BD</string>
+    <string name="storage_legend_journal">Journal</string>
+    <string name="storage_legend_files_prefs">Fichiers et préf.</string>
+    <string name="action_cancel">ANNULER</string>
+    <string name="action_close">Fermer</string>
+    <string name="action_done">Terminé</string>
+
+    <!-- Settings & Cover Flow -->
+    <string name="settings_album_cover_flow_title">Album Cover Flow</string>
+    <string name="settings_album_cover_flow_desc">Carrousel 3D style iPod au lieu de la grille sur l\'écran externe</string>
+
+    <!-- Equalizer & Spatial -->
+    <string name="eq_peq_hub_title">PEQ HUB</string>
+    <string name="eq_studio_title">ÉGALISEUR STUDIO</string>
+    <string name="eq_acoustic_space_title">ESPACE ACOUSTIQUE</string>
+    <string name="eq_spatial_nexus_title">NEXUS SPATIAL</string>
+    <string name="eq_alignments_label">ALIGNEMENTS</string>
+    <string name="eq_preamp_label">PRÉAMPLI</string>
+    <string name="eq_tune_bands_button">RÉGLER LES FRÉQUENCES</string>
+    <string name="eq_precision_tuning_title">RÉGLAGE DE PRÉCISION</string>
+    <string name="eq_mode_bands_subtitle">MODE : %1$s • %2$d BANDES</string>
+    <string name="eq_precision_faders_label">CURSEURS DE PRÉCISION (DÉFILEMENT)</string>
+    <string name="eq_reset_flat">Plat</string>
+    <string name="eq_flat">Plat</string>
+    <string name="eq_flat_reset">Plat / Réinitialiser</string>
+    <string name="eq_done_tuning">Terminé</string>
+    <string name="eq_restore">Restaurer</string>
+    <string name="eq_disable_autoeq">Désactiver AutoEq</string>
+    <string name="eq_match">Adapter</string>
+    <string name="eq_auto_match">AUTO-ADAPT.</string>
+    <string name="eq_on">ON</string>
+    <string name="eq_byp">BYP</string>
 </resources>

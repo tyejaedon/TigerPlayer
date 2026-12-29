@@ -106,4 +106,85 @@
     <string name="widget_idle_artist">Tap to open TigerPlayer</string>
     <string name="widget_daylist_title">Day List</string>
     <string name="widget_heavy_rotation_subtitle">Heavy Rotation</string>
+
+    <!-- API Health & Storage -->
+    <string name="api_health_state_unknown">Not Checked</string>
+    <string name="api_health_state_checking">Checking…</string>
+    <string name="api_health_state_healthy">Online</string>
+    <string name="api_health_state_degraded">Degraded</string>
+    <string name="api_health_state_unconfigured">Key Missing</string>
+    <string name="api_health_state_unreachable">Offline</string>
+    <string name="api_health_section_title">APIs &amp; Health</string>
+    <string name="api_health_header">API STATUS &amp; REACHABILITY</string>
+    <string name="api_health_summary">%1$d / %2$d configured • keys never displayed</string>
+    <string name="api_health_check">CHECK</string>
+    <string name="api_health_checking">CHECKING…</string>
+
+    <string name="storage_section_title">Storage &amp; Cache</string>
+    <string name="storage_total_header">TOTAL APPLICATION STORAGE</string>
+    <string name="storage_temp_cache">Temporary Cache: %1$s</string>
+    <string name="storage_refresh_cd">Refresh Storage</string>
+    <string name="storage_cat_artwork">Artwork &amp; Thumbnails</string>
+    <string name="storage_cat_other_cache">HTTP &amp; Temp Cache</string>
+    <string name="storage_cat_external_cache">External Cache</string>
+    <string name="storage_cat_lyrics">Synchronized Lyrics (~est.)</string>
+    <string name="storage_cat_artists">Artist Biographies (~est.)</string>
+    <string name="storage_cat_waveforms">Waveform Peaks (~est.)</string>
+    <string name="storage_cat_database_main">Room Database (Main)</string>
+    <string name="storage_cat_database_journal">DB Journal (WAL / SHM)</string>
+    <string name="storage_cat_app_files">App Files &amp; DataStore</string>
+    <string name="storage_cat_shared_prefs">Preferences &amp; Secure Keys</string>
+    <string name="storage_cat_database_internal">Core Database &amp; Settings</string>
+    <string name="storage_clear">CLEAR</string>
+    <string name="storage_protected">PROTECTED</string>
+    <string name="storage_empty">EMPTY</string>
+    <string name="storage_purge_all_disk">PURGE ALL TEMPORARY ARCHIVES (%1$s)</string>
+    <string name="storage_purge_all_with_est">PURGE ALL TEMPORARY ARCHIVES (%1$s + ~%2$s est. DB)</string>
+    <string name="storage_purge_dialog_title">PURGE TEMPORARY ARCHIVES?</string>
+    <string name="storage_purge_dialog_body">This will free %1$s of disk cache by purging album artwork, HTTP &amp; temp cache, external cache, downloaded lyrics, artist metadata, and waveform analysis peaks.\n\nYour playlists, play history, and preferences will NOT be deleted.</string>
+    <string name="storage_purge_dialog_body_with_est">This will free %1$s of disk cache plus ~%2$s est. inside DB by purging album artwork, HTTP &amp; temp cache, external cache, downloaded lyrics, artist metadata, and waveform analysis peaks.\n\nYour playlists, play history, and preferences will NOT be deleted.</string>
+    <string name="storage_purge_dialog_confirm">PURGE ARCHIVES</string>
+    <string name="storage_purge_dialog_cancel">CANCEL</string>
+    <string name="storage_subtitle_cached_files">%1$s • %2$d cached files</string>
+    <string name="storage_subtitle_files">%1$s • %2$d files</string>
+    <string name="storage_subtitle_db_rows">%1$s • %2$d DB rows</string>
+    <string name="storage_subtitle_rows">%1$s • %2$d rows</string>
+    <string name="storage_subtitle_playlists_full">%1$s • Playlists, library &amp; history</string>
+    <string name="storage_subtitle_playlists_compact">%1$s • Playlists &amp; history</string>
+    <string name="storage_subtitle_wal">%1$s • Write-ahead log</string>
+    <string name="storage_legend_artwork">Artwork</string>
+    <string name="storage_legend_temp_cache">Temp Cache</string>
+    <string name="storage_legend_external">External</string>
+    <string name="storage_legend_database">Database</string>
+    <string name="storage_legend_journal">Journal</string>
+    <string name="storage_legend_files_prefs">Files &amp; Prefs</string>
+    <string name="action_cancel">CANCEL</string>
+    <string name="action_close">Close</string>
+    <string name="action_done">Done</string>
+
+    <!-- Settings & Cover Flow -->
+    <string name="settings_album_cover_flow_title">Album Cover Flow</string>
+    <string name="settings_album_cover_flow_desc">Show 3D iPod-style carousel instead of grid on cover screen Albums</string>
+
+    <!-- Equalizer & Spatial -->
+    <string name="eq_peq_hub_title">PEQ HUB</string>
+    <string name="eq_studio_title">STUDIO EQUALIZER</string>
+    <string name="eq_acoustic_space_title">ACOUSTIC SPACE</string>
+    <string name="eq_spatial_nexus_title">SPATIAL NEXUS</string>
+    <string name="eq_alignments_label">ALIGNMENTS</string>
+    <string name="eq_preamp_label">PREAMP</string>
+    <string name="eq_tune_bands_button">TUNE FREQUENCY BANDS</string>
+    <string name="eq_precision_tuning_title">FREQUENCY BAND PRECISION TUNING</string>
+    <string name="eq_mode_bands_subtitle">MODE: %1$s • %2$d BANDS</string>
+    <string name="eq_precision_faders_label">PRECISION FADERS (SIDE-SCROLLABLE)</string>
+    <string name="eq_reset_flat">Reset Flat</string>
+    <string name="eq_flat">Flat</string>
+    <string name="eq_flat_reset">Flat / Reset</string>
+    <string name="eq_done_tuning">Done Tuning</string>
+    <string name="eq_restore">Restore</string>
+    <string name="eq_disable_autoeq">Disable AutoEq</string>
+    <string name="eq_match">Match</string>
+    <string name="eq_auto_match">AUTO-MATCH</string>
+    <string name="eq_on">ON</string>
+    <string name="eq_byp">BYP</string>
 </resources>

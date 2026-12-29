@@ -209,7 +209,7 @@ internal fun shouldEmitSettledAnchor(
 
 internal fun coverScreenAlbumKey(albumName: String, artistName: String): String {
     val normAlbum = PlaybackQueuePolicy.normalizeAlbumKey(albumName)
-    val normArtist = ArtistUtils.getBaseArtist(artistName).trim().lowercase()
+    val normArtist = ArtistUtils.getBaseArtist(artistName).trim().lowercase(java.util.Locale.ROOT)
     return "${normAlbum.length}_${normAlbum}_$normArtist"
 }
 
@@ -683,7 +683,7 @@ private fun CoverScreenAlbumCarousel(
                         color = Color.White
                     )
                     Text(
-                        text = album.artistId.uppercase(),
+                        text = album.artistId.uppercase(androidx.compose.ui.platform.LocalConfiguration.current.locales[0]),
                         style = MaterialTheme.typography.labelSmall,
                         fontWeight = FontWeight.Bold,
                         color = animatedAccent.copy(alpha = 0.92f),
@@ -1023,7 +1023,7 @@ internal fun CoverScreenAlbumCard(
 
         // Artist ID / name in uppercase
         Text(
-            text = album.artistId.uppercase(),
+            text = album.artistId.uppercase(androidx.compose.ui.platform.LocalConfiguration.current.locales[0]),
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             fontWeight = FontWeight.Bold,
@@ -1062,7 +1062,7 @@ internal fun buildCoverScreenAlbums(tracks: List<AudioTrack>): List<CoverScreenA
                 artworkUrl = albumTracks.firstNotNullOfOrNull { it.artworkUri }?.toString()?.takeUnless { it.isBlank() }
             )
         }
-        .sortedWith(compareBy({ it.name.lowercase() }, { it.artistId.lowercase() }))
+        .sortedWith(compareBy({ it.name.lowercase(java.util.Locale.ROOT) }, { it.artistId.lowercase(java.util.Locale.ROOT) }))
 }
 
 /**
