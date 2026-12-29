@@ -335,6 +335,11 @@ class LibraryEngine @Inject constructor(
         return audioRepository.observeTrackLikeStatus(trackId)
     }
 
+    /** Reads the latest persisted liked state for a track ID, or null if not cached. */
+    suspend fun getTrackLikeStatus(trackId: String): Boolean? {
+        return audioRepository.getTrackLikeStatus(trackId)
+    }
+
     /** Returns a flow tracking local audio media store scan progress. */
     fun getLocalAudioScanFlow(forceRefresh: Boolean = false): Flow<com.tigerplayer.data.source.LocalAudioDataSource.ScanStatus> {
         return audioRepository.getLocalTracksWithProgress(forceRefresh)

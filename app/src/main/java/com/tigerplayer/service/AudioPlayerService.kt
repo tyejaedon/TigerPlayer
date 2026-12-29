@@ -147,6 +147,28 @@ class AudioPlayerService : MediaLibraryService() {
         }
     }
 
+    private suspend fun reconcileLikeStatusFromDb(trackId: String, fallbackLiked: Boolean) {
+        val freshDbLiked = try {
+            withContext(Dispatchers.IO) {
+                libraryEngine.getTrackLikeStatus(trackId)
+            }
+        } catch (ce: CancellationException) {
+            throw ce
+        } catch (e: Exception) {
+            Log.e(TAG, "Failed to reconcile like status from DB", e)
+            null
+        }
+        if (!likeToggleFence.isInFlight(trackId) &&
+            player.currentMediaItem?.mediaId == trackId
+        ) {
+            val resolved = freshDbLiked ?: fallbackLiked
+            if (currentTrackLiked != resolved) {
+                currentTrackLiked = resolved
+                invalidateCustomLayout()
+            }
+        }
+    }
+
     private var isBitPerfectMode = false // Initial state to ensure first call triggers
     private var lastReplayGainMode = ReplayGainMode.OFF
     private var lastReplayGainPreampDb = 0.0f
@@ -1298,6 +1320,8 @@ class AudioPlayerService : MediaLibraryService() {
 
         val trackId = mediaItem?.mediaId?.takeIf { it.isNotBlank() }
         if (trackId == null) {
+            latestObservedLikeTrackId = null
+            latestObservedTrackLiked = null
             if (currentTrackLiked) {
                 currentTrackLiked = false
                 invalidateCustomLayout()
@@ -1530,19 +1554,20 @@ class AudioPlayerService : MediaLibraryService() {
                                 generation = ticket.generation,
                                 persistedLiked = persistedLiked
                             )
-                            if (!completion.hasInFlight) {
-                                reconcileLikeStatusOnSettle(track.id, completion.rollbackLiked)
-                            } else if (completion.isLatest &&
+                            if (completion.isLatest &&
                                 player.currentMediaItem?.mediaId == track.id
                             ) {
-                                currentTrackLiked = persistedLiked
+                                currentTrackLiked = completion.rollbackLiked
                                 invalidateCustomLayout()
+                            }
+                            if (!completion.hasInFlight) {
+                                reconcileLikeStatusFromDb(track.id, completion.rollbackLiked)
                             }
                             future.set(SessionResult(SessionResult.RESULT_SUCCESS))
                         } catch (ce: CancellationException) {
                             val settled = likeToggleFence.cancel(track.id, ticket.generation)
                             if (settled) {
-                                reconcileLikeStatusOnSettle(track.id, currentTrackLiked)
+                                reconcileLikeStatusOnSettle(track.id, previousLiked)
                             }
                             future.cancel(false)
                             throw ce
@@ -1552,13 +1577,14 @@ class AudioPlayerService : MediaLibraryService() {
                                 trackId = track.id,
                                 generation = ticket.generation
                             )
-                            if (!completion.hasInFlight) {
-                                reconcileLikeStatusOnSettle(track.id, completion.rollbackLiked)
-                            } else if (completion.isLatest &&
+                            if (completion.isLatest &&
                                 player.currentMediaItem?.mediaId == track.id
                             ) {
                                 currentTrackLiked = completion.rollbackLiked
                                 invalidateCustomLayout()
+                            }
+                            if (!completion.hasInFlight) {
+                                reconcileLikeStatusFromDb(track.id, completion.rollbackLiked)
                             }
                             future.set(SessionResult(SessionError.ERROR_UNKNOWN))
                         }
