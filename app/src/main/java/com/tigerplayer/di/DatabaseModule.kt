@@ -19,6 +19,8 @@ import javax.inject.Singleton
 @InstallIn(SingletonComponent::class)
 object DatabaseModule {
 
+    const val DATABASE_NAME = "tiger_player_vault.db"
+
     @Provides
     @Singleton
     fun provideTigerDatabase(
@@ -27,7 +29,7 @@ object DatabaseModule {
         return Room.databaseBuilder(
             context,
             TigerDatabase::class.java,
-            "tiger_player_vault.db"
+            DATABASE_NAME
         )
             .build()
     }

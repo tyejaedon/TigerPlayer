@@ -516,6 +516,22 @@ class SettingsViewModel @Inject constructor(
         }
     }
 
+    fun clearOtherCache() {
+        viewModelScope.launch {
+            val freedBytes = libraryEngine.clearOtherCache()
+            _storageEventMessage.value = "Cleared HTTP & temporary cache (${freedBytes.formatBytes()} freed)"
+            refreshStorageBreakdown()
+        }
+    }
+
+    fun clearExternalCache() {
+        viewModelScope.launch {
+            val freedBytes = libraryEngine.clearExternalCache()
+            _storageEventMessage.value = "Cleared external cache (${freedBytes.formatBytes()} freed)"
+            refreshStorageBreakdown()
+        }
+    }
+
     fun clearLyricsCache() {
         viewModelScope.launch {
             libraryEngine.clearLyricsCache()

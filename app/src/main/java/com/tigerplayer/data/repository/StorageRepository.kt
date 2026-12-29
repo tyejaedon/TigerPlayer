@@ -1,17 +1,19 @@
 package com.tigerplayer.data.repository
 
 import android.content.Context
+import com.tigerplayer.data.local.TigerDatabase
 import com.tigerplayer.data.local.dao.TigerDao
 import com.tigerplayer.data.model.StorageBreakdown
 import com.tigerplayer.data.model.StorageCategory
 import com.tigerplayer.data.model.StorageCategoryInfo
+import com.tigerplayer.di.DatabaseModule
 import dagger.hilt.android.qualifiers.ApplicationContext
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 import java.io.File
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 /**
  * Repository responsible for calculating disk utilization and managing cache lifecycle.
@@ -19,10 +21,12 @@ import javax.inject.Singleton
 @Singleton
 class StorageRepository @Inject constructor(
     @ApplicationContext private val context: Context,
+    private val tigerDatabase: TigerDatabase,
     private val tigerDao: TigerDao,
     private val lyricsRepository: LyricsRepository,
     private val mediaDataRepository: MediaDataRepository
 ) {
+    private data class DirStats(val bytes: Long, val fileCount: Int)
 
     /**
      * Inspects the file system and database to compute an aggregated storage breakdown.
@@ -31,42 +35,38 @@ class StorageRepository @Inject constructor(
         val cacheDir = context.cacheDir
         val externalCacheDir = context.externalCacheDir
         val filesDir = context.filesDir
+        val sharedPrefsDir = resolveSharedPrefsDir()
 
-        val imageCacheDir = File(cacheDir, "image_cache")
-        val artworkBytes = getDirectorySize(imageCacheDir)
-        val artworkCount = getFileCount(imageCacheDir)
+        val imageCacheDir = File(cacheDir, IMAGE_CACHE_DIR)
+        val artworkStats = measureDirectory(imageCacheDir)
+        val otherCacheStats = measureDirectory(cacheDir, excluded = imageCacheDir)
+        val externalCacheStats = measureDirectory(externalCacheDir)
+        val totalCacheBytes = artworkStats.bytes + otherCacheStats.bytes + externalCacheStats.bytes
 
         val lyricsCount = tigerDao.getLyricsCacheCount()
-        // Estimated storage footprint: average ~3.5 KB per synchronized lyrics entry
+        // Estimated logical footprint inside Room DB: average ~3.5 KB per synchronized lyrics entry
         val lyricsBytes = lyricsCount * 3_500L
 
         val artistCount = tigerDao.getArtistCacheCount()
-        // Estimated storage footprint: average ~2.0 KB per cached artist biography/metadata
+        // Estimated logical footprint inside Room DB: average ~2.0 KB per cached artist biography/metadata
         val artistBytes = artistCount * 2_000L
 
         val waveformCount = tigerDao.getWaveformCacheCount()
-        // Estimated storage footprint: average ~1.5 KB per downsampled waveform RMS peak blob
+        // Estimated logical footprint inside Room DB: average ~1.5 KB per downsampled waveform RMS peak blob
         val waveformBytes = waveformCount * 1_500L
 
-        val internalCacheBytes = getDirectorySize(cacheDir)
-        val internalCacheFileCount = getFileCount(cacheDir)
-        val otherCacheBytes = (internalCacheBytes - artworkBytes).coerceAtLeast(0L)
-        val otherCacheCount = (internalCacheFileCount - artworkCount).coerceAtLeast(0)
-        val externalCacheBytes = getDirectorySize(externalCacheDir)
-        val externalCacheCount = getFileCount(externalCacheDir)
-        val totalCacheBytes = internalCacheBytes + externalCacheBytes
-
-        val dbFile = context.getDatabasePath("tiger_database")
-        val dbWalFile = context.getDatabasePath("tiger_database-wal")
-        val dbShmFile = context.getDatabasePath("tiger_database-shm")
+        val dbName = DatabaseModule.DATABASE_NAME
+        val dbFile = context.getDatabasePath(dbName)
+        val dbWalFile = context.getDatabasePath("$dbName-wal")
+        val dbShmFile = context.getDatabasePath("$dbName-shm")
         val dbMainBytes = if (dbFile.exists()) dbFile.length() else 0L
         val dbJournalBytes = (if (dbWalFile.exists()) dbWalFile.length() else 0L) +
             (if (dbShmFile.exists()) dbShmFile.length() else 0L)
         val dbBytes = dbMainBytes + dbJournalBytes
 
-        val filesBytes = getDirectorySize(filesDir)
-        val filesCount = getFileCount(filesDir)
-        val coreDataBytes = dbBytes + filesBytes
+        val filesStats = measureDirectory(filesDir)
+        val sharedPrefsStats = measureDirectory(sharedPrefsDir)
+        val coreDataBytes = dbBytes + filesStats.bytes + sharedPrefsStats.bytes
 
         val totalAppBytes = totalCacheBytes + coreDataBytes
 
@@ -75,22 +75,22 @@ class StorageRepository @Inject constructor(
             totalCacheSizeBytes = totalCacheBytes,
             artwork = StorageCategoryInfo(
                 category = StorageCategory.ARTWORK,
-                sizeBytes = artworkBytes,
-                itemCount = artworkCount,
+                sizeBytes = artworkStats.bytes,
+                itemCount = artworkStats.fileCount,
                 isPurgeable = true,
                 isEstimated = false
             ),
             otherCache = StorageCategoryInfo(
                 category = StorageCategory.OTHER_CACHE,
-                sizeBytes = otherCacheBytes,
-                itemCount = otherCacheCount,
+                sizeBytes = otherCacheStats.bytes,
+                itemCount = otherCacheStats.fileCount,
                 isPurgeable = true,
                 isEstimated = false
             ),
             externalCache = StorageCategoryInfo(
                 category = StorageCategory.EXTERNAL_CACHE,
-                sizeBytes = externalCacheBytes,
-                itemCount = externalCacheCount,
+                sizeBytes = externalCacheStats.bytes,
+                itemCount = externalCacheStats.fileCount,
                 isPurgeable = true,
                 isEstimated = false
             ),
@@ -131,8 +131,15 @@ class StorageRepository @Inject constructor(
             ),
             appFiles = StorageCategoryInfo(
                 category = StorageCategory.APP_FILES,
-                sizeBytes = filesBytes,
-                itemCount = filesCount,
+                sizeBytes = filesStats.bytes,
+                itemCount = filesStats.fileCount,
+                isPurgeable = false,
+                isEstimated = false
+            ),
+            sharedPrefs = StorageCategoryInfo(
+                category = StorageCategory.SHARED_PREFS,
+                sizeBytes = sharedPrefsStats.bytes,
+                itemCount = sharedPrefsStats.fileCount,
                 isPurgeable = false,
                 isEstimated = false
             ),
@@ -152,95 +159,159 @@ class StorageRepository @Inject constructor(
      * @return Number of bytes freed.
      */
     suspend fun clearArtworkCache(): Long = withContext(Dispatchers.IO) {
-        val imageCacheDir = File(context.cacheDir, "image_cache")
-        val sizeBefore = getDirectorySize(imageCacheDir)
+        val imageCacheDir = File(context.cacheDir, IMAGE_CACHE_DIR)
+        val sizeBefore = measureDirectory(imageCacheDir).bytes
         deleteDirectoryContents(imageCacheDir)
-        sizeBefore
+        (sizeBefore - measureDirectory(imageCacheDir).bytes).coerceAtLeast(0L)
     }
 
     /**
-     * Purges cached synchronized lyrics from the local database.
+     * Purges HTTP and miscellaneous temporary files from internal cacheDir while preserving image_cache.
+     * @return Number of bytes freed.
+     */
+    suspend fun clearOtherCache(): Long = withContext(Dispatchers.IO) {
+        val cacheDir = context.cacheDir
+        val imageCacheDir = File(cacheDir, IMAGE_CACHE_DIR)
+        val sizeBefore = measureDirectory(cacheDir, excluded = imageCacheDir).bytes
+        deleteDirectoryContents(cacheDir, excluded = imageCacheDir)
+        (sizeBefore - measureDirectory(cacheDir, excluded = imageCacheDir).bytes).coerceAtLeast(0L)
+    }
+
+    /**
+     * Purges external cacheDir contents.
+     * @return Number of bytes freed.
+     */
+    suspend fun clearExternalCache(): Long = withContext(Dispatchers.IO) {
+        val externalCacheDir = context.externalCacheDir
+        val sizeBefore = measureDirectory(externalCacheDir).bytes
+        deleteDirectoryContents(externalCacheDir)
+        (sizeBefore - measureDirectory(externalCacheDir).bytes).coerceAtLeast(0L)
+    }
+
+    /**
+     * Purges cached synchronized lyrics from the local database and truncates WAL.
      */
     suspend fun clearLyricsCache(): Unit = withContext(Dispatchers.IO) {
         lyricsRepository.clearLyricsCache()
+        checkpointDatabase()
     }
 
     /**
-     * Purges cached artist biographies and remote metadata from the local database.
+     * Purges cached artist biographies and remote metadata from the local database and truncates WAL.
      */
     suspend fun clearArtistCache(): Unit = withContext(Dispatchers.IO) {
         mediaDataRepository.clearArtistCache()
+        checkpointDatabase()
     }
 
     /**
-     * Purges downsampled audio waveform peaks from the local database.
+     * Purges downsampled audio waveform peaks from the local database and truncates WAL.
      */
     suspend fun clearWaveformCache(): Unit = withContext(Dispatchers.IO) {
         tigerDao.clearWaveformCache()
+        checkpointDatabase()
     }
 
     /**
      * Purges all non-essential temporary caches across the file system and database.
      * Strictly preserves user playlists, playback history, and preferences.
-     * @return Number of disk bytes freed.
+     * @return Number of physical disk bytes freed (including truncated WAL/SHM journal).
      */
     suspend fun clearAllTemporaryCaches(): Long = withContext(Dispatchers.IO) {
-        val cacheBefore = getDirectorySize(context.cacheDir) + getDirectorySize(context.externalCacheDir)
+        val cacheBefore = measureDirectory(context.cacheDir).bytes +
+            measureDirectory(context.externalCacheDir).bytes
+        val dbJournalBefore = dbJournalSizeBytes()
 
         // 1. Purge physical caches on disk
         deleteDirectoryContents(context.cacheDir)
         deleteDirectoryContents(context.externalCacheDir)
 
-        // 2. Purge transient database caches
+        // 2. Purge transient database caches and truncate WAL
         try {
             lyricsRepository.clearLyricsCache()
             mediaDataRepository.clearArtistCache()
             tigerDao.clearWaveformCache()
+            checkpointDatabase()
+        } catch (ce: CancellationException) {
+            throw ce
         } catch (e: Exception) {
-            if (e is CancellationException) throw e
             // Non-fatal if DB clear fails partially during IO purge
         }
 
-        val cacheAfter = getDirectorySize(context.cacheDir) + getDirectorySize(context.externalCacheDir)
-        (cacheBefore - cacheAfter).coerceAtLeast(0L)
+        val cacheAfter = measureDirectory(context.cacheDir).bytes +
+            measureDirectory(context.externalCacheDir).bytes
+        val dbJournalAfter = dbJournalSizeBytes()
+        ((cacheBefore + dbJournalBefore) - (cacheAfter + dbJournalAfter)).coerceAtLeast(0L)
     }
 
-    private fun getDirectorySize(dir: File?): Long {
-        if (dir == null || !dir.exists()) return 0L
-        var total = 0L
-        val files = dir.listFiles() ?: return 0L
-        for (file in files) {
-            total += if (file.isDirectory) getDirectorySize(file) else file.length()
+    private fun resolveSharedPrefsDir(): File? {
+        val dataDir = context.applicationInfo?.dataDir?.takeIf { it.isNotBlank() }
+        return if (dataDir != null) {
+            File(dataDir, SHARED_PREFS_DIR)
+        } else {
+            context.filesDir?.parentFile?.let { File(it, SHARED_PREFS_DIR) }
         }
-        return total
     }
 
-    private fun getFileCount(dir: File?): Int {
-        if (dir == null || !dir.exists()) return 0
-        var count = 0
-        val files = dir.listFiles() ?: return 0
+    private fun dbJournalSizeBytes(): Long {
+        val dbName = DatabaseModule.DATABASE_NAME
+        val wal = context.getDatabasePath("$dbName-wal")
+        val shm = context.getDatabasePath("$dbName-shm")
+        return (if (wal.exists()) wal.length() else 0L) +
+            (if (shm.exists()) shm.length() else 0L)
+    }
+
+    private fun checkpointDatabase() {
+        try {
+            tigerDatabase.openHelper.writableDatabase
+                .query("PRAGMA wal_checkpoint(TRUNCATE)")
+                ?.use { it.moveToFirst() }
+        } catch (ce: CancellationException) {
+            throw ce
+        } catch (_: Exception) {
+            // Best-effort WAL compaction; non-fatal if DB is closed or mocked in unit tests.
+        }
+    }
+
+    private fun measureDirectory(dir: File?, excluded: File? = null): DirStats {
+        if (dir == null || !dir.exists()) return DirStats(0L, 0)
+        val excludedPath = excluded?.absolutePath
+        var bytes = 0L
+        var fileCount = 0
+        val files = dir.listFiles() ?: return DirStats(0L, 0)
         for (file in files) {
+            if (excludedPath != null && file.absolutePath == excludedPath) continue
             if (file.isDirectory) {
-                count += getFileCount(file)
+                val child = measureDirectory(file, excluded)
+                bytes += child.bytes
+                fileCount += child.fileCount
             } else {
-                count++
+                bytes += file.length()
+                fileCount++
             }
         }
-        return count
+        return DirStats(bytes, fileCount)
     }
 
-    private fun deleteDirectoryContents(dir: File?): Boolean {
+    private fun deleteDirectoryContents(dir: File?, excluded: File? = null): Boolean {
         if (dir == null || !dir.exists()) return false
+        val excludedPath = excluded?.absolutePath
         var success = true
         val files = dir.listFiles() ?: return false
         for (file in files) {
+            if (excludedPath != null && file.absolutePath == excludedPath) continue
             val deleted = if (file.isDirectory) {
-                deleteDirectoryContents(file) && file.delete()
+                deleteDirectoryContents(file, excluded) && file.delete()
             } else {
                 file.delete()
             }
             if (!deleted) success = false
         }
         return success
+    }
+
+    private companion object {
+        const val IMAGE_CACHE_DIR = "image_cache"
+        const val SHARED_PREFS_DIR = "shared_prefs"
     }
 }

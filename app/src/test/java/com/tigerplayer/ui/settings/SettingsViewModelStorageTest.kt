@@ -126,6 +126,32 @@ class SettingsViewModelStorageTest {
     }
 
     @Test
+    fun clearOtherCacheInvokesEngineAndRefreshes() = runTest {
+        advanceUntilIdle()
+        coEvery { libraryEngine.clearOtherCache() } returns 500_000L
+
+        viewModel.clearOtherCache()
+        advanceUntilIdle()
+
+        coVerify(atLeast = 1) { libraryEngine.clearOtherCache() }
+        coVerify(atLeast = 2) { libraryEngine.getStorageBreakdown() }
+        assertNotNull(viewModel.storageEventMessage.value)
+    }
+
+    @Test
+    fun clearExternalCacheInvokesEngineAndRefreshes() = runTest {
+        advanceUntilIdle()
+        coEvery { libraryEngine.clearExternalCache() } returns 250_000L
+
+        viewModel.clearExternalCache()
+        advanceUntilIdle()
+
+        coVerify(atLeast = 1) { libraryEngine.clearExternalCache() }
+        coVerify(atLeast = 2) { libraryEngine.getStorageBreakdown() }
+        assertNotNull(viewModel.storageEventMessage.value)
+    }
+
+    @Test
     fun clearLyricsCacheInvokesEngineAndRefreshes() = runTest {
         advanceUntilIdle()
         viewModel.clearLyricsCache()
