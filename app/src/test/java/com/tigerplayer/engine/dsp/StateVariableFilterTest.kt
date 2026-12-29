@@ -141,4 +141,34 @@ class StateVariableFilterTest {
         assertTrue("Writer error: $writerError", writerError == null)
         assertTrue("Reader error: $readerError", readerError == null)
     }
+
+    @Test
+    fun `smoothing time constant stays consistent across 44_1kHz and 192kHz`() {
+        fun steadyRatioAfterMs(sampleRate: Int, ms: Float): Float {
+            val svf = StateVariableFilter(FilterType.PEAKING, sampleRate, 1_000f, 0f, 1.0f)
+            // Warm up at 0 dB
+            val warmupFrames = (sampleRate * 0.02f).toInt()
+            for (i in 0 until warmupFrames) {
+                svf.process(sin(2.0 * PI * 1_000.0 * i / sampleRate).toFloat() * 0.25f, 0)
+            }
+            svf.updateParameters(1_000f, 6f, 1.0f, sampleRate)
+            val transitionFrames = (sampleRate * ms / 1000f).toInt()
+            var lastInSq = 0.0
+            var lastOutSq = 0.0
+            val measureFrames = (sampleRate * 0.005f).toInt()
+            for (i in 0 until transitionFrames + measureFrames) {
+                val x = sin(2.0 * PI * 1_000.0 * (warmupFrames + i) / sampleRate).toFloat() * 0.25f
+                val y = svf.process(x, 0)
+                if (i >= transitionFrames) {
+                    lastInSq += x.toDouble() * x.toDouble()
+                    lastOutSq += y.toDouble() * y.toDouble()
+                }
+            }
+            return sqrt(lastOutSq / lastInSq.coerceAtLeast(1e-18)).toFloat()
+        }
+
+        val r44 = steadyRatioAfterMs(44_100, 6f)
+        val r192 = steadyRatioAfterMs(192_000, 6f)
+        assertEquals("6 ms smoothing progress must match across 44.1 kHz and 192 kHz", r44, r192, 0.15f)
+    }
 }

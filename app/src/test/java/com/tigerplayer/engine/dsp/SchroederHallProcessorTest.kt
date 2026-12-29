@@ -170,7 +170,8 @@ class SchroederHallProcessorTest {
             processor.process(s, s, channels = 2, isBuiltInSpeaker = true)
             assertFalse("NaN under drive at $i", processor.outL.isNaN() || processor.outR.isNaN())
             assertFalse("Inf under drive at $i", processor.outL.isInfinite() || processor.outR.isInfinite())
-            assertTrue("Output exceeded [-1, 1] at $i", abs(processor.outL) <= 1.0f && abs(processor.outR) <= 1.0f)
+            // Output is intentionally unclipped here so AdaptiveDspEngine's soft-knee limiter handles >1.0f peaks.
+            assertTrue("Output exceeded headroom bound [-1.4, 1.4] at $i", abs(processor.outL) <= 1.4f && abs(processor.outR) <= 1.4f)
         }
 
         // Feed silence for 4 seconds and verify denormal flushing keeps states clean

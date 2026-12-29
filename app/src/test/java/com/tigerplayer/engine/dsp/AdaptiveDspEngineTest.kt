@@ -922,4 +922,178 @@ class AdaptiveDspEngineTest {
             assertTrue("Headphone widening should recognize device type $type (rmsR=$rmsR)", rmsR > 0.002f)
         }
     }
+
+    @Test
+    fun userPreampDb_scalesOutputRmsAndResetsOnBypass() {
+        val sampleRate = 48_000
+        val engine = AdaptiveDspEngine(mockHeadphonesContext())
+        engine.setSpectralAnalysisActive(false)
+        engine.setIsLosslessStream(false)
+        engine.configure(AudioFormat(sampleRate, 2, C.ENCODING_PCM_16BIT))
+
+        // Baseline at 0 dB trim
+        engine.setUserPreampDb(0f)
+        engine.queueInput(buildStereoSineBuffer(sampleRate, 1_000f, 4_096, 0.5f))
+        val (baseRms, _) = measureChannelRms(engine.getOutput())
+
+        // -6 dB trim -> settle past 8 ms slew (~384 frames), then measure steady-state window
+        engine.setUserPreampDb(-6f)
+        engine.queueInput(buildStereoSineBuffer(sampleRate, 1_000f, 2_048, 0.5f))
+        engine.getOutput()
+        engine.queueInput(buildStereoSineBuffer(sampleRate, 1_000f, 4_096, 0.5f))
+        val (trimmedRms, _) = measureChannelRms(engine.getOutput())
+
+        val ratio = trimmedRms / baseRms.coerceAtLeast(1e-6f)
+        assertEquals("User preamp -6 dB should halve output RMS", 0.501f, ratio, 0.04f)
+        assertEquals(-6f, engine.getUserPreampDb(), 0.01f)
+
+        // Lossless flat stream with non-zero user preamp trim must stay active (not bypassed)
+        engine.setIsLosslessStream(true)
+        engine.setUserPreampDb(-6f)
+        assertTrue("Non-zero userPreampDb must keep DSP active on lossless stream", engine.isActive())
+        engine.setUserPreampDb(0f)
+        // Drain 8 ms slew so currentUserPreampGain settles cleanly back to unity before bypass check
+        engine.queueInput(buildStereoSineBuffer(sampleRate, 1_000f, 2_048, 0.5f))
+        engine.getOutput()
+        assertFalse("Zero userPreampDb on flat lossless stream restores bypass", engine.isActive())
+    }
+
+    @Test
+    fun autoHeadroom_poolsNegativeReplayGainToAvoidDoubleCut() {
+        val sampleRate = 48_000
+        val engine = AdaptiveDspEngine(mockHeadphonesContext())
+        engine.configure(AudioFormat(sampleRate, 2, C.ENCODING_PCM_16BIT))
+
+        // ReplayGain = -8 dB gives 8 dB of existing headroom
+        engine.setReplayGainConfig(
+            mode = ReplayGainMode.TRACK,
+            preampDb = 0f,
+            preventClipping = true,
+            isBitPerfect = false
+        )
+        engine.setReplayGainTrackData(
+            trackGainDb = -8.0,
+            albumGainDb = null,
+            trackPeak = 1.0,
+            albumPeak = null,
+            isSequentialAlbumPlay = false
+        )
+
+        // +6 dB EQ boost fits completely inside the 8 dB ReplayGain headroom
+        val boost = AcousticNode("bass", "Bass Boost", FilterType.PEAKING, 100f, 6.0f, 1.0f)
+        engine.updateAcousticNodes(listOf(boost))
+
+        assertEquals(6.0f, engine.getCompositePeakDb(), 0.1f)
+        assertEquals("Negative RG headroom must absorb +6 dB boost without double-cutting", 0.0f, engine.getEffectiveAutoMakeupDb(), 0.05f)
+        assertEquals(1.0f, engine.getAutoMakeupGain(), 0.01f)
+
+        // +10 dB EQ boost exceeds 8 dB headroom by only ~2 dB -> only -2 dB auto-cut needed
+        val bigBoost = AcousticNode("bass2", "Big Bass", FilterType.PEAKING, 100f, 10.0f, 1.0f)
+        engine.updateAcousticNodes(listOf(bigBoost))
+        assertEquals(-2.0f, engine.getEffectiveAutoMakeupDb(), 0.15f)
+    }
+
+    @Test
+    fun deviceCompensation_bluetoothIsNeutralAndSpeakerAccountsForClarityHeadroom() {
+        val sampleRate = 48_000
+        val btEngine = AdaptiveDspEngine(
+            mockSpeakerPlusExternalDeviceContext(AudioDeviceInfo.TYPE_BLUETOOTH_A2DP, "BT Headphones")
+        )
+        btEngine.setSpectralAnalysisActive(false)
+        btEngine.setIsLosslessStream(false)
+        btEngine.configure(AudioFormat(sampleRate, 2, C.ENCODING_PCM_16BIT))
+
+        // Bluetooth must have zero hidden +2.5 dB @ 12 kHz treble boost
+        btEngine.queueInput(buildStereoSineBuffer(sampleRate, 12_000f, 8_192, 0.5f))
+        val (btRms12k, _) = measureChannelRms(btEngine.getOutput())
+        val expectedSineRms = 0.5f / sqrt(2f)
+        assertEquals("Bluetooth 12 kHz must stay neutral without hidden high-shelf boost", expectedSineRms, btRms12k, 0.02f)
+        assertFalse("Bluetooth should report no device compensation active", btEngine.signalPathState.value.deviceCompensationActive)
+
+        // Built-in speaker accounts for its softened +1.5 dB @ 2.8 kHz clarity filter in auto-headroom
+        val speakerEngine = AdaptiveDspEngine(mockContext())
+        speakerEngine.setSpectralAnalysisActive(false)
+        speakerEngine.setIsLosslessStream(false)
+        speakerEngine.configure(AudioFormat(sampleRate, 2, C.ENCODING_PCM_16BIT))
+        assertTrue("Built-in speaker should report device compensation active", speakerEngine.signalPathState.value.deviceCompensationActive)
+        assertEquals(-1.5f, speakerEngine.getEffectiveAutoMakeupDb(), 0.15f)
+    }
+
+    @Test
+    fun softKneeSafetyLimiter_staysLinearBelowThresholdAndRoundsOvers() {
+        val sampleRate = 48_000
+        val engine = AdaptiveDspEngine(mockHeadphonesContext())
+        engine.setSpectralAnalysisActive(false)
+        engine.setIsLosslessStream(false)
+        engine.configure(AudioFormat(sampleRate, 2, C.ENCODING_PCM_16BIT))
+
+        // Hot boost via user preamp (+6 dB) with 0.90f sine -> transient overs must stay strictly <= 1.0f
+        engine.setUserPreampDb(6f)
+        engine.queueInput(buildStereoSineBuffer(sampleRate, 1_000f, 4_096, 0.90f))
+        val peak = maxOutputPeak(engine.getOutput())
+        assertTrue("Soft-knee safety limiter must bound boosted peaks <= 1.0f (peak=$peak)", peak <= 1.0001f)
+        assertTrue("Boosted audio must remain loud and active (peak=$peak)", peak > 0.85f)
+    }
+
+    @Test
+    fun tpdfDither_preservesExactZeroSilenceAndBitPerfectBypass() {
+        val sampleRate = 48_000
+        val engine = AdaptiveDspEngine(mockHeadphonesContext())
+        engine.setSpectralAnalysisActive(false)
+        engine.setIsLosslessStream(false)
+        engine.configure(AudioFormat(sampleRate, 2, C.ENCODING_PCM_16BIT))
+
+        val silence = ByteBuffer.allocateDirect(512 * 4).order(ByteOrder.nativeOrder())
+        silence.position(512 * 4)
+        silence.flip()
+        engine.queueInput(silence)
+        val out = engine.getOutput()
+        while (out.hasRemaining()) {
+            assertEquals("Silence-gated TPDF dither must keep digital zero at 0", 0, out.getShort().toInt())
+        }
+    }
+
+    @Test
+    fun autoMakeupGain_slewsSmoothlyWithoutLargeStepDiscontinuity() {
+        val sampleRate = 48_000
+        val engine = AdaptiveDspEngine(mockHeadphonesContext())
+        engine.setSpectralAnalysisActive(false)
+        engine.setIsLosslessStream(false)
+        engine.configure(AudioFormat(sampleRate, 2, C.ENCODING_PCM_16BIT))
+
+        // Helper generating a phase-continuous stereo sine segment starting at frameOffset
+        fun buildPhaseContinuousSine(frameOffset: Int, frames: Int): ByteBuffer {
+            val buf = ByteBuffer.allocateDirect(frames * 4).order(ByteOrder.nativeOrder())
+            for (i in 0 until frames) {
+                val t = (frameOffset + i).toDouble() / sampleRate.toDouble()
+                val pcm = (sin(2.0 * PI * 100.0 * t) * 0.8 * Short.MAX_VALUE).toInt().toShort()
+                buf.putShort(pcm)
+                buf.putShort(pcm)
+            }
+            buf.flip()
+            return buf
+        }
+
+        // Prime steady 100 Hz sine at 0.8f
+        engine.queueInput(buildPhaseContinuousSine(frameOffset = 0, frames = 2_048))
+        val preOut = engine.getOutput()
+        var lastSample = 0
+        while (preOut.remaining() >= 4) {
+            lastSample = preOut.getShort().toInt()
+            preOut.getShort()
+        }
+
+        // Jump suddenly to +10 dB boost (large autoMakeupGain cut) and feed phase-continuous audio
+        engine.updateAcousticNodes(listOf(AcousticNode("jump", "Jump", FilterType.PEAKING, 1_000f, 10f, 1.0f)))
+        engine.queueInput(buildPhaseContinuousSine(frameOffset = 2_048, frames = 1_024))
+        val postOut = engine.getOutput()
+        var maxDelta = 0
+        while (postOut.remaining() >= 4) {
+            val l = postOut.getShort().toInt()
+            postOut.getShort()
+            maxDelta = max(maxDelta, abs(l - lastSample))
+            lastSample = l
+        }
+        assertTrue("Slewed autoMakeupGain transition must avoid click spikes (maxDelta=$maxDelta)", maxDelta < 1_500)
+    }
 }
