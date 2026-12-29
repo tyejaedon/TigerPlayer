@@ -761,18 +761,20 @@ fun AutoEqSelectorSheet(
                                 onImportRawText?.invoke(rawText, profileName)
                                 onDismiss()
                             },
-                            colors = ButtonDefaults.buttonColors(containerColor = TigerNeonOrange),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = TigerNeonOrange,
+                                contentColor = Color.Black
+                            ),
                             enabled = rawText.isNotBlank(),
                             modifier = Modifier.fillMaxWidth().height(42.dp)
                         ) {
                             Icon(
                                 imageVector = Icons.Default.ContentPaste,
                                 contentDescription = null,
-                                tint = Color.Black,
                                 modifier = Modifier.size(16.dp)
                             )
                             Spacer(modifier = Modifier.width(6.dp))
-                            Text("Apply Imported EQ", color = Color.Black, fontWeight = FontWeight.Bold)
+                            Text("Apply Imported EQ", fontWeight = FontWeight.Bold)
                         }
                     }
                 }
