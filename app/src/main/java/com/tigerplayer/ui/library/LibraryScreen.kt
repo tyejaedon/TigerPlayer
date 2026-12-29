@@ -96,6 +96,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import java.util.concurrent.TimeUnit
 import kotlin.math.abs
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -105,9 +106,9 @@ fun LibraryScreen(
     onNavigateToAlbum: (String) -> Unit,
     onNavigateToPlaylist: (Long, String) -> Unit,
 ) {
-    val uiState by viewModel.uiState.collectAsState()
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     // 🔥 NEW: Pull pre-seeded artist profiles from the VM vault
-    val artistDetails by viewModel.artistDetails.collectAsState()
+    val artistDetails by viewModel.artistDetails.collectAsStateWithLifecycle()
     val context = LocalContext.current
 
     val tabs = listOf("Songs", "Albums", "Artists", "Playlists", "Folders")
@@ -115,7 +116,7 @@ fun LibraryScreen(
     val scope = rememberCoroutineScope()
 
     var isSearchActive by remember { mutableStateOf(false) }
-    val rawSearchQuery by viewModel.rawSearchQuery.collectAsState()
+    val rawSearchQuery by viewModel.rawSearchQuery.collectAsStateWithLifecycle()
     val debouncedQuery = uiState.searchQuery
 
     val matchedArtists = remember(debouncedQuery, uiState.artists) {
@@ -488,7 +489,7 @@ fun SortRow(
 
 @Composable
 fun SongsTab(viewModel: PlayerViewModel, onNavigateToAlbum: (String) -> Unit) {
-    val uiState by viewModel.uiState.collectAsState()
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val currentTrack = uiState.currentTrack
     val tracks = uiState.tracks
@@ -499,7 +500,7 @@ fun SongsTab(viewModel: PlayerViewModel, onNavigateToAlbum: (String) -> Unit) {
     var tracksToEditTags by remember { mutableStateOf<List<AudioTrack>?>(null) }
     var isSelectionMode by remember { mutableStateOf(false) }
     var selectedTrackIds by remember { mutableStateOf<Set<String>>(emptySet()) }
-    val playlists by viewModel.customPlaylists.collectAsState(initial = emptyList())
+    val playlists by viewModel.customPlaylists.collectAsStateWithLifecycle(initialValue = emptyList())
 
 
 
@@ -701,7 +702,7 @@ fun SongsTab(viewModel: PlayerViewModel, onNavigateToAlbum: (String) -> Unit) {
 
 @Composable
 fun AlbumsTab(viewModel: PlayerViewModel, onNavigateToAlbum: (String) -> Unit) {
-    val uiState by viewModel.uiState.collectAsState()
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val albums = uiState.albums
     val gridState = rememberLazyGridState()
     val hapticFeedback = LocalHapticFeedback.current
@@ -857,8 +858,8 @@ fun AlbumsTab(viewModel: PlayerViewModel, onNavigateToAlbum: (String) -> Unit) {
 
 @Composable
 fun ArtistsTab(viewModel: PlayerViewModel, onNavigateToArtist: (String) -> Unit) {
-    val uiState by viewModel.uiState.collectAsState()
-    val artistDetailsMap by viewModel.artistDetails.collectAsState()
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val artistDetailsMap by viewModel.artistDetails.collectAsStateWithLifecycle()
 
     val artists = uiState.artists
     val gridState = rememberLazyGridState()
@@ -949,9 +950,9 @@ fun PlaylistsTab(
     onNavigateToPlaylist: (Long, String) -> Unit,
     smartPlaylistViewModel: SmartPlaylistViewModel = hiltViewModel()
 ) {
-    val playlists by viewModel.customPlaylists.collectAsState(initial = emptyList())
-    val smartPlaylists by smartPlaylistViewModel.smartPlaylists.collectAsState()
-    val uiState by viewModel.uiState.collectAsState()
+    val playlists by viewModel.customPlaylists.collectAsStateWithLifecycle(initialValue = emptyList())
+    val smartPlaylists by smartPlaylistViewModel.smartPlaylists.collectAsStateWithLifecycle()
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val likedPlaylist = remember(playlists) { playlists.find { it.id == LIKED_SONGS_ID } }
     val userPlaylists = remember(playlists) { playlists.filterNot { it.id == LIKED_SONGS_ID } }
 
@@ -970,7 +971,7 @@ fun PlaylistsTab(
         val sp = selectedSmartPlaylist
         if (sp == null) kotlinx.coroutines.flow.flowOf(emptyList())
         else smartPlaylistViewModel.observeTracks(sp)
-    }.collectAsState(initial = emptyList())
+    }.collectAsStateWithLifecycle(initialValue = emptyList())
 
     val importM3uLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.OpenDocument()
@@ -1274,9 +1275,9 @@ fun PlaylistsTab(
 
 @Composable
 fun FoldersTab(viewModel: PlayerViewModel, onNavigateToAlbum: (String) -> Unit) {
-    val uiState by viewModel.uiState.collectAsState()
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val currentTrack = uiState.currentTrack
-    val playlists by viewModel.customPlaylists.collectAsState(initial = emptyList())
+    val playlists by viewModel.customPlaylists.collectAsStateWithLifecycle(initialValue = emptyList())
     var trackForOptions by remember { mutableStateOf<AudioTrack?>(null) }
 
     // Local tracks are the only ones with a filesystem `path`, so remote/Navidrome tracks are

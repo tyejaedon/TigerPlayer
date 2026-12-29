@@ -51,6 +51,7 @@ import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.imageLoader
@@ -230,7 +231,23 @@ fun CoverMicroWaveform(
                     }
                 }
         ) {
-            Canvas(modifier = Modifier.fillMaxSize()) {
+            // Pre-allocate Stroke styles once per density to eliminate per-frame allocations inside Canvas.
+        val density = LocalDensity.current
+        val stroke075 = remember(density) { Stroke(width = with(density) { 0.75.dp.toPx() }, cap = StrokeCap.Round) }
+        val stroke085 = remember(density) { Stroke(width = with(density) { 0.85.dp.toPx() }, cap = StrokeCap.Round) }
+        val stroke1 = remember(density) { Stroke(width = with(density) { 1.dp.toPx() }, cap = StrokeCap.Round) }
+        val stroke12 = remember(density) { Stroke(width = with(density) { 1.2.dp.toPx() }, cap = StrokeCap.Round) }
+        val stroke15 = remember(density) { Stroke(width = with(density) { 1.5.dp.toPx() }, cap = StrokeCap.Round) }
+        val stroke18 = remember(density) { Stroke(width = with(density) { 1.8.dp.toPx() }, cap = StrokeCap.Round) }
+        val stroke2 = remember(density) { Stroke(width = with(density) { 2.dp.toPx() }, cap = StrokeCap.Round) }
+        val stroke35 = remember(density) { Stroke(width = with(density) { 3.5.dp.toPx() }, cap = StrokeCap.Round) }
+        val stroke4 = remember(density) { Stroke(width = with(density) { 4.dp.toPx() }, cap = StrokeCap.Round) }
+        val stroke45 = remember(density) { Stroke(width = with(density) { 4.5.dp.toPx() }, cap = StrokeCap.Round) }
+        val stroke5 = remember(density) { Stroke(width = with(density) { 5.dp.toPx() }, cap = StrokeCap.Round) }
+        val stroke7 = remember(density) { Stroke(width = with(density) { 7.dp.toPx() }, cap = StrokeCap.Round) }
+        val stroke8 = remember(density) { Stroke(width = with(density) { 8.dp.toPx() }, cap = StrokeCap.Round) }
+
+        Canvas(modifier = Modifier.fillMaxSize()) {
                 val progressX = (size.width * activeProgress).coerceIn(0f, size.width)
                 val trackHeight = 4.dp.toPx()
                 val trackRadius = trackHeight / 2f
@@ -370,22 +387,22 @@ fun CoverMicroWaveform(
                     drawPath(
                         path = wavePath3,
                         color = neonPalette.tertiary.copy(alpha = 0.28f),
-                        style = Stroke(width = 7.dp.toPx(), cap = StrokeCap.Round)
+                        style = stroke7
                     )
                     drawPath(
                         path = wavePath3,
                         color = neonPalette.tertiary.copy(alpha = activeGlowAlpha),
-                        style = Stroke(width = 3.5.dp.toPx(), cap = StrokeCap.Round)
+                        style = stroke35
                     )
                     drawPath(
                         path = wavePath3,
                         color = neonPalette.tertiary.copy(alpha = activeStrokeAlpha),
-                        style = Stroke(width = 1.5.dp.toPx(), cap = StrokeCap.Round)
+                        style = stroke15
                     )
                     drawPath(
                         path = wavePath3,
                         color = Color.White.copy(alpha = 0.85f),
-                        style = Stroke(width = 0.75.dp.toPx(), cap = StrokeCap.Round)
+                        style = stroke075
                     )
 
                     // Wave 2 (Sine Wave at PI / 4 rad): Secondary Neon Color (2x Wave 1 - vibrant orange crests)
@@ -415,12 +432,12 @@ fun CoverMicroWaveform(
                     drawPath(
                         path = wavePath2,
                         color = neonPalette.secondary.copy(alpha = activeGlowAlpha * 0.75f),
-                        style = Stroke(width = 4.5.dp.toPx(), cap = StrokeCap.Round)
+                        style = stroke45
                     )
                     drawPath(
                         path = wavePath2,
                         color = neonPalette.secondary.copy(alpha = activeStrokeAlpha * 0.90f),
-                        style = Stroke(width = 1.8.dp.toPx(), cap = StrokeCap.Round)
+                        style = stroke18
                     )
 
                     // Wave 1 (Sine Wave): Primary Neon Color (Base amplitude - vibrant red foundation glow & solid)
@@ -450,22 +467,22 @@ fun CoverMicroWaveform(
                     drawPath(
                         path = wavePath1,
                         color = neonPalette.primary.copy(alpha = 0.32f),
-                        style = Stroke(width = 8.dp.toPx(), cap = StrokeCap.Round)
+                        style = stroke8
                     )
                     drawPath(
                         path = wavePath1,
                         color = neonPalette.primary.copy(alpha = activeGlowAlpha),
-                        style = Stroke(width = 4.dp.toPx(), cap = StrokeCap.Round)
+                        style = stroke4
                     )
                     drawPath(
                         path = wavePath1,
                         color = neonPalette.primary.copy(alpha = activeStrokeAlpha),
-                        style = Stroke(width = 2.dp.toPx(), cap = StrokeCap.Round)
+                        style = stroke2
                     )
                     drawPath(
                         path = wavePath1,
                         color = Color.White.copy(alpha = 0.90f),
-                        style = Stroke(width = 0.85.dp.toPx(), cap = StrokeCap.Round)
+                        style = stroke085
                     )
                 }
 
@@ -493,12 +510,12 @@ fun CoverMicroWaveform(
                         drawPath(
                             path = wavePath3,
                             color = neonPalette.tertiary.copy(alpha = unplayedGlowAlpha),
-                            style = Stroke(width = 4.dp.toPx(), cap = StrokeCap.Round)
+                            style = stroke4
                         )
                         drawPath(
                             path = wavePath3,
                             color = neonPalette.tertiary.copy(alpha = unplayedStrokeAlpha),
-                            style = Stroke(width = 1.dp.toPx(), cap = StrokeCap.Round)
+                            style = stroke1
                         )
 
                         // Wave 2 (Sine Wave at PI / 4 rad): Secondary Neon Color (Orange)
@@ -516,12 +533,12 @@ fun CoverMicroWaveform(
                         drawPath(
                             path = wavePath2,
                             color = neonPalette.secondary.copy(alpha = unplayedGlowAlpha),
-                            style = Stroke(width = 4.5.dp.toPx(), cap = StrokeCap.Round)
+                            style = stroke45
                         )
                         drawPath(
                             path = wavePath2,
                             color = neonPalette.secondary.copy(alpha = unplayedStrokeAlpha),
-                            style = Stroke(width = 1.2.dp.toPx(), cap = StrokeCap.Round)
+                            style = stroke12
                         )
 
                         // Wave 1 (Sine Wave): Primary Neon Color (Red)
@@ -539,12 +556,12 @@ fun CoverMicroWaveform(
                         drawPath(
                             path = wavePath1,
                             color = neonPalette.primary.copy(alpha = unplayedGlowAlpha),
-                            style = Stroke(width = 5.dp.toPx(), cap = StrokeCap.Round)
+                            style = stroke5
                         )
                         drawPath(
                             path = wavePath1,
                             color = neonPalette.primary.copy(alpha = unplayedStrokeAlpha),
-                            style = Stroke(width = 1.5.dp.toPx(), cap = StrokeCap.Round)
+                            style = stroke15
                         )
                     }
                 }

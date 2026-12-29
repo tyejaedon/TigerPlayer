@@ -153,6 +153,14 @@ fun CoverScreenAtomicArtistView(
                         )
                     }
             ) {
+                val electronDashStroke = remember {
+                    Stroke(width = 1.5f, pathEffect = PathEffect.dashPathEffect(floatArrayOf(16f, 16f)))
+                }
+                val asteroidDashStroke = remember {
+                    Stroke(width = 1f, pathEffect = PathEffect.dashPathEffect(floatArrayOf(8f, 12f)))
+                }
+                val rimStrokeNormal = remember { Stroke(width = 1.2f) }
+                val rimStrokeSelected = remember { Stroke(width = 2.5f) }
                 // Orbital Path Lines & Particles
                 Canvas(modifier = Modifier.fillMaxSize()) {
                     // Electron Shell Orbit Path (Albums)
@@ -160,10 +168,7 @@ fun CoverScreenAtomicArtistView(
                         color = TigerCyberCyan.copy(alpha = 0.15f),
                         radius = electronRadiusPx,
                         center = center,
-                        style = Stroke(
-                            width = 1.5f,
-                            pathEffect = PathEffect.dashPathEffect(floatArrayOf(16f, 16f))
-                        )
+                        style = electronDashStroke
                     )
 
                     // Asteroid Belt Orbit Path (Tracks)
@@ -171,10 +176,7 @@ fun CoverScreenAtomicArtistView(
                         color = TigerNeonOrange.copy(alpha = 0.12f),
                         radius = asteroidRadiusPx,
                         center = center,
-                        style = Stroke(
-                            width = 1f,
-                            pathEffect = PathEffect.dashPathEffect(floatArrayOf(8f, 12f))
-                        )
+                        style = asteroidDashStroke
                     )
 
                     // Connecting Tethers from Nucleus to Electron Albums
@@ -258,7 +260,7 @@ fun CoverScreenAtomicArtistView(
                             color = Color.White.copy(alpha = 0.8f),
                             radius = electronRadius,
                             center = albumPos,
-                            style = Stroke(width = if (isSelected) 2.5f else 1.2f)
+                            style = if (isSelected) rimStrokeSelected else rimStrokeNormal
                         )
                     }
                 }

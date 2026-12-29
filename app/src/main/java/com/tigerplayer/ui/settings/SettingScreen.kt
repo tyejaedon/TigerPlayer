@@ -346,17 +346,19 @@ fun SettingsScreen(
                 HorizontalDivider(Modifier.padding(horizontal = 16.dp), thickness = 0.5.dp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f))
 
                 Column(modifier = Modifier.padding(16.dp)) {
+                    var visualizerSlider by remember(settings.visualizerSensitivity) { mutableFloatStateOf(settings.visualizerSensitivity) }
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text("FLUID SENSITIVITY", fontWeight = FontWeight.Bold)
-                        Text(String.format(java.util.Locale.US, "%.1fx", settings.visualizerSensitivity), color = accent, fontWeight = FontWeight.Black)
+                        Text(String.format(java.util.Locale.US, "%.1fx", visualizerSlider), color = accent, fontWeight = FontWeight.Black)
                     }
                     Slider(
-                        value = settings.visualizerSensitivity,
-                        onValueChange = { viewModel.setVisualizerSensitivity(it) },
+                        value = visualizerSlider,
+                        onValueChange = { visualizerSlider = it },
+                        onValueChangeFinished = { viewModel.setVisualizerSensitivity(visualizerSlider) },
                         valueRange = 0.5f..2.0f,
                         modifier = Modifier.padding(top = 8.dp)
                     )
@@ -365,17 +367,19 @@ fun SettingsScreen(
                 HorizontalDivider(Modifier.padding(horizontal = 16.dp), thickness = 0.5.dp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f))
 
                 Column(modifier = Modifier.padding(16.dp)) {
+                    var waveformSlider by remember(settings.waveformSensitivity) { mutableFloatStateOf(settings.waveformSensitivity) }
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text("WAVEFORM SENSITIVITY", fontWeight = FontWeight.Bold)
-                        Text(String.format(java.util.Locale.US, "%.1fx", settings.waveformSensitivity), color = accent, fontWeight = FontWeight.Black)
+                        Text(String.format(java.util.Locale.US, "%.1fx", waveformSlider), color = accent, fontWeight = FontWeight.Black)
                     }
                     Slider(
-                        value = settings.waveformSensitivity,
-                        onValueChange = { viewModel.setWaveformSensitivity(it) },
+                        value = waveformSlider,
+                        onValueChange = { waveformSlider = it },
+                        onValueChangeFinished = { viewModel.setWaveformSensitivity(waveformSlider) },
                         valueRange = 0.5f..2.0f,
                         modifier = Modifier.padding(top = 8.dp)
                     )

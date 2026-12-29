@@ -281,7 +281,7 @@ private fun CoverScreenEqualizerLayout(
                     bands = state.bands,
                     isInteractive = true,
                     selectedBandIndex = state.selectedBandIndex,
-                    audioFrame = state.audioReactiveFrame,
+                    audioFrame = viewModel.audioReactiveFrame.collectAsStateWithLifecycle().value,
                     onNodeDragged = { idx, newFreq, newGain ->
                         if (state.autoEqModel != null) {
                             viewModel.updateBandFrequencyAndGain(idx, newFreq, newGain)
@@ -1071,7 +1071,7 @@ private fun MainAppStudioEqualizerLayout(
                     bands = state.bands,
                     isInteractive = true,
                     selectedBandIndex = state.selectedBandIndex,
-                    audioFrame = state.audioReactiveFrame,
+                    audioFrame = viewModel.audioReactiveFrame.collectAsStateWithLifecycle().value,
                     onNodeDragged = { idx, newFreq, newGain ->
                         if (state.autoEqModel != null) {
                             viewModel.updateBandFrequencyAndGain(idx, newFreq, newGain)
@@ -1404,7 +1404,7 @@ private fun FrequencyBandsTuningOverlay(
                         bands = state.bands,
                         isInteractive = true,
                         selectedBandIndex = state.selectedBandIndex,
-                        audioFrame = state.audioReactiveFrame,
+                        audioFrame = viewModel.audioReactiveFrame.collectAsStateWithLifecycle().value,
                         onNodeDragged = { idx, newFreq, newGain ->
                             if (state.autoEqModel != null) {
                                 viewModel.updateBandFrequencyAndGain(idx, newFreq, newGain)

@@ -55,6 +55,7 @@ import com.tigerplayer.ui.theme.bounceClick
 import com.tigerplayer.ui.theme.glassEffect
 import com.tigerplayer.ui.theme.rememberTigerAmbientGradient
 import kotlinx.coroutines.launch
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
 @RequiresExtension(extension = Build.VERSION_CODES.TIRAMISU, version = 15)
 @Composable
@@ -65,9 +66,9 @@ fun PlaylistDetailsScreen(
     viewModel: PlayerViewModel,
     onBackClick: () -> Unit
 ) {
-    val uiState by viewModel.uiState.collectAsState()
-    val rawPlaylistTracks by viewModel.getPlaylistTracks(playlistId).collectAsState(initial = emptyList())
-    val customPlaylists by viewModel.customPlaylists.collectAsState()
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val rawPlaylistTracks by viewModel.getPlaylistTracks(playlistId).collectAsStateWithLifecycle(initialValue = emptyList())
+    val customPlaylists by viewModel.customPlaylists.collectAsStateWithLifecycle()
 
     val currentPlaylist = customPlaylists.find { it.id == playlistId }
     val playlistArtworkUri = currentPlaylist?.artworkUri

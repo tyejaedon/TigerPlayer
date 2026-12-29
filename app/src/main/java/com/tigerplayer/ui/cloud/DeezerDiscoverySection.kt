@@ -66,6 +66,7 @@ import com.tigerplayer.data.repository.DeezerArtist
 import com.tigerplayer.ui.theme.SpotifyGreen
 import com.tigerplayer.ui.theme.WitcherIcons
 import com.tigerplayer.ui.theme.glassEffect
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
 @Composable
 fun DeezerDiscoverySection(
@@ -73,22 +74,22 @@ fun DeezerDiscoverySection(
     viewModel: DeezerDiscoveryViewModel = hiltViewModel()
 ) {
     val context = LocalContext.current
-    val searchQuery by viewModel.searchQuery.collectAsState()
-    val selectedTab by viewModel.selectedSearchTab.collectAsState()
-    val chartTracks by viewModel.chartTracks.collectAsState()
-    val chartArtists by viewModel.chartArtists.collectAsState()
-    val searchTracks by viewModel.searchTrackResults.collectAsState()
-    val searchArtists by viewModel.searchArtistResults.collectAsState()
-    val searchAlbums by viewModel.searchAlbumResults.collectAsState()
-    val drilldownTitle by viewModel.drilldownTitle.collectAsState()
-    val drilldownTracks by viewModel.drilldownTracks.collectAsState()
-    val isLoadingCharts by viewModel.isLoadingCharts.collectAsState()
-    val isSearching by viewModel.isSearching.collectAsState()
-    val errorMessage by viewModel.errorMessage.collectAsState()
-    val statusMessage by viewModel.statusMessage.collectAsState()
-    val previewTrack by viewModel.previewTrack.collectAsState()
-    val isPreviewPlaying by viewModel.isPreviewPlaying.collectAsState()
-    val previewRemainingSeconds by viewModel.previewRemainingSeconds.collectAsState()
+    val searchQuery by viewModel.searchQuery.collectAsStateWithLifecycle()
+    val selectedTab by viewModel.selectedSearchTab.collectAsStateWithLifecycle()
+    val chartTracks by viewModel.chartTracks.collectAsStateWithLifecycle()
+    val chartArtists by viewModel.chartArtists.collectAsStateWithLifecycle()
+    val searchTracks by viewModel.searchTrackResults.collectAsStateWithLifecycle()
+    val searchArtists by viewModel.searchArtistResults.collectAsStateWithLifecycle()
+    val searchAlbums by viewModel.searchAlbumResults.collectAsStateWithLifecycle()
+    val drilldownTitle by viewModel.drilldownTitle.collectAsStateWithLifecycle()
+    val drilldownTracks by viewModel.drilldownTracks.collectAsStateWithLifecycle()
+    val isLoadingCharts by viewModel.isLoadingCharts.collectAsStateWithLifecycle()
+    val isSearching by viewModel.isSearching.collectAsStateWithLifecycle()
+    val errorMessage by viewModel.errorMessage.collectAsStateWithLifecycle()
+    val statusMessage by viewModel.statusMessage.collectAsStateWithLifecycle()
+    val previewTrack by viewModel.previewTrack.collectAsStateWithLifecycle()
+    val isPreviewPlaying by viewModel.isPreviewPlaying.collectAsStateWithLifecycle()
+    val previewRemainingSeconds by viewModel.previewRemainingSeconds.collectAsStateWithLifecycle()
 
     LaunchedEffect(errorMessage) {
         errorMessage?.let {

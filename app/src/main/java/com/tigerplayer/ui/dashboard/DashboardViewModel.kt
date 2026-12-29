@@ -10,6 +10,7 @@ import com.tigerplayer.data.repository.SpotifyRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import java.util.Calendar
 import javax.inject.Inject
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -164,6 +165,7 @@ class DashboardViewModel @Inject constructor(
             spotifyDaylistTracks.value = curation.daylist.take(DAYLIST_SIZE)
             spotifyDiscoveryWeeklyTracks.value = curation.discoveryWeekly.take(DISCOVERY_SIZE)
         } catch (e: Exception) {
+            if (e is CancellationException) throw e
             Log.e("DashboardVM", "Spotify curation refresh failed, falling back to local mixes.", e)
             spotifyDaylistTracks.value = emptyList()
             spotifyDiscoveryWeeklyTracks.value = emptyList()

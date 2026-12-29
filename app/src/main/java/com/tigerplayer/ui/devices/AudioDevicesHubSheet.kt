@@ -31,6 +31,7 @@ import com.tigerplayer.data.model.AudioDeviceType
 import com.tigerplayer.data.model.AudioOutputDevice
 import com.tigerplayer.ui.theme.TigerCyberCyan
 import com.tigerplayer.ui.theme.TigerNeonOrange
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -38,7 +39,7 @@ fun AudioDevicesHubSheet(
     viewModel: AudioDevicesViewModel = hiltViewModel(),
     onDismiss: () -> Unit
 ) {
-    val uiState by viewModel.uiState.collectAsState()
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,

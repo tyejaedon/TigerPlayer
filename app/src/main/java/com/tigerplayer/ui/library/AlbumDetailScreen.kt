@@ -59,6 +59,7 @@ import com.tigerplayer.ui.theme.glassEffect
 import com.tigerplayer.ui.theme.rememberTigerAmbientGradient
 import com.tigerplayer.ui.theme.tigerGlow
 import kotlin.math.sin
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
 @RequiresExtension(extension = Build.VERSION_CODES.TIRAMISU, version = 15)
 @OptIn(ExperimentalMaterial3Api::class)
@@ -69,8 +70,8 @@ fun AlbumDetailsScreen(
     onBackClick: () -> Unit
 ) {
     val context = LocalContext.current
-    val uiState by viewModel.uiState.collectAsState()
-    val playlists by viewModel.customPlaylists.collectAsState(initial = emptyList())
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val playlists by viewModel.customPlaylists.collectAsStateWithLifecycle(initialValue = emptyList())
 
     val scrollState = rememberLazyListState()
     val density = LocalDensity.current
@@ -160,35 +161,40 @@ fun AlbumDetailsScreen(
                     }
             )
 
-            // Animated 3D Light Refraction Orbs
+            // Animated 3D Light Refraction Orbs (cached brushes translated in draw pass)
+            val orbBrushCache = remember(accentColor) {
+                object {
+                    var radius = -1f
+                    var topLeft: Brush? = null
+                    var right: Brush? = null
+                }
+            }
             Canvas(modifier = Modifier.fillMaxSize()) {
                 val orbRadius = size.width * 0.6f
-                // Top-Left Glowing Refraction Orb
-                drawCircle(
-                    brush = Brush.radialGradient(
-                        colors = listOf(
-                            accentColor.copy(alpha = 0.28f),
-                            Color.Transparent
-                        ),
-                        center = Offset(size.width * 0.25f, size.height * 0.20f + ambientFloatOffset * 4f),
+                if (orbBrushCache.radius != orbRadius) {
+                    orbBrushCache.radius = orbRadius
+                    orbBrushCache.topLeft = Brush.radialGradient(
+                        colors = listOf(accentColor.copy(alpha = 0.28f), Color.Transparent),
+                        center = Offset.Zero,
                         radius = orbRadius
-                    ),
-                    center = Offset(size.width * 0.25f, size.height * 0.20f + ambientFloatOffset * 4f),
-                    radius = orbRadius
-                )
-                // Center-Right Soft Prism Light Orb
-                drawCircle(
-                    brush = Brush.radialGradient(
-                        colors = listOf(
-                            accentColor.copy(alpha = 0.18f),
-                            Color.Transparent
-                        ),
-                        center = Offset(size.width * 0.85f, size.height * 0.55f - ambientFloatOffset * 3f),
+                    )
+                    orbBrushCache.right = Brush.radialGradient(
+                        colors = listOf(accentColor.copy(alpha = 0.18f), Color.Transparent),
+                        center = Offset.Zero,
                         radius = orbRadius * 0.9f
-                    ),
-                    center = Offset(size.width * 0.85f, size.height * 0.55f - ambientFloatOffset * 3f),
-                    radius = orbRadius * 0.9f
-                )
+                    )
+                }
+                val topLeftCenter = Offset(size.width * 0.25f, size.height * 0.20f + ambientFloatOffset * 4f)
+                drawContext.canvas.save()
+                drawContext.canvas.translate(topLeftCenter.x, topLeftCenter.y)
+                drawCircle(brush = orbBrushCache.topLeft!!, center = Offset.Zero, radius = orbRadius)
+                drawContext.canvas.restore()
+
+                val rightCenter = Offset(size.width * 0.85f, size.height * 0.55f - ambientFloatOffset * 3f)
+                drawContext.canvas.save()
+                drawContext.canvas.translate(rightCenter.x, rightCenter.y)
+                drawCircle(brush = orbBrushCache.right!!, center = Offset.Zero, radius = orbRadius * 0.9f)
+                drawContext.canvas.restore()
             }
         }
 

@@ -43,6 +43,7 @@ import com.tigerplayer.ui.player.PlayerViewModel
 import com.tigerplayer.ui.theme.WitcherIcons
 import com.tigerplayer.ui.theme.bounceClick
 import com.tigerplayer.ui.theme.glassEffect
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
 private val AardBlue = Color(0xFF007AFF)
 
@@ -120,7 +121,7 @@ fun RecentlyPlayedRow(
     viewModel: PlayerViewModel,
     onTrackClick: (AudioTrack) -> Unit
 ) {
-    val uiState by viewModel.uiState.collectAsState()
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
 
     Column {
         SectionHeader(

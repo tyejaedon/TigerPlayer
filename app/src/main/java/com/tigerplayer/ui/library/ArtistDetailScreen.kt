@@ -173,7 +173,10 @@ fun ArtistDetailsScreen(
                             horizontalArrangement = Arrangement.spacedBy(16.dp),
                             modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp)
                         ) {
-                            items(artistAlbumsWithCounts) { (albumTrack, count) ->
+                            items(
+                                items = artistAlbumsWithCounts,
+                                key = { (albumTrack, _) -> "${albumTrack.album}_${albumTrack.artist}_${albumTrack.id}" }
+                            ) { (albumTrack, count) ->
                                 ArtistAlbumCard(
                                     track = albumTrack,
                                     trackCount = count,
@@ -190,7 +193,10 @@ fun ArtistDetailsScreen(
                         SectionTitle(title = "ALL MANIFESTATIONS")
                     }
 
-                    items(artistTracks) { track ->
+                    items(
+                        items = artistTracks,
+                        key = { track -> track.id }
+                    ) { track ->
                         ArchiveSongRow(
                             track = track,
                             isCurrentTrack = uiState.currentTrack?.id == track.id,

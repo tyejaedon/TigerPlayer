@@ -113,7 +113,7 @@ fun HomeScreen(
 
     var isStatsExpanded by remember { mutableStateOf(false) }
     var isSearchActive by remember { mutableStateOf(false) }
-    val playlists by viewModel.customPlaylists.collectAsState(initial = emptyList())
+    val playlists by viewModel.customPlaylists.collectAsStateWithLifecycle(initialValue = emptyList())
 
     var showConstellation by remember { mutableStateOf(false) }
     var showSonicFootprint by remember { mutableStateOf(false) }
@@ -169,7 +169,7 @@ fun HomeScreen(
         }
     }
 
-    val rawSearchQuery by viewModel.rawSearchQuery.collectAsState()
+    val rawSearchQuery by viewModel.rawSearchQuery.collectAsStateWithLifecycle()
     val debouncedQuery = uiState.searchQuery
 
     val matchedArtists = remember(debouncedQuery, uiState.artists) {

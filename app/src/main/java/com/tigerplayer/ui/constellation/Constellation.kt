@@ -52,13 +52,14 @@ import kotlinx.coroutines.flow.flowOf
 import kotlin.math.cos
 import kotlin.math.sin
 import kotlin.random.Random
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
 @Composable
 fun ConstellationScreen(
     viewModel: ConstellationViewModel,
     onClose: () -> Unit
 ) {
-    val uiState by viewModel.uiState.collectAsState()
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
 
     // --- MAP-STYLE CAMERA ENGINE ---
@@ -100,7 +101,7 @@ fun ConstellationScreen(
                         ?.let(viewModel::observeArtistReading)
                         ?: flowOf(null)
                 }
-                val selectedArtistReading by selectedArtistFlow.collectAsState(initial = null)
+                val selectedArtistReading by selectedArtistFlow.collectAsStateWithLifecycle(initialValue = null)
 
                 LaunchedEffect(focusedArtistName) {
                     focusedArtistName?.let(viewModel::prefetchArtistReading)
@@ -177,6 +178,9 @@ fun ConstellationScreen(
                     }
 
                     // --- 1. ASTRONOMICAL TRAJECTORIES & LINKS (CANVAS) ---
+                    val orbitStroke = remember {
+                        Stroke(width = 1.5f, pathEffect = PathEffect.dashPathEffect(floatArrayOf(20f, 20f)))
+                    }
                     Canvas(modifier = Modifier.fillMaxSize()) {
                         val center = Offset(size.width / 2f, size.height / 2f)
                         val scale = cameraScale.value
@@ -203,10 +207,7 @@ fun ConstellationScreen(
                                     color = node.color.copy(alpha = 0.08f),
                                     radius = node.orbitRadius * scale,
                                     center = screenCenter,
-                                    style = Stroke(
-                                        width = 1.5f,
-                                        pathEffect = PathEffect.dashPathEffect(floatArrayOf(20f, 20f))
-                                    )
+                                    style = orbitStroke
                                 )
                             }
                         }

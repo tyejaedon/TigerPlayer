@@ -74,6 +74,10 @@ class EqualizerHubViewModel(
     private val _uiState = MutableStateFlow(EqualizerHubUiState())
     val uiState: StateFlow<EqualizerHubUiState> = _uiState.asStateFlow()
 
+    // Exposed separately so 60 FPS visualizer frames never trigger full-screen EqualizerHubUiState recomposition.
+    private val _audioReactiveFrame = MutableStateFlow(AudioReactiveFrame())
+    val audioReactiveFrame: StateFlow<AudioReactiveFrame> = _audioReactiveFrame.asStateFlow()
+
     private var dspDispatchJob: Job? = null
     private var curveComputationJob: Job? = null
     private var searchJob: Job? = null
@@ -94,7 +98,7 @@ class EqualizerHubViewModel(
         audioReactiveJob?.cancel()
         audioReactiveJob = viewModelScope.launch {
             adaptiveDspEngine.audioReactiveFrame.collect { frame ->
-                _uiState.update { it.copy(audioReactiveFrame = frame) }
+                _audioReactiveFrame.value = frame
             }
         }
     }
@@ -102,7 +106,7 @@ class EqualizerHubViewModel(
     private fun stopAudioReactiveCollection() {
         audioReactiveJob?.cancel()
         audioReactiveJob = null
-        _uiState.update { it.copy(audioReactiveFrame = AudioReactiveFrame()) }
+        _audioReactiveFrame.value = AudioReactiveFrame()
     }
 
     fun setVisualizerActive(active: Boolean) {

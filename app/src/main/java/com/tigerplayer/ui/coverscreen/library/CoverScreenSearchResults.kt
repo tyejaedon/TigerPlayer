@@ -59,21 +59,29 @@ fun CoverScreenSearchResults(
                 it.album.contains(normalizedQuery, ignoreCase = true)
         }
     }
-    val matchingAlbums = remember(albums, artists, matchingTracks, normalizedQuery) {
+    val matchingTrackAlbumKeys = remember(matchingTracks) {
+        matchingTracks.map { coverScreenAlbumKey(it.album, it.artist) }.toHashSet()
+    }
+    val matchingArtistIdsByName = remember(artists, normalizedQuery) {
+        artists.filter { it.name.contains(normalizedQuery, ignoreCase = true) }
+            .map { it.id.lowercase(java.util.Locale.ROOT) }
+            .toHashSet()
+    }
+    val matchingAlbums = remember(albums, matchingTrackAlbumKeys, matchingArtistIdsByName, normalizedQuery) {
         albums.filter { album ->
             album.name.contains(normalizedQuery, ignoreCase = true) ||
                 album.artistId.contains(normalizedQuery, ignoreCase = true) ||
-                matchingTracks.any { coverScreenAlbumKey(it.album, it.artist) == coverScreenAlbumKey(album.name, album.artistId) } ||
-                artists.any { artist ->
-                    artist.id.equals(album.artistId, ignoreCase = true) &&
-                        artist.name.contains(normalizedQuery, ignoreCase = true)
-                }
+                coverScreenAlbumKey(album.name, album.artistId) in matchingTrackAlbumKeys ||
+                album.artistId.lowercase(java.util.Locale.ROOT) in matchingArtistIdsByName
         }
     }
-    val matchingArtists = remember(artists, matchingAlbums, matchingTracks, normalizedQuery) {
+    val matchingAlbumArtistIds = remember(matchingAlbums) {
+        matchingAlbums.map { it.artistId.lowercase(java.util.Locale.ROOT) }.toHashSet()
+    }
+    val matchingArtists = remember(artists, matchingAlbumArtistIds, matchingTracks, normalizedQuery) {
         artists.filter { artist ->
             artist.name.contains(normalizedQuery, ignoreCase = true) ||
-                matchingAlbums.any { it.artistId.equals(artist.id, ignoreCase = true) } ||
+                artist.id.lowercase(java.util.Locale.ROOT) in matchingAlbumArtistIds ||
                 matchingTracks.any { it.artist.contains(artist.name, ignoreCase = true) }
         }
     }

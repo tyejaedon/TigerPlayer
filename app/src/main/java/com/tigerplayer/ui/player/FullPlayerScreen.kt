@@ -624,27 +624,28 @@ fun CinematicZoomImage(
     model: Any,
     animated: Boolean = true
 ) {
-    val scale = if (animated) {
-        val transition = rememberInfiniteTransition(label = "CinematicZoom")
-        transition.animateFloat(
-            initialValue = 1.0f,
-            targetValue = 1.15f,
-            animationSpec = infiniteRepeatable(
-                animation = tween(10000, easing = LinearEasing),
-                repeatMode = RepeatMode.Reverse
-            ),
-            label = "Scale"
-        ).value
-    } else {
-        1.0f
-    }
+    // Call transition unconditionally and defer animated value reads into graphicsLayer draw phase.
+    val transition = rememberInfiniteTransition(label = "CinematicZoom")
+    val scaleState = transition.animateFloat(
+        initialValue = 1.0f,
+        targetValue = 1.15f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(10000, easing = LinearEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "Scale"
+    )
 
     AsyncImage(
         model = model,
         contentDescription = null,
         modifier = Modifier
             .fillMaxSize()
-            .graphicsLayer(scaleX = scale, scaleY = scale),
+            .graphicsLayer {
+                val s = if (animated) scaleState.value else 1.0f
+                scaleX = s
+                scaleY = s
+            },
         contentScale = ContentScale.Crop
     )
 }

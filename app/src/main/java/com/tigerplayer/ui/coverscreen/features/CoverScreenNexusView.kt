@@ -123,7 +123,7 @@ fun CoverScreenNexusView(
                     NexusSpatialCanvas(
                         nodes = state.spatialNodes,
                         curvePoints = state.frequencyCurvePoints,
-                        audioFrame = state.audioReactiveFrame,
+                        audioFrame = viewModel.audioReactiveFrame.collectAsStateWithLifecycle().value,
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(220.dp),

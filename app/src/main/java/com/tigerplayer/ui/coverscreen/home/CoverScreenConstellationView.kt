@@ -107,6 +107,9 @@ fun CoverScreenConstellationView(
                             )
                         }
                 ) {
+                    val orbitStroke = remember {
+                        Stroke(width = 1.2f, pathEffect = PathEffect.dashPathEffect(floatArrayOf(12f, 12f)))
+                    }
                     Canvas(modifier = Modifier.fillMaxSize()) {
                         val centerX = size.width / 2f + offsetX
                         val centerY = size.height / 2f + offsetY
@@ -129,10 +132,7 @@ fun CoverScreenConstellationView(
                                     color = node.color.copy(alpha = 0.06f),
                                     radius = node.orbitRadius * scale,
                                     center = screenCenter,
-                                    style = Stroke(
-                                        width = 1f * scale,
-                                        pathEffect = PathEffect.dashPathEffect(floatArrayOf(12f, 12f))
-                                    )
+                                    style = orbitStroke
                                 )
                             }
                         }
@@ -282,7 +282,7 @@ fun CoverScreenConstellationView(
                 if (currentAtomicArtist != null) {
                     val atomicArtistReading by remember(currentAtomicArtist) {
                         viewModel.observeArtistReading(currentAtomicArtist)
-                    }.collectAsState(initial = null)
+                    }.collectAsStateWithLifecycle(initialValue = null)
 
                     val atomicArtistNodes = remember(currentAtomicArtist, s.nodes) {
                         s.nodes.values.filter { node ->

@@ -47,6 +47,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.ByteArrayOutputStream
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
 object TagEditorTestTags {
     const val SHEET = "tag_editor_sheet"
@@ -65,7 +66,7 @@ fun TagEditorSheet(
     onSaved: () -> Unit = {},
     viewModel: TagEditorViewModel = hiltViewModel()
 ) {
-    val uiState by viewModel.uiState.collectAsState()
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val coroutineScope = rememberCoroutineScope()
 

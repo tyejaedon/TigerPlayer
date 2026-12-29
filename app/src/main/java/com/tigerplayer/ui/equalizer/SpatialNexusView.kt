@@ -101,7 +101,7 @@ fun SpatialNexusView(
             NexusSpatialCanvas(
                 nodes = uiState.spatialNodes,
                 curvePoints = uiState.frequencyCurvePoints,
-                audioFrame = uiState.audioReactiveFrame,
+                audioFrame = viewModel.audioReactiveFrame.collectAsStateWithLifecycle().value,
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(220.dp),
