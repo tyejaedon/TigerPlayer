@@ -410,4 +410,38 @@ class NavidromeCleartextPolicyTest {
         assertEquals("https://existing.example/", hostManager.activeTarget?.baseUrl)
         assertFalse(hostManager.activeTarget?.allowCleartext == true)
     }
+
+    @Test
+    fun `autoConnectEvent trusts cleared credentialsSnapshot and never re-arms cleartext target`() = runTest {
+        val prefs = mockk<NavidromePrefs>()
+        io.mockk.every { prefs.serverUrl } returns kotlinx.coroutines.flow.flowOf("http://stale.lan:4533/")
+        io.mockk.every { prefs.username } returns kotlinx.coroutines.flow.flowOf("alice")
+        io.mockk.every { prefs.password } returns kotlinx.coroutines.flow.flowOf("secret")
+        io.mockk.every { prefs.allowCleartext } returns kotlinx.coroutines.flow.flowOf(true)
+        io.mockk.every { prefs.credentialsSnapshot() } returns NavidromePrefs.CredentialsSnapshot(
+            serverUrl = null,
+            username = null,
+            password = null,
+            allowCleartext = false
+        )
+        coEvery { prefs.clearCredentials() } returns Unit
+
+        val hostManager = SubsonicHostManager()
+        val navidromeRepo = mockk<NavidromeRepository>()
+        coEvery { navidromeRepo.pingServer(any(), any()) } returns Result.success(true)
+        val engine = NetworkEngine(
+            navidromePrefs = prefs,
+            hostManager = hostManager,
+            navidromeRepository = navidromeRepo,
+            audioRepository = mockk<AudioRepository>(relaxed = true),
+            authManager = mockk<SpotifyAuthManager>(relaxed = true)
+        )
+
+        engine.disconnectNavidrome()
+        val connected = engine.autoConnectEvent.first()
+
+        assertFalse(connected)
+        assertNull(hostManager.activeTarget)
+        coVerify(exactly = 0) { navidromeRepo.pingServer(any(), any()) }
+    }
 }

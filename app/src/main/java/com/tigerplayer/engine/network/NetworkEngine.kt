@@ -51,21 +51,22 @@ class NetworkEngine @Inject constructor(
         navidromePrefs.username,
         navidromePrefs.password,
         navidromePrefs.allowCleartext
-    ) { url, user, pass, allowCleartext ->
+    ) { _, _, _, _ ->
         connectionMutex.withLock {
+            // Always trust the authoritative snapshot inside the lock so a stale combine emission
+            // arriving after disconnectNavidrome() cannot re-arm a cleared cleartext target.
             val currentCreds = navidromePrefs.credentialsSnapshot()
-            val effectiveUrl = currentCreds.serverUrl ?: url
-            val effectiveUser = currentCreds.username ?: user
-            val effectivePass = currentCreds.password ?: pass
-            val effectiveAllowCleartext = if (currentCreds.serverUrl != null) currentCreds.allowCleartext else allowCleartext
+            val effectiveUrl = currentCreds.serverUrl
+            val effectiveUser = currentCreds.username
+            val effectivePass = currentCreds.password
 
             if (!effectiveUrl.isNullOrBlank() && !effectiveUser.isNullOrBlank() && !effectivePass.isNullOrBlank()) {
                 val finalUrl = effectiveUrl.ensureValidUrl()
-                if (finalUrl.startsWith("http://", ignoreCase = true) && !effectiveAllowCleartext) {
+                if (finalUrl.startsWith("http://", ignoreCase = true) && !currentCreds.allowCleartext) {
                     hostManager.clearTarget()
                     return@withLock false
                 }
-                hostManager.setTarget(finalUrl, effectiveAllowCleartext)
+                hostManager.setTarget(finalUrl, currentCreds.allowCleartext)
                 navidromeRepository.pingServer(effectiveUser, effectivePass).isSuccess
             } else {
                 hostManager.clearTarget()
