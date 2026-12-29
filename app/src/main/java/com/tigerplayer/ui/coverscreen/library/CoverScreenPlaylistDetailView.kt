@@ -50,6 +50,7 @@ import androidx.compose.material.icons.rounded.Shuffle
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import com.tigerplayer.ui.theme.TigerDarkColorOverlay
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
@@ -186,6 +187,7 @@ fun CoverScreenPlaylistDetailView(
         }
     }
 
+    TigerDarkColorOverlay {
     Box(
         modifier = modifier
             .fillMaxSize()
@@ -672,6 +674,7 @@ fun CoverScreenPlaylistDetailView(
             isCoverScreen = true,
             onDismiss = { tracksToEditTags = null }
         )
+    }
     }
 }
 

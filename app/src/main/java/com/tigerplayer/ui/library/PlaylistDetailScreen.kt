@@ -192,22 +192,26 @@ fun PlaylistDetailsScreen(
                     Box(
                         modifier = Modifier.fillMaxWidth().graphicsLayer { translationY = offsetY }
                     ) {
+                        val latestTracks by rememberUpdatedState(mutableTracks)
+                        val dragTrackId = track.id
                         ChapterSongRow(
                             index = index, track = track, isCurrentTrack = isCurrent,
                             isPlaying = uiState.isPlaying, isEditMode = isEditMode,
-                            onClick = { if (!isEditMode) viewModel.setPlaylistAndPlay(mutableTracks, index) },
+                            onClick = { if (!isEditMode) viewModel.setPlaylistAndPlay(latestTracks, index) },
                             onOptionsClick = { selectedTrackForOptions = track },
-                            modifier = if (isEditMode) Modifier.pointerInput(Unit) {
+                            modifier = if (isEditMode) Modifier.pointerInput(dragTrackId) {
                                 detectDragGesturesAfterLongPress(
                                     onDrag = { change, dragAmount ->
                                         change.consume()
                                         offsetY += dragAmount.y
                                         val itemHeight = 72.dp.toPx()
-                                        if (offsetY > itemHeight && index < mutableTracks.size - 1) {
-                                            mutableTracks = mutableTracks.toMutableList().apply { add(index + 1, removeAt(index)) }
+                                        val currentIdx = latestTracks.indexOfFirst { it.id == dragTrackId }
+                                        if (currentIdx < 0) return@detectDragGesturesAfterLongPress
+                                        if (offsetY > itemHeight && currentIdx < latestTracks.size - 1) {
+                                            mutableTracks = latestTracks.toMutableList().apply { add(currentIdx + 1, removeAt(currentIdx)) }
                                             offsetY -= itemHeight
-                                        } else if (offsetY < -itemHeight && index > 0) {
-                                            mutableTracks = mutableTracks.toMutableList().apply { add(index - 1, removeAt(index)) }
+                                        } else if (offsetY < -itemHeight && currentIdx > 0) {
+                                            mutableTracks = latestTracks.toMutableList().apply { add(currentIdx - 1, removeAt(currentIdx)) }
                                             offsetY += itemHeight
                                         }
                                     },

@@ -29,6 +29,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -95,23 +96,27 @@ fun CoverScreenAtomicArtistView(
         BoxWithConstraints(
             modifier = Modifier.fillMaxSize()
         ) {
+            val density = LocalDensity.current
             val center = Offset(constraints.maxWidth / 2f, constraints.maxHeight / 2f)
             val minDim = minOf(constraints.maxWidth, constraints.maxHeight)
             val nucleusRadiusPx = minDim * 0.16f
+            val nucleusDiameterDp = with(density) { (nucleusRadiusPx * 2f).toDp() }
             val electronRadiusPx = minDim * 0.28f
             val asteroidRadiusPx = minDim * 0.42f
+            val latestTimeClock by rememberUpdatedState(timeClock)
 
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .pointerInput(albumNodes, trackNodes, timeClock) {
+                    .pointerInput(albumNodes, trackNodes, center, electronRadiusPx, asteroidRadiusPx) {
                         detectTapGestures(
                             onTap = { tapOffset ->
+                                val clockSnapshot = latestTimeClock
                                 // Hit test album electron nodes
                                 val tappedAlbum = albumNodes.find { album ->
                                     val idx = albumNodes.indexOf(album)
                                     val angleStep = (2 * Math.PI) / albumNodes.size.coerceAtLeast(1)
-                                    val angle = (idx * angleStep + album.phaseOffset + timeClock * 0.012f).toFloat()
+                                    val angle = (idx * angleStep + album.phaseOffset + clockSnapshot * 0.012f).toFloat()
                                     val albumPos = Offset(
                                         center.x + cos(angle) * electronRadiusPx,
                                         center.y + sin(angle) * electronRadiusPx
@@ -129,7 +134,7 @@ fun CoverScreenAtomicArtistView(
                                 val tappedTrack = trackNodes.find { track ->
                                     val idx = trackNodes.indexOf(track)
                                     val angleStep = (2 * Math.PI) / trackNodes.size.coerceAtLeast(1)
-                                    val angle = (idx * angleStep + track.phaseOffset + timeClock * 0.02f).toFloat()
+                                    val angle = (idx * angleStep + track.phaseOffset + clockSnapshot * 0.02f).toFloat()
                                     val trackPos = Offset(
                                         center.x + cos(angle) * asteroidRadiusPx,
                                         center.y + sin(angle) * asteroidRadiusPx
@@ -261,7 +266,7 @@ fun CoverScreenAtomicArtistView(
                 // --- 2. NUCLEUS (Artist Core Avatar) ---
                 Box(
                     modifier = Modifier
-                        .size((nucleusRadiusPx * 2).dp)
+                        .size(nucleusDiameterDp)
                         .graphicsLayer {
                             translationX = center.x - nucleusRadiusPx
                             translationY = center.y - nucleusRadiusPx

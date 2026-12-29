@@ -49,7 +49,7 @@ fun BluetoothNexusCard(
     val profileLabel = deviceInfo.profile.ifBlank { "A2DP" }
     val batteryText = if (deviceInfo.batteryLevel >= 0) "${deviceInfo.batteryLevel}%" else "Unknown"
     val batteryColor = when {
-        deviceInfo.batteryLevel < 0 -> Color.White.copy(alpha = 0.7f)
+        deviceInfo.batteryLevel < 0 -> MaterialTheme.colorScheme.onSurfaceVariant
         deviceInfo.batteryLevel < 20 -> TigerNeonOrange
         else -> TigerCyberCyan
     }

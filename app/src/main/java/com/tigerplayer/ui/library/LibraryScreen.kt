@@ -19,6 +19,7 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -759,7 +760,10 @@ fun AlbumsTab(viewModel: PlayerViewModel, onNavigateToAlbum: (String) -> Unit) {
                 horizontalArrangement = Arrangement.spacedBy(20.dp),
                 verticalArrangement = Arrangement.spacedBy(28.dp)
             ) {
-                items(items = albums, key = { album -> "alb_${album.name.hashCode()}" }) { album ->
+                itemsIndexed(
+                    items = albums,
+                    key = { idx, album -> "alb_${album.name.length}:${album.name}_${album.artist}_$idx" }
+                ) { _, album ->
                     var itemYOffset by remember { mutableStateOf(0f) }
                     val albumKey = com.tigerplayer.engine.playback.PlaybackQueuePolicy.normalizeAlbumKey(album.name)
                     val orderIndex = selectedAlbumKeys.indexOf(albumKey).takeIf { it >= 0 }?.plus(1)

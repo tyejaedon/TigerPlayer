@@ -30,6 +30,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -185,7 +186,12 @@ fun ConstellationScreen(
                         state.nodes.values.forEach { node ->
                             if (node.orbitRadius > 0f && node.type != NodeType.TRACK) {
                                 val orbitCenter = if (node.orbitCenterId != null) {
-                                    ConstellationPhysics.calculatePosition(state.nodes[node.orbitCenterId]!!, timeClock, state.nodes)
+                                    val centerNode = state.nodes[node.orbitCenterId]
+                                    if (centerNode != null) {
+                                        ConstellationPhysics.calculatePosition(centerNode, timeClock, state.nodes)
+                                    } else {
+                                        node.baseOrbitCenter
+                                    }
                                 } else node.baseOrbitCenter
 
                                 val screenCenter = Offset(
@@ -231,6 +237,7 @@ fun ConstellationScreen(
 
                     // --- 2. CELESTIAL BODIES (COMPOSE NODES) ---
                     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+                        val density = LocalDensity.current
                         val canvasCenter = Offset(constraints.maxWidth / 2f, constraints.maxHeight / 2f)
                         val visualScale = cameraScale.value.coerceIn(0.6f, 1.5f)
 
@@ -241,7 +248,8 @@ fun ConstellationScreen(
                             val isFocused = focusedNodeId == null || focusedNodeId == sun.id
                             val targetAlpha = if (isFocused) 1f else 0.35f
                             val animatedAlpha by animateFloatAsState(targetValue = targetAlpha, label = "sunAlpha")
-                            val sunRadius = (60f * visualScale).coerceIn(40f, 110f)
+                            val sunRadiusDp = (60f * visualScale).coerceIn(40f, 110f).dp
+                            val sunRadiusPx = with(density) { sunRadiusDp.toPx() }
 
                             val realPos = ConstellationPhysics.calculatePosition(sun, timeClock, state.nodes)
                             val screenX = canvasCenter.x + (realPos.x * cameraScale.value) + cameraPan.value.x
@@ -250,11 +258,11 @@ fun ConstellationScreen(
                             Box(
                                 modifier = Modifier
                                     .graphicsLayer {
-                                        translationX = screenX - sunRadius
-                                        translationY = screenY - sunRadius
+                                        translationX = screenX - sunRadiusPx
+                                        translationY = screenY - sunRadiusPx
                                         alpha = animatedAlpha
                                     }
-                                    .size((sunRadius * 2).dp)
+                                    .size(sunRadiusDp * 2)
                             ) {
                                 SunNodeRenderer(onClick = { focusedNodeId = sun.id })
                             }
@@ -277,7 +285,8 @@ fun ConstellationScreen(
                                 // Floor the visual radius per node type so low-importance nodes
                                 // (especially deep-catalog tracks) never shrink to invisibility -
                                 // the artwork inside must stay legible at any zoom level.
-                                val nodeRadius = (node.weight * visualScale).coerceAtLeast(minNodeRadius(node.type))
+                                val nodeRadiusDp = (node.weight * visualScale).coerceAtLeast(minNodeRadius(node.type)).dp
+                                val nodeRadiusPx = with(density) { nodeRadiusDp.toPx() }
 
                                 val realPos = ConstellationPhysics.calculatePosition(node, timeClock, state.nodes)
                                 val screenX = canvasCenter.x + (realPos.x * cameraScale.value) + cameraPan.value.x
@@ -290,11 +299,11 @@ fun ConstellationScreen(
                                     Box(
                                         modifier = Modifier
                                             .graphicsLayer {
-                                                translationX = screenX - nodeRadius
-                                                translationY = screenY - nodeRadius
+                                                translationX = screenX - nodeRadiusPx
+                                                translationY = screenY - nodeRadiusPx
                                                 alpha = animatedAlpha
                                             }
-                                            .size((nodeRadius * 2).dp)
+                                            .size(nodeRadiusDp * 2)
                                     ) {
                                         CelestialNodeRenderer(
                                             node = node,

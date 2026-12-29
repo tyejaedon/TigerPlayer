@@ -2,6 +2,7 @@ package com.tigerplayer.ui.coverscreen
 
 import android.view.HapticFeedbackConstants
 import android.widget.Toast
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
@@ -154,6 +155,14 @@ fun CoverScreenSettingsView(
     var pendingLogout by remember { mutableStateOf<String?>(null) }
     var restoreStrategy by remember { mutableStateOf(RestoreStrategy.MERGE) }
     var showPurgeAllDialog by remember { mutableStateOf(false) }
+
+    BackHandler(enabled = true) {
+        when {
+            pendingLogout != null -> pendingLogout = null
+            showPurgeAllDialog -> showPurgeAllDialog = false
+            else -> onClose()
+        }
+    }
 
     val addFolderLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.OpenDocumentTree()

@@ -930,7 +930,7 @@ internal fun PlaybackRateDialog(
         mutableStateOf(ratioToSemitones(initialPitchRatio).roundToInt().toFloat().coerceIn(-12f, 12f))
     }
 
-    val dialogTextColor = Color(0xFFE9EEF8)
+    val dialogTextColor = MaterialTheme.colorScheme.onSurface
     val dialogSecondaryColor = dialogTextColor.copy(alpha = 0.65f)
     val accentColor = Color(0xFF4FC3F7)
     val dialogShape = RoundedCornerShape(28.dp)
@@ -948,7 +948,7 @@ internal fun PlaybackRateDialog(
                 .fillMaxWidth()
                 .clip(dialogShape)
                 .glassEffect(dialogShape, isOpaque = true)
-                .border(1.dp, Color.White.copy(alpha = 0.14f), dialogShape)
+                .border(1.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = 0.14f), dialogShape)
                 .padding(20.dp)
         ) {
             Column(

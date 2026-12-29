@@ -59,8 +59,20 @@ fun QueueDisplay(
         return
     }
 
+    // Stable occurrence keys prevent LazyColumn and pointerInput from restarting mid-drag.
+    data class KeyedQueueEntry(val stableKey: String, val track: AudioTrack)
+
+    fun toKeyedQueue(tracks: List<AudioTrack>): List<KeyedQueueEntry> {
+        val counts = HashMap<String, Int>(tracks.size)
+        return tracks.map { t ->
+            val occ = counts.getOrDefault(t.id, 0)
+            counts[t.id] = occ + 1
+            KeyedQueueEntry("${t.id}#$occ", t)
+        }
+    }
+
     // LOCAL STATE FOR OPTIMISTIC UI
-    var localQueue by remember(queue) { mutableStateOf(queue) }
+    var localQueue by remember { mutableStateOf(toKeyedQueue(queue)) }
     val listState = rememberLazyListState()
     val view = LocalView.current
 
@@ -71,7 +83,7 @@ fun QueueDisplay(
     // Reconcile optimistic queue immediately after drag settles, even if move fails upstream.
     LaunchedEffect(queue, dragStartIndex) {
         if (dragStartIndex == -1) {
-            localQueue = queue
+            localQueue = toKeyedQueue(queue)
         }
     }
 
@@ -134,6 +146,7 @@ fun QueueDisplay(
             )
         }
 
+        val latestQueue by rememberUpdatedState(localQueue)
         LazyColumn(
             state = listState,
             modifier = Modifier
@@ -145,22 +158,26 @@ fun QueueDisplay(
         ) {
             itemsIndexed(
                 items = localQueue,
-                key = { index, track -> "${track.id}#$index" }
-            ) { index, track ->
+                key = { _, entry -> entry.stableKey }
+            ) { index, entry ->
+                val track = entry.track
+                val entryKey = entry.stableKey
                 val isActive = index == currentIndex
                 val isDragging = dragCurrentIndex == index && dragStartIndex != -1
-                val latestIndex by rememberUpdatedState(index)
 
                 val dragHandleModifier = if (shuffleModeEnabled) {
                     Modifier
                 } else {
-                    Modifier.pointerInput(track.id, index) {
+                    Modifier.pointerInput(entryKey) {
                         detectDragGesturesAfterLongPress(
                             onDragStart = {
-                                dragStartIndex = latestIndex
-                                dragCurrentIndex = latestIndex
-                                draggedDistance = 0f
-                                view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+                                val startIdx = latestQueue.indexOfFirst { it.stableKey == entryKey }
+                                if (startIdx >= 0) {
+                                    dragStartIndex = startIdx
+                                    dragCurrentIndex = startIdx
+                                    draggedDistance = 0f
+                                    view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+                                }
                             },
                             onDragEnd = {
                                 if (dragStartIndex != -1 && dragCurrentIndex != -1 && dragStartIndex != dragCurrentIndex) {
@@ -171,7 +188,7 @@ fun QueueDisplay(
                                 draggedDistance = 0f
                             },
                             onDragCancel = {
-                                localQueue = queue
+                                localQueue = toKeyedQueue(queue)
                                 dragStartIndex = -1
                                 dragCurrentIndex = -1
                                 draggedDistance = 0f
@@ -182,7 +199,7 @@ fun QueueDisplay(
                                 val itemHeight = 72.dp.toPx()
                                 val offsetInt = (draggedDistance / itemHeight).toInt()
 
-                                if (offsetInt != 0) {
+                                if (offsetInt != 0 && dragCurrentIndex >= 0) {
                                     val newIndex = (dragCurrentIndex + offsetInt).coerceIn(0, localQueue.lastIndex)
                                     if (newIndex != dragCurrentIndex) {
                                         val mutable = localQueue.toMutableList()

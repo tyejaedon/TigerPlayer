@@ -29,6 +29,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -339,6 +340,9 @@ private fun NeonVerticalFader(
         }
     }
 
+    val latestValue by rememberUpdatedState(value)
+    val latestOnValueChange by rememberUpdatedState(onValueChange)
+
     Canvas(
         modifier = Modifier
             .size(width = 76.dp, height = height)
@@ -348,10 +352,10 @@ private fun NeonVerticalFader(
                         val dragHeight = size.height.toFloat()
                         val clampedY = change.position.y.coerceIn(0f, dragHeight)
                         val newValue = 1f - (clampedY / dragHeight)
-                        onValueChange(newValue.coerceIn(0f, 1f))
+                        latestOnValueChange(newValue.coerceIn(0f, 1f))
                     },
                     onDragEnd = {
-                        if (value < 0.015f) onValueChange(0f)
+                        if (latestValue < 0.015f) latestOnValueChange(0f)
                     }
                 )
             }

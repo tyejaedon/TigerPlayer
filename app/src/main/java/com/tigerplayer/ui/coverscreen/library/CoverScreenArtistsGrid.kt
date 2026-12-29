@@ -244,6 +244,18 @@ private fun ArtistCard(
                             .align(Alignment.Center)
                             .size(44.dp)
                     )
+                    // Ensure crisp legibility for white foreground artist labels in Light Mode.
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .background(
+                                Brush.verticalGradient(
+                                    0.0f to Color.Transparent,
+                                    0.45f to Color.Black.copy(alpha = 0.25f),
+                                    1.0f to Color.Black.copy(alpha = 0.78f)
+                                )
+                            )
+                    )
                 }
             }
 

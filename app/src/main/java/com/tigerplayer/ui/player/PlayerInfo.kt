@@ -91,22 +91,23 @@ fun TrackInfoCard(
                 Text(
                     "TECHNICAL SPECIFICATIONS",
                     style = MaterialTheme.typography.labelLarge,
-                    color = textColor,
+                    color = MaterialTheme.colorScheme.onSurface,
                     fontWeight = FontWeight.Black
                 )
             },
             text = {
+                val dialogTextColor = MaterialTheme.colorScheme.onSurface
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    TechRow("Path", track.path ?: "Unknown", textColor)
-                    TechRow("Sample Rate", "${track.sampleRate} Hz", textColor)
-                    TechRow("Bitrate", "${track.bitrate / 1000} kbps", textColor)
-                    TechRow("Format", track.mimeType, textColor)
+                    TechRow("Path", track.path ?: "Unknown", dialogTextColor)
+                    TechRow("Sample Rate", "${track.sampleRate} Hz", dialogTextColor)
+                    TechRow("Bitrate", "${track.bitrate / 1000} kbps", dialogTextColor)
+                    TechRow("Format", track.mimeType, dialogTextColor)
 
                     if (bluetoothDevice.isConnected) {
                         HorizontalDivider(
                             Modifier,
                             DividerDefaults.Thickness,
-                            color = textColor.copy(alpha = 0.1f)
+                            color = dialogTextColor.copy(alpha = 0.1f)
                         )
                         TechRow("Output Device", bluetoothDevice.name, TigerCyberCyan)
                         TechRow("Audio Codec", bluetoothDevice.codec, TigerCyberCyan)

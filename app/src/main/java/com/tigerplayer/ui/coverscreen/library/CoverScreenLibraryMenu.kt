@@ -40,6 +40,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
+import com.tigerplayer.ui.theme.TigerDarkColorOverlay
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -342,6 +343,7 @@ fun CoverScreenLibraryMenu(
     }
 
     val libraryDesc = stringResource(R.string.coverscreen_description_library)
+    TigerDarkColorOverlay {
     Surface(
         modifier = modifier
             .fillMaxSize()
@@ -954,6 +956,7 @@ fun CoverScreenLibraryMenu(
                 }
             }
         }
+    }
     }
 }
 

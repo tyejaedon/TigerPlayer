@@ -284,9 +284,10 @@ private fun CoverScreenEqualizerLayout(
                     audioFrame = state.audioReactiveFrame,
                     onNodeDragged = { idx, newFreq, newGain ->
                         if (state.autoEqModel != null) {
-                            viewModel.updateBandFrequency(idx, newFreq)
+                            viewModel.updateBandFrequencyAndGain(idx, newFreq, newGain)
+                        } else {
+                            viewModel.updateBandGain(idx, newGain)
                         }
-                        viewModel.updateBandGain(idx, newGain)
                     },
                     onBandSelected = viewModel::setSelectedBand,
                     modifier = Modifier.fillMaxSize(),
@@ -1073,9 +1074,10 @@ private fun MainAppStudioEqualizerLayout(
                     audioFrame = state.audioReactiveFrame,
                     onNodeDragged = { idx, newFreq, newGain ->
                         if (state.autoEqModel != null) {
-                            viewModel.updateBandFrequency(idx, newFreq)
+                            viewModel.updateBandFrequencyAndGain(idx, newFreq, newGain)
+                        } else {
+                            viewModel.updateBandGain(idx, newGain)
                         }
-                        viewModel.updateBandGain(idx, newGain)
                     },
                     onBandSelected = viewModel::setSelectedBand,
                     modifier = Modifier.fillMaxSize(),
@@ -1405,9 +1407,10 @@ private fun FrequencyBandsTuningOverlay(
                         audioFrame = state.audioReactiveFrame,
                         onNodeDragged = { idx, newFreq, newGain ->
                             if (state.autoEqModel != null) {
-                                viewModel.updateBandFrequency(idx, newFreq)
+                                viewModel.updateBandFrequencyAndGain(idx, newFreq, newGain)
+                            } else {
+                                viewModel.updateBandGain(idx, newGain)
                             }
-                            viewModel.updateBandGain(idx, newGain)
                         },
                         onBandSelected = viewModel::setSelectedBand,
                         modifier = Modifier.fillMaxSize(),

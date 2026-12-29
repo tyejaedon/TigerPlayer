@@ -157,14 +157,16 @@ fun LyricsDisplay(
                 var lastAnchorPos by remember { mutableLongStateOf(rawAdjustedPosition) }
                 var lastAnchorMonoTime by remember { mutableLongStateOf(android.os.SystemClock.elapsedRealtime()) }
 
-                if (rawAdjustedPosition != lastAnchorPos) {
-                    lastAnchorPos = rawAdjustedPosition
-                    lastAnchorMonoTime = android.os.SystemClock.elapsedRealtime()
+                LaunchedEffect(rawAdjustedPosition) {
+                    if (rawAdjustedPosition != lastAnchorPos) {
+                        lastAnchorPos = rawAdjustedPosition
+                        lastAnchorMonoTime = android.os.SystemClock.elapsedRealtime()
+                    }
                 }
 
                 // High-precision frame monotonic clock updated every frame via withFrameMillis
                 var frameMonotonicTime by remember { mutableLongStateOf(android.os.SystemClock.elapsedRealtime()) }
-                LaunchedEffect(lyrics, currentPosition) {
+                LaunchedEffect(lyrics) {
                     while (isActive) {
                         withFrameMillis {
                             frameMonotonicTime = android.os.SystemClock.elapsedRealtime()

@@ -182,6 +182,7 @@ private fun TimeRangeSelector(
     selectedRange: FootprintTimeRange,
     onRangeSelected: (FootprintTimeRange) -> Unit
 ) {
+    val onSurface = MaterialTheme.colorScheme.onSurface
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -191,11 +192,11 @@ private fun TimeRangeSelector(
         FootprintTimeRange.entries.forEach { range ->
             val isSelected = range == selectedRange
             val bgColor by animateColorAsState(
-                targetValue = if (isSelected) TigerCyberCyan else Color.White.copy(alpha = 0.05f),
+                targetValue = if (isSelected) TigerCyberCyan else onSurface.copy(alpha = 0.08f),
                 label = "range_bg"
             )
             val textColor by animateColorAsState(
-                targetValue = if (isSelected) Color.Black else Color.White.copy(alpha = 0.8f),
+                targetValue = if (isSelected) Color.Black else onSurface.copy(alpha = 0.85f),
                 label = "range_text"
             )
 
@@ -205,7 +206,7 @@ private fun TimeRangeSelector(
                     .height(40.dp)
                     .clip(CircleShape)
                     .background(bgColor)
-                    .border(1.dp, if (isSelected) Color.Transparent else Color.White.copy(alpha = 0.1f), CircleShape)
+                    .border(1.dp, if (isSelected) Color.Transparent else onSurface.copy(alpha = 0.14f), CircleShape)
                     .bounceClick { onRangeSelected(range) },
                 contentAlignment = Alignment.Center
             ) {
@@ -242,6 +243,7 @@ private fun RadarChart(
 
     val cachedPath = remember { Path() }
     val labelTextSize = with(density) { 11.sp.toPx() }
+    val labelColorInt = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.78f).toArgb()
 
     Canvas(modifier = modifier) {
         val center = Offset(size.width / 2f, size.height / 2f)
@@ -277,8 +279,8 @@ private fun RadarChart(
 
             drawIntoCanvas { canvas ->
                 val textPaint = android.graphics.Paint().apply {
-                    color = android.graphics.Color.WHITE
-                    alpha = 140
+                    color = labelColorInt
+                    alpha = 200
                     textSize = labelTextSize
                     textAlign = android.graphics.Paint.Align.CENTER
                     typeface = android.graphics.Typeface.create(android.graphics.Typeface.DEFAULT, android.graphics.Typeface.BOLD)
