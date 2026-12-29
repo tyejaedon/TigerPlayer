@@ -99,8 +99,9 @@ class ConsentedNavidromeCleartextInterceptor(
                 return true
             }
         }
-        if (navidromePrefs.allowCleartextSnapshot()) {
-            val savedUrl = navidromePrefs.serverUrlSnapshot()?.toHttpUrlOrNull()
+        val creds = navidromePrefs.credentialsSnapshot()
+        if (creds.allowCleartext) {
+            val savedUrl = creds.serverUrl?.toHttpUrlOrNull()
             if (savedUrl != null && !savedUrl.isHttps && matchesHostAndPort(savedUrl, url)) {
                 return true
             }

@@ -24,6 +24,13 @@ class NavidromePrefs internal constructor(
         @IoDispatcher ioDispatcher: CoroutineDispatcher
     ) : this(context, ioDispatcher, SecurePrefsCipher(KEYSTORE_ALIAS))
 
+    internal data class CredentialsSnapshot(
+        val serverUrl: String?,
+        val username: String?,
+        val password: String?,
+        val allowCleartext: Boolean
+    )
+
     private data class State(
         val serverUrl: String?,
         val username: String?,
@@ -118,6 +125,16 @@ class NavidromePrefs internal constructor(
     fun passwordSnapshot(): String? = hydrateIfNeeded().password
 
     fun allowCleartextSnapshot(): Boolean = hydrateIfNeeded().allowCleartext
+
+    internal fun credentialsSnapshot(): CredentialsSnapshot {
+        val state = hydrateIfNeeded()
+        return CredentialsSnapshot(
+            serverUrl = state.serverUrl,
+            username = state.username,
+            password = state.password,
+            allowCleartext = state.allowCleartext
+        )
+    }
 
     /**
      * Stores the credentials. This is called when you hit "Initiate Sync".

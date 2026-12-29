@@ -35,12 +35,24 @@ class ApiHealthRepositoryTest {
         })
         .build()
 
+    private fun mockNavidromePrefs(url: String?, allowCleartext: Boolean = false): NavidromePrefs {
+        val prefs = mockk<NavidromePrefs>()
+        every { prefs.serverUrlSnapshot() } returns url
+        every { prefs.allowCleartextSnapshot() } returns allowCleartext
+        every { prefs.credentialsSnapshot() } returns NavidromePrefs.CredentialsSnapshot(
+            serverUrl = url,
+            username = if (url != null) "user" else null,
+            password = if (url != null) "pass" else null,
+            allowCleartext = allowCleartext
+        )
+        return prefs
+    }
+
     @Test
     fun `checkAllApis uses read-only Spotify check and never calls getValidToken`() = runTest {
         val spotifyAuth = mockk<SpotifyAuthManager>()
         coEvery { spotifyAuth.hasStoredSessionWithoutRefresh() } returns false
-        val navidromePrefs = mockk<NavidromePrefs>()
-        every { navidromePrefs.serverUrlSnapshot() } returns "https://music.example.com"
+        val navidromePrefs = mockNavidromePrefs("https://music.example.com")
 
         val repo = ApiHealthRepository(
             baseClient = fakeClient { 200 },
@@ -62,14 +74,13 @@ class ApiHealthRepositoryTest {
         assertTrue(statuses["spotify"]!!.detail.contains("Sign in required"))
         coVerify(exactly = 1) { spotifyAuth.hasStoredSessionWithoutRefresh() }
         coVerify(exactly = 0) { spotifyAuth.getValidToken() }
-        verify(exactly = 1) { navidromePrefs.serverUrlSnapshot() }
+        verify(exactly = 1) { navidromePrefs.credentialsSnapshot() }
     }
 
     @Test
     fun `lastfm is UNCONFIGURED when key and secret missing and preserves Secret missing when partial`() = runTest {
         val spotifyAuth = mockk<SpotifyAuthManager>(relaxed = true)
-        val navidromePrefs = mockk<NavidromePrefs>()
-        every { navidromePrefs.serverUrlSnapshot() } returns null
+        val navidromePrefs = mockNavidromePrefs(null)
 
         val unconfiguredRepo = ApiHealthRepository(
             baseClient = fakeClient { 200 },
@@ -113,8 +124,7 @@ class ApiHealthRepositoryTest {
     fun `probeEndpoint classifies 200 405 401 403 404 and 500 accurately`() = runTest {
         val spotifyAuth = mockk<SpotifyAuthManager>()
         coEvery { spotifyAuth.hasStoredSessionWithoutRefresh() } returns true
-        val navidromePrefs = mockk<NavidromePrefs>()
-        every { navidromePrefs.serverUrlSnapshot() } returns "https://navidrome.example.com"
+        val navidromePrefs = mockNavidromePrefs("https://navidrome.example.com")
 
         val client = fakeClient { url ->
             when {
@@ -160,8 +170,7 @@ class ApiHealthRepositoryTest {
     @Test
     fun `navidrome rejects invalid scheme and formats cleartext UnknownServiceException`() = runTest {
         val spotifyAuth = mockk<SpotifyAuthManager>(relaxed = true)
-        val invalidPrefs = mockk<NavidromePrefs>()
-        every { invalidPrefs.serverUrlSnapshot() } returns "ftp://nas.local"
+        val invalidPrefs = mockNavidromePrefs("ftp://nas.local")
 
         val invalidRepo = ApiHealthRepository(
             baseClient = fakeClient { 200 },
@@ -172,11 +181,9 @@ class ApiHealthRepositoryTest {
         val invalidStatus = invalidRepo.checkAllApis().first { it.id == "navidrome" }
         assertEquals(ApiHealthState.DEGRADED, invalidStatus.healthState)
         assertTrue(invalidStatus.detail.contains("Invalid server URL"))
-        verify(exactly = 1) { invalidPrefs.serverUrlSnapshot() }
+        verify(exactly = 1) { invalidPrefs.credentialsSnapshot() }
 
-        val cleartextPrefs = mockk<NavidromePrefs>()
-        every { cleartextPrefs.serverUrlSnapshot() } returns "http://192.168.1.10:4533"
-        every { cleartextPrefs.allowCleartextSnapshot() } returns true
+        val cleartextPrefs = mockNavidromePrefs("http://192.168.1.10:4533", allowCleartext = true)
         val cleartextClient = OkHttpClient.Builder()
             .addInterceptor(Interceptor { chain ->
                 if (chain.request().url.host == "192.168.1.10") {

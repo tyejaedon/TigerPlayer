@@ -74,12 +74,13 @@ class NavidromeUrlSigner @Inject constructor(
      */
     fun sign(uri: Uri): Uri? {
         val id = NavidromeUri.resourceId(uri) ?: return null
-        val baseUrl = navidromePrefs.serverUrlSnapshot()?.takeIf { it.isNotBlank() } ?: return null
-        if (baseUrl.startsWith("http://", ignoreCase = true) && !navidromePrefs.allowCleartextSnapshot()) {
+        val creds = navidromePrefs.credentialsSnapshot()
+        val baseUrl = creds.serverUrl?.takeIf { it.isNotBlank() } ?: return null
+        if (baseUrl.startsWith("http://", ignoreCase = true) && !creds.allowCleartext) {
             return null
         }
-        val user = navidromePrefs.usernameSnapshot()?.takeIf { it.isNotBlank() } ?: return null
-        val pass = navidromePrefs.passwordSnapshot()?.takeIf { it.isNotBlank() } ?: return null
+        val user = creds.username?.takeIf { it.isNotBlank() } ?: return null
+        val pass = creds.password?.takeIf { it.isNotBlank() } ?: return null
 
         val endpoint = when {
             NavidromeUri.isArt(uri) -> "getCoverArt.view"

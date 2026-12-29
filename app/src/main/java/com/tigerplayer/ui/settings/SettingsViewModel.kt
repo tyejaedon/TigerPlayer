@@ -98,7 +98,8 @@ class SettingsViewModel @Inject constructor(
     private val navidromePrefs: NavidromePrefs,
     private val lastFmRepository: LastFmRepository? = null,
     private val scrobbleEngine: ScrobbleEngine? = null,
-    private val apiHealthRepository: com.tigerplayer.data.repository.ApiHealthRepository? = null
+    private val apiHealthRepository: com.tigerplayer.data.repository.ApiHealthRepository? = null,
+    private val networkEngine: com.tigerplayer.engine.NetworkEngine? = null
 ) : ViewModel() {
 
 
@@ -486,7 +487,11 @@ class SettingsViewModel @Inject constructor(
      */
     fun logoutNavidrome() {
         viewModelScope.launch {
-            navidromePrefs.clearCredentials()
+            if (networkEngine != null) {
+                networkEngine.disconnectNavidrome()
+            } else {
+                navidromePrefs.clearCredentials()
+            }
             triggerLibraryRescan()
         }
     }

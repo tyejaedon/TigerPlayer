@@ -1,8 +1,10 @@
 package com.tigerplayer.engine.network
 
 import android.net.Uri
+import androidx.media3.datasource.DataSpec
 import com.tigerplayer.data.local.NavidromePrefs
 import com.tigerplayer.data.local.PrefsValueCipher
+import com.tigerplayer.data.remote.ConsentedOkHttpDataSource
 import com.tigerplayer.data.remote.NavidromeUri
 import com.tigerplayer.data.remote.NavidromeUrlSigner
 import com.tigerplayer.data.repository.ApiHealthRepository
@@ -228,5 +230,72 @@ class NavidromeCleartextPolicyTest {
         val navStatus = healthRepo.checkAllApis().first { it.id == "navidrome" }
         assertEquals(ApiHealthState.DEGRADED, navStatus.healthState)
         assertTrue(navStatus.detail.contains("not consented"))
+    }
+
+    @Test
+    fun `disconnectNavidrome and saveCredentials failure never retain stale cleartext target`() = runTest {
+        val prefs = newPrefs(testScheduler)
+        val hostManager = SubsonicHostManager()
+        val navidromeRepo = mockk<NavidromeRepository>()
+        coEvery { navidromeRepo.pingServer(any(), any()) } returns Result.success(true)
+        val audioRepo = mockk<AudioRepository>(relaxed = true)
+        val engine = NetworkEngine(
+            navidromePrefs = prefs,
+            hostManager = hostManager,
+            navidromeRepository = navidromeRepo,
+            audioRepository = audioRepo,
+            authManager = mockk<SpotifyAuthManager>(relaxed = true)
+        )
+
+        assertTrue(engine.connectToNavidrome("http://nas.lan:4533", "alice", "secret", allowCleartext = true).isSuccess)
+        assertEquals("http://nas.lan:4533/", hostManager.activeTarget?.baseUrl)
+        assertTrue(hostManager.activeTarget?.allowCleartext == true)
+
+        engine.disconnectNavidrome()
+        assertNull(hostManager.activeTarget)
+        assertNull(prefs.serverUrlSnapshot())
+        assertFalse(prefs.allowCleartextSnapshot())
+
+        // Rollback when saveCredentials throws after successful ping
+        val failingPrefs = mockk<NavidromePrefs>(relaxed = true)
+        coEvery { failingPrefs.saveCredentials(any(), any(), any(), any()) } throws IllegalStateException("disk full")
+        val rollbackEngine = NetworkEngine(
+            navidromePrefs = failingPrefs,
+            hostManager = hostManager,
+            navidromeRepository = navidromeRepo,
+            audioRepository = audioRepo,
+            authManager = mockk<SpotifyAuthManager>(relaxed = true)
+        )
+        val result = rollbackEngine.connectToNavidrome("http://temp.lan:4533", "alice", "secret", allowCleartext = true)
+        assertTrue(result.isFailure)
+        assertNull(hostManager.activeTarget)
+
+        // getUnifiedLibraryFlow clears target when serverUrl is null
+        hostManager.setTarget("http://stale.lan:4533/", allowCleartext = true)
+        engine.getUnifiedLibraryFlow()
+        assertNull(hostManager.activeTarget)
+    }
+
+    @Test
+    @androidx.media3.common.util.UnstableApi
+    fun `ConsentedOkHttpDataSource enforces cleartext gate for ExoPlayer HTTP URIs`() = runTest {
+        val prefs = newPrefs(testScheduler)
+        val hostManager = SubsonicHostManager()
+        val gate = ConsentedNavidromeCleartextInterceptor(prefs, hostManager)
+        val client = OkHttpClient.Builder()
+            .addInterceptor(gate)
+            .addNetworkInterceptor(gate)
+            .addInterceptor(Interceptor { chain -> okResponse(chain.request()) })
+            .build()
+
+        val ds = ConsentedOkHttpDataSource.Factory(client).createDataSource()
+        try {
+            ds.open(DataSpec(Uri.parse("http://unconsented.example/track.flac")))
+            fail("Expected UnknownServiceException from ConsentedOkHttpDataSource")
+        } catch (_: UnknownServiceException) {
+            // Expected
+        } finally {
+            ds.close()
+        }
     }
 }

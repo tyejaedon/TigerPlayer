@@ -173,7 +173,8 @@ class ApiHealthRepository internal constructor(
     }
 
     suspend fun checkAllApis(): List<ApiEndpointStatus> = withContext(Dispatchers.IO) {
-        val navidromeUrl = navidromePrefs.serverUrlSnapshot().orEmpty().trim()
+        val navidromeCreds = navidromePrefs.credentialsSnapshot()
+        val navidromeUrl = navidromeCreds.serverUrl.orEmpty().trim()
         val config = apiConfigProvider()
         val initials = buildInitialStatuses(navidromeUrl, config)
         coroutineScope {
@@ -200,7 +201,7 @@ class ApiHealthRepository internal constructor(
                                     detail = "Invalid server URL (expected http:// or https://)"
                                 )
                             }
-                            if (!parsed.isHttps && !navidromePrefs.allowCleartextSnapshot()) {
+                            if (!parsed.isHttps && !navidromeCreds.allowCleartext) {
                                 return@async status.copy(
                                     healthState = ApiHealthState.DEGRADED,
                                     latencyMs = null,

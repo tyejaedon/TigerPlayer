@@ -39,7 +39,7 @@ import androidx.glance.layout.width
 import androidx.glance.text.FontWeight
 import androidx.glance.text.Text
 import androidx.glance.text.TextStyle
-import coil.ImageLoader
+import coil.Coil
 import coil.request.ImageRequest
 import coil.request.SuccessResult
 import com.tigerplayer.MainActivity
@@ -116,7 +116,7 @@ class DaylistShortcutWidget : GlanceAppWidget() {
 
     private suspend fun loadTrackBitmaps(context: Context, tracks: List<AudioTrack>): List<Bitmap> {
         return withContext(Dispatchers.IO) {
-            val imageLoader = ImageLoader(context)
+            val imageLoader = Coil.imageLoader(context)
             tracks.take(3).mapNotNull { track ->
                 val uri = track.artworkUri
                 if (uri == Uri.EMPTY) return@mapNotNull null

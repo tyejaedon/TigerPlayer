@@ -5,6 +5,7 @@ import com.tigerplayer.data.remote.api.NavidromeApiService
 import com.tigerplayer.data.remote.api.RemotePlaylist
 import com.tigerplayer.data.remote.api.RemoteTrack
 import com.tigerplayer.utils.NavidromeSecurity
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import javax.inject.Inject
@@ -44,16 +45,20 @@ class NavidromeRepository @Inject constructor(
      * Verifies if the server at the given URL is alive and accepts our credentials.
      */
     suspend fun pingServer(username: String, pass: String): Result<Boolean> = withContext(Dispatchers.IO) {
-        runCatching {
+        try {
             val response = apiService.ping(getAuthMap(username, pass))
             val subResponse = response.body()?.subsonicResponse
 
             if (response.isSuccessful && subResponse?.status == "ok") {
-                true
+                Result.success(true)
             } else {
                 val error = subResponse?.error?.message ?: "Server rejected the ritual"
-                throw Exception(error)
+                Result.failure(Exception(error))
             }
+        } catch (ce: CancellationException) {
+            throw ce
+        } catch (e: Exception) {
+            Result.failure(e)
         }
     }
 
