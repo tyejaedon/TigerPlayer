@@ -218,8 +218,11 @@ internal fun LocalPlaylistPicker(
             if (plan.waitForIdleBeforePersisting) {
                 snapshotFlow { pagerState.isScrollInProgress }.first { !it }
                 val landed = pagerState.settledPage.coerceIn(0, itemIds.lastIndex)
-                latestOnPositionChanged(landed, itemIds.getOrNull(landed))
-                lastEmitted = landed
+                val anchorLoaded = latestAnchorId == null || latestAnchorId in itemIds
+                if (shouldEmitSettledAnchor(landed, isScrollInProgress = false, lastEmittedPage = lastEmitted, itemCount = itemIds.size) || anchorLoaded) {
+                    lastEmitted = landed
+                    latestOnPositionChanged(landed, itemIds.getOrNull(landed))
+                }
             } else {
                 plan.restoreTargetIndex?.let { target ->
                     if (target in itemIds.indices && pagerState.currentPage != target) {

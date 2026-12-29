@@ -209,9 +209,11 @@ internal fun resolveCoverScreenAlbumTarget(
         val targetKey = coverScreenAlbumKey(albumName, artistHint)
         localAlbums.firstOrNull { coverScreenAlbumKey(it.name, it.artistId) == targetKey }
             ?.let { return it }
+    } else {
+        val targetAlbum = PlaybackQueuePolicy.normalizeAlbumKey(albumName)
+        localAlbums.firstOrNull { PlaybackQueuePolicy.normalizeAlbumKey(it.name) == targetAlbum }
+            ?.let { return it }
     }
-    localAlbums.firstOrNull { it.name.equals(albumName, ignoreCase = true) }
-        ?.let { return it }
     return CoverScreenAlbum(
         id = "album_${coverScreenAlbumKey(albumName, artistHint.orEmpty())}",
         artistId = artistHint.orEmpty(),
@@ -386,8 +388,11 @@ private fun CoverScreenAlbumCarousel(
         if (plan.waitForIdleBeforePersisting) {
             snapshotFlow { pagerState.isScrollInProgress }.first { !it }
             val landed = pagerState.settledPage.coerceIn(0, albumIds.lastIndex)
-            latestOnPositionChanged(landed, albumIds.getOrNull(landed))
-            lastEmitted = landed
+            val anchorLoaded = latestAnchorId == null || latestAnchorId in albumIds
+            if (shouldEmitSettledAnchor(landed, isScrollInProgress = false, lastEmittedPage = lastEmitted, itemCount = albumIds.size) || anchorLoaded) {
+                lastEmitted = landed
+                latestOnPositionChanged(landed, albumIds.getOrNull(landed))
+            }
         } else {
             plan.restoreTargetIndex?.let { target ->
                 if (target in albumIds.indices && pagerState.currentPage != target) {

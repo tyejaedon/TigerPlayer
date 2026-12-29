@@ -277,7 +277,13 @@ fun rememberCoverScreenWindowState(
     )
     val isInMultiWindowMode = activity?.isInMultiWindowMode == true
 
-    val canUseWindowMetrics = remember(activity, density.density, displayChangeTick) {
+    val canUseWindowMetrics = remember(
+        activity,
+        density.density,
+        configuration.screenWidthDp,
+        configuration.screenHeightDp,
+        displayChangeTick
+    ) {
         if (activity != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && density.density > 0f) {
             val bounds = runCatching { activity.windowManager.currentWindowMetrics.bounds }.getOrNull()
             bounds != null && bounds.width() > 0 && bounds.height() > 0

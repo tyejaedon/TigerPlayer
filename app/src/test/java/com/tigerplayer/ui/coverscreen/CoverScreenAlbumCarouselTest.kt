@@ -128,6 +128,29 @@ class CoverScreenAlbumCarouselTest {
             isScrollInProgress = false
         )
         assertFalse(filtered.shouldSyncOrPersist)
+
+        val empty = planCarouselAnchorSync(
+            itemIds = emptyList(),
+            initialAnchorId = "c",
+            currentPage = 0,
+            settledPage = 0,
+            isSearchFiltered = false,
+            isScrollInProgress = false
+        )
+        assertFalse(empty.shouldSyncOrPersist)
+        assertFalse(shouldEmitSettledAnchor(0, isScrollInProgress = false, lastEmittedPage = -1, itemCount = 0))
+
+        val alreadyAligned = planCarouselAnchorSync(
+            itemIds = listOf("a", "b", "c"),
+            initialAnchorId = "c",
+            currentPage = 2,
+            settledPage = 2,
+            isSearchFiltered = false,
+            isScrollInProgress = false
+        )
+        assertTrue(alreadyAligned.shouldSyncOrPersist)
+        assertNull(alreadyAligned.restoreTargetIndex)
+        assertEquals(2, alreadyAligned.initialBaselineIndex)
     }
 
     @Test
@@ -151,6 +174,12 @@ class CoverScreenAlbumCarouselTest {
 
         assertEquals(queen, resolveCoverScreenAlbumTarget("Greatest Hits", "Queen feat. David Bowie", albums))
         assertEquals(dylan, resolveCoverScreenAlbumTarget("Greatest Hits", null, albums))
+        assertEquals(dylan, resolveCoverScreenAlbumTarget("  greatest hits  ", " ", albums))
+
+        val nonMatchingArtist = resolveCoverScreenAlbumTarget("Greatest Hits", "Queen", listOf(dylan))
+        assertNotEquals(dylan, nonMatchingArtist)
+        assertEquals("Queen", nonMatchingArtist.artistId)
+        assertEquals("album_${coverScreenAlbumKey("Greatest Hits", "Queen")}", nonMatchingArtist.id)
 
         val unloaded = resolveCoverScreenAlbumTarget("Greatest Hits", "Queen", emptyList())
         assertEquals("Queen", unloaded.artistId)
