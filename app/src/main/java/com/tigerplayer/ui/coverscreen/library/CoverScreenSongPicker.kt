@@ -76,7 +76,7 @@ internal fun SongPicker(
     onAddToQueue: (AudioTrack) -> Unit,
     onAddToPlaylist: (Long, AudioTrack) -> Unit = { _, _ -> },
     onToggleLike: (AudioTrack) -> Unit = {},
-    onGoToAlbum: (String) -> Unit = {}
+    onGoToAlbum: (String, String?) -> Unit = { _, _ -> }
 ) {
     if (tracks.isEmpty()) {
         EmptyLibraryMessage(stringResource(R.string.coverscreen_empty_songs))
@@ -178,7 +178,7 @@ internal fun SongPicker(
                 onPlayNext = { onPlayNext(selectedTrack) },
                 onAddToQueue = { onAddToQueue(selectedTrack) },
                 onAddToPlaylist = { playlistId -> onAddToPlaylist(playlistId, selectedTrack) },
-                onGoToAlbum = { albumName -> onGoToAlbum(albumName) },
+                onGoToAlbum = { albumName -> onGoToAlbum(albumName, selectedTrack.artist) },
                 onToggleLike = { onToggleLike(selectedTrack) },
                 onEditTags = { tracksToEditTags = listOf(selectedTrack) },
                 onQueueAdded = {

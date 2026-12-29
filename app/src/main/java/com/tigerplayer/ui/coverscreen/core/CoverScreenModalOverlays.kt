@@ -71,6 +71,7 @@ internal fun CoverScreenModalOverlays(
     libraryVisible: Boolean,
     searchOnLibraryOpen: Boolean,
     initialAlbumToOpen: String? = null,
+    initialAlbumArtistToOpen: String? = null,
     onAlbumToOpenConsumed: () -> Unit = {},
     onDismissLibrary: () -> Unit,
     playbackSettingsVisible: Boolean,
@@ -203,6 +204,7 @@ internal fun CoverScreenModalOverlays(
             onDismiss = onDismissLibrary,
             showSearchInitially = searchOnLibraryOpen,
             initialAlbumToOpen = initialAlbumToOpen,
+            initialAlbumArtistToOpen = initialAlbumArtistToOpen,
             onAlbumToOpenConsumed = onAlbumToOpenConsumed
         )
     }

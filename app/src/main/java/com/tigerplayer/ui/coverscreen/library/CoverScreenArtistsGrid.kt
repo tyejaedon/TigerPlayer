@@ -106,7 +106,7 @@ fun CoverScreenArtistsGrid(
     onPlayNext: (AudioTrack) -> Unit = {},
     onAddToQueue: (AudioTrack) -> Unit = {},
     onAddToPlaylist: (Long, AudioTrack) -> Unit = { _, _ -> },
-    onGoToAlbum: (String) -> Unit = {}
+    onGoToAlbum: (String, String?) -> Unit = { _, _ -> }
 ) {
     val view = LocalView.current
 

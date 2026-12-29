@@ -210,8 +210,6 @@ fun rememberCoverScreenWindowState(
     val activity = remember(context) { context.findActivity() }
     val configuration = LocalConfiguration.current
     val density = LocalDensity.current
-    val imeBottom = WindowInsets.ime.getBottom(density)
-    val imeBottomDp = with(density) { imeBottom.toDp().value.toInt() }
 
     var displayChangeTick by remember { mutableStateOf(0) }
 
@@ -279,13 +277,28 @@ fun rememberCoverScreenWindowState(
     )
     val isInMultiWindowMode = activity?.isInMultiWindowMode == true
 
-    val imeKey = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) 0 else imeBottomDp
+    val canUseWindowMetrics = remember(activity, density.density, displayChangeTick) {
+        if (activity != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && density.density > 0f) {
+            val bounds = runCatching { activity.windowManager.currentWindowMetrics.bounds }.getOrNull()
+            bounds != null && bounds.width() > 0 && bounds.height() > 0
+        } else {
+            false
+        }
+    }
+    // Skip observing WindowInsets.ime on API 30+ when valid window metrics are available so
+    // callers do not recompose on every IME animation frame, while keeping fallback live.
+    val imeBottomDp = if (canUseWindowMetrics) {
+        0
+    } else {
+        val imeBottom = WindowInsets.ime.getBottom(density)
+        with(density) { imeBottom.toDp().value.toInt() }
+    }
     val (baseWidthDp, baseHeightDp) = remember(
         activity,
         density.density,
         configuration.screenWidthDp,
         configuration.screenHeightDp,
-        imeKey,
+        imeBottomDp,
         displayChangeTick
     ) {
         resolveBaseWindowDimensions(

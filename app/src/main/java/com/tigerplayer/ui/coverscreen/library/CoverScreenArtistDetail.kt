@@ -95,7 +95,7 @@ internal fun CoverScreenArtistView(
     onAddToQueue: (AudioTrack) -> Unit = {},
     onAddToPlaylist: (Long, AudioTrack) -> Unit = { _, _ -> },
     onToggleLike: (AudioTrack) -> Unit = {},
-    onGoToAlbum: (String) -> Unit = {},
+    onGoToAlbum: (String, String?) -> Unit = { _, _ -> },
     onPlayAll: (List<AudioTrack>) -> Unit = {},
     onShufflePlay: (List<AudioTrack>) -> Unit = {}
 ) {
@@ -118,7 +118,7 @@ internal fun CoverScreenArtistView(
                 album.artistId.equals(baseName, ignoreCase = true) ||
                 ArtistUtils.getBaseArtist(album.artistId).equals(baseName, ignoreCase = true) ||
                 tracks.any { track ->
-                    track.album.trim().equals(album.name.trim(), ignoreCase = true) &&
+                    coverScreenAlbumKey(track.album, track.artist) == coverScreenAlbumKey(album.name, album.artistId) &&
                         ArtistUtils.getBaseArtist(track.artist).equals(baseName, ignoreCase = true)
                 }
         }
@@ -229,7 +229,7 @@ internal fun CoverScreenArtistView(
             onPlayNext = { onPlayNext(selectedTrack) },
             onAddToQueue = { onAddToQueue(selectedTrack) },
             onAddToPlaylist = { playlistId -> onAddToPlaylist(playlistId, selectedTrack) },
-            onGoToAlbum = { albumName -> onGoToAlbum(albumName) },
+            onGoToAlbum = { albumName -> onGoToAlbum(albumName, selectedTrack.artist) },
             onToggleLike = { onToggleLike(selectedTrack) },
             onEditTags = { tracksToEditTags = listOf(selectedTrack) },
             onQueueAdded = {
@@ -672,7 +672,7 @@ fun CoverScreenArtistDetail(
     onAddToQueue: (AudioTrack) -> Unit = {},
     onAddToPlaylist: (Long, AudioTrack) -> Unit = { _, _ -> },
     onToggleLike: (AudioTrack) -> Unit = {},
-    onGoToAlbum: (String) -> Unit = {},
+    onGoToAlbum: (String, String?) -> Unit = { _, _ -> },
     onPlayAll: (List<AudioTrack>) -> Unit = {},
     onShufflePlay: (List<AudioTrack>) -> Unit = {}
 ) {

@@ -8,6 +8,7 @@ import io.mockk.mockk
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.StandardTestDispatcher
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -253,7 +254,7 @@ class CoverScreenLibraryViewModelTest {
 
         val albums = buildCoverScreenAlbums(tracks)
         assertEquals(2, albums.size)
-        org.junit.Assert.assertNotEquals(albums[0].id, albums[1].id)
+        assertNotEquals(albums[0].id, albums[1].id)
 
         val queenAlbum = albums.first { it.artistId == "Queen" }
         val dylanAlbum = albums.first { it.artistId == "Bob Dylan" }
@@ -268,6 +269,17 @@ class CoverScreenLibraryViewModelTest {
             listOf("Like a Rolling Stone", "Bonus Cut"),
             getCoverScreenAlbumTracks(dylanAlbum, tracks).map { it.title }
         )
+        assertEquals(
+            listOf("Queen"),
+            filterCoverScreenAlbums(albums, tracks, query = "Bohemian Rhapsody").map { it.artistId }
+        )
+        val blankArtistFallback = CoverScreenAlbum(
+            id = "album_fallback",
+            artistId = "",
+            name = "Greatest Hits",
+            trackCount = 1
+        )
+        assertEquals(4, getCoverScreenAlbumTracks(blankArtistFallback, tracks).size)
     }
 
     private fun track(

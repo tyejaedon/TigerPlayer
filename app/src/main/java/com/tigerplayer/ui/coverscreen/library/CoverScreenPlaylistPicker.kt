@@ -41,8 +41,12 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
+import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -194,22 +198,45 @@ internal fun LocalPlaylistPicker(
             pageCount = { carouselItems.size }
         )
         val coroutineScope = rememberCoroutineScope()
+        val latestAnchorId by rememberUpdatedState(initialCarouselAnchorId)
+        val latestOnPositionChanged by rememberUpdatedState(onCarouselPositionChanged)
 
-        LaunchedEffect(itemIds, isSearchFiltered) {
-            if (!shouldRestoreCarouselAnchor(isSearchFiltered, pagerState.isScrollInProgress)) return@LaunchedEffect
-            val target = resolveCarouselIndex(itemIds, initialCarouselAnchorId, pagerState.currentPage)
-            if (target != pagerState.currentPage && target in carouselItems.indices) {
-                pagerState.scrollToPage(target)
-            }
-        }
-
+        // Serialize anchor restoration strictly BEFORE settled-page persistence so clearing search,
+        // library reloads, mid-drag updates, or partial initial loads never overwrite the saved anchor.
         LaunchedEffect(pagerState, itemIds, isSearchFiltered) {
-            if (!shouldPersistCarouselAnchor(isSearchFiltered)) return@LaunchedEffect
-            snapshotFlow { pagerState.settledPage }
+            val plan = planCarouselAnchorSync(
+                itemIds = itemIds,
+                initialAnchorId = latestAnchorId,
+                currentPage = pagerState.currentPage,
+                settledPage = pagerState.settledPage,
+                isSearchFiltered = isSearchFiltered,
+                isScrollInProgress = pagerState.isScrollInProgress
+            )
+            if (!plan.shouldSyncOrPersist) return@LaunchedEffect
+
+            var lastEmitted = plan.initialBaselineIndex
+            if (plan.waitForIdleBeforePersisting) {
+                snapshotFlow { pagerState.isScrollInProgress }.first { !it }
+                val landed = pagerState.settledPage.coerceIn(0, itemIds.lastIndex)
+                latestOnPositionChanged(landed, itemIds.getOrNull(landed))
+                lastEmitted = landed
+            } else {
+                plan.restoreTargetIndex?.let { target ->
+                    if (target in itemIds.indices && pagerState.currentPage != target) {
+                        pagerState.scrollToPage(target)
+                    }
+                }
+            }
+
+            snapshotFlow { pagerState.settledPage to pagerState.isScrollInProgress }
+                .filter { (_, scrolling) -> !scrolling }
+                .map { (settled, _) -> settled.coerceIn(0, itemIds.lastIndex) }
                 .distinctUntilChanged()
                 .collect { settled ->
-                    val clamped = settled.coerceIn(0, carouselItems.lastIndex.coerceAtLeast(0))
-                    onCarouselPositionChanged(clamped, itemIds.getOrNull(clamped))
+                    if (shouldEmitSettledAnchor(settled, isScrollInProgress = false, lastEmittedPage = lastEmitted, itemCount = itemIds.size)) {
+                        lastEmitted = settled
+                        latestOnPositionChanged(settled, itemIds.getOrNull(settled))
+                    }
                 }
         }
 
@@ -218,16 +245,20 @@ internal fun LocalPlaylistPicker(
             state = pagerState,
             contentPadding = PaddingValues(horizontal = horizontalPadding),
             pageSpacing = 12.dp,
+            key = { page -> itemIds[page] },
             modifier = Modifier.fillMaxSize()
         ) { page ->
             val item = carouselItems[page]
-            val pageOffset = (pagerState.currentPage - page) + pagerState.currentPageOffsetFraction
-            val absOffset = pageOffset.absoluteValue.coerceIn(0f, 2f)
+            val pageOffsetProvider = {
+                (pagerState.currentPage - page) + pagerState.currentPageOffsetFraction
+            }
 
             Box(
                 modifier = Modifier
                     .width(cardWidth)
                     .graphicsLayer {
+                        val pageOffset = pageOffsetProvider()
+                        val absOffset = pageOffset.absoluteValue.coerceIn(0f, 2f)
                         cameraDistance = 12f * density
                         rotationY = (pageOffset * -36f).coerceIn(-65f, 65f)
                         val scale = (1f - (absOffset * 0.16f)).coerceIn(0.68f, 1f)
@@ -260,7 +291,7 @@ internal fun LocalPlaylistPicker(
             PlaylistSideScrubber(
                 totalCount = carouselItems.size,
                 currentPage = pagerState.currentPage,
-                pageOffsetFraction = pagerState.currentPageOffsetFraction,
+                pageOffsetFractionProvider = { pagerState.currentPageOffsetFraction },
                 onScrubTo = { targetIndex ->
                     coroutineScope.launch {
                         pagerState.scrollToPage(targetIndex)
@@ -633,7 +664,7 @@ internal fun CoverScreenPlaylistCard(
 internal fun PlaylistSideScrubber(
     totalCount: Int,
     currentPage: Int,
-    pageOffsetFraction: Float,
+    pageOffsetFractionProvider: () -> Float,
     onScrubTo: (Int) -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -683,9 +714,6 @@ internal fun PlaylistSideScrubber(
         )
 
         // Thumb indicator
-        val progressFraction = ((currentPage + pageOffsetFraction) / (totalCount - 1).coerceAtLeast(1))
-            .coerceIn(0f, 1f)
-
         Box(
             modifier = Modifier
                 .fillMaxHeight()
@@ -695,6 +723,8 @@ internal fun PlaylistSideScrubber(
             Box(
                 modifier = Modifier
                     .graphicsLayer {
+                        val progressFraction = ((currentPage + pageOffsetFractionProvider()) / (totalCount - 1).coerceAtLeast(1))
+                            .coerceIn(0f, 1f)
                         val thumbHeightPx = 22.dp.toPx()
                         val travelRangePx = (scrubberHeightPx - thumbHeightPx).coerceAtLeast(0f)
                         translationY = progressFraction * travelRangePx
