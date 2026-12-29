@@ -62,7 +62,7 @@ class NetworkEngineTest {
         assertTrue(result.exceptionOrNull() is CleartextNotAcknowledgedException)
         // Must not have proceeded to ping/save credentials for the un-acknowledged cleartext host.
         coVerify(exactly = 0) { navidromeRepository.pingServer(any(), any()) }
-        coVerify(exactly = 0) { navidromePrefs.saveCredentials(any(), any(), any()) }
+        coVerify(exactly = 0) { navidromePrefs.saveCredentials(any(), any(), any(), any()) }
     }
 
     @Test
@@ -71,7 +71,7 @@ class NetworkEngineTest {
 
         assertTrue(result.isSuccess)
         assertEquals("http://192.168.1.100:4533/", hostManager.currentBaseUrl)
-        coVerify { navidromePrefs.saveCredentials("http://192.168.1.100:4533/", "user", "pass") }
+        coVerify { navidromePrefs.saveCredentials("http://192.168.1.100:4533/", "user", "pass", allowCleartext = true) }
     }
 
     @Test

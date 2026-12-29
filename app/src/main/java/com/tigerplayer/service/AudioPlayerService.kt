@@ -56,7 +56,10 @@ import com.tigerplayer.data.local.ReplayGainMode
 import com.tigerplayer.data.local.SettingsDataStore
 import com.tigerplayer.data.model.AudioDeviceType
 import com.tigerplayer.data.remote.NavidromeUri
+import com.tigerplayer.data.remote.ConsentedOkHttpDataSource
 import com.tigerplayer.data.remote.NavidromeUrlSigner
+import com.tigerplayer.di.SubsonicRetrofit
+import okhttp3.OkHttpClient
 import com.tigerplayer.MainActivity
 import com.tigerplayer.R
 import com.tigerplayer.engine.AcousticNode
@@ -119,6 +122,7 @@ class AudioPlayerService : MediaLibraryService() {
     @Inject lateinit var settingsDataStore: SettingsDataStore
     @Inject lateinit var hapticsDebugMonitor: HapticsDebugMonitor
     @Inject lateinit var navidromeUrlSigner: NavidromeUrlSigner
+    @Inject @SubsonicRetrofit lateinit var subsonicOkHttpClient: OkHttpClient
     @Inject lateinit var mediaBrowseTree: com.tigerplayer.engine.library.MediaBrowseTree
     @Inject lateinit var libraryEngine: com.tigerplayer.engine.LibraryEngine
     @Inject lateinit var playbackWidgetUpdater: com.tigerplayer.widget.PlaybackWidgetUpdater
@@ -551,7 +555,8 @@ class AudioPlayerService : MediaLibraryService() {
      */
     @OptIn(UnstableApi::class)
     private fun buildNavidromeAwareDataSourceFactory(): DataSource.Factory {
-        val upstream = DefaultDataSource.Factory(this)
+        val httpFactory = ConsentedOkHttpDataSource.Factory(subsonicOkHttpClient)
+        val upstream = DefaultDataSource.Factory(this, httpFactory)
 
         return ResolvingDataSource.Factory(upstream) { dataSpec ->
             if (!NavidromeUri.isNavidrome(dataSpec.uri)) {

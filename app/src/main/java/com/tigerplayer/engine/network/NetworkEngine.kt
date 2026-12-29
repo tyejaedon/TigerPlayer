@@ -11,8 +11,12 @@ import com.tigerplayer.data.repository.SpotifyAuthManager
 import com.tigerplayer.data.source.LocalAudioDataSource
 import com.tigerplayer.di.SubsonicHostManager
 import com.tigerplayer.utils.NavidromeMapper.toAudioTrack
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.*
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import javax.inject.Inject
+import javax.inject.Singleton
 
 /**
  * Thrown by [NetworkEngine.connectToNavidrome] when the resolved server URL is unencrypted
@@ -30,6 +34,7 @@ class CleartextNotAcknowledgedException(val url: String) :
  * Orchestrates network connections, Navidrome server authentication, archive synchronization,
  * and unified library flow generation.
  */
+@Singleton
 class NetworkEngine @Inject constructor(
     private val navidromePrefs: NavidromePrefs,
     private val hostManager: SubsonicHostManager,
@@ -37,20 +42,36 @@ class NetworkEngine @Inject constructor(
     private val audioRepository: AudioRepository,
     private val authManager: SpotifyAuthManager
 ) {
+    private val connectionMutex = Mutex()
     private val _remoteTracks = MutableStateFlow<List<AudioTrack>>(emptyList())
 
     /** Emits a boolean true only if valid Navidrome credentials exist and server ping succeeds. */
     val autoConnectEvent: Flow<Boolean> = combine(
         navidromePrefs.serverUrl,
         navidromePrefs.username,
-        navidromePrefs.password
-    ) { url, user, pass ->
-        if (!url.isNullOrBlank() && !user.isNullOrBlank() && !pass.isNullOrBlank()) {
-            val finalUrl = url.ensureValidUrl()
-            hostManager.currentBaseUrl = finalUrl
-            navidromeRepository.pingServer(user, pass).isSuccess
-        } else {
-            false
+        navidromePrefs.password,
+        navidromePrefs.allowCleartext
+    ) { _, _, _, _ ->
+        connectionMutex.withLock {
+            // Always trust the authoritative snapshot inside the lock so a stale combine emission
+            // arriving after disconnectNavidrome() cannot re-arm a cleared cleartext target.
+            val currentCreds = navidromePrefs.credentialsSnapshot()
+            val effectiveUrl = currentCreds.serverUrl
+            val effectiveUser = currentCreds.username
+            val effectivePass = currentCreds.password
+
+            if (!effectiveUrl.isNullOrBlank() && !effectiveUser.isNullOrBlank() && !effectivePass.isNullOrBlank()) {
+                val finalUrl = effectiveUrl.ensureValidUrl()
+                if (finalUrl.startsWith("http://", ignoreCase = true) && !currentCreds.allowCleartext) {
+                    hostManager.clearTarget()
+                    return@withLock false
+                }
+                hostManager.setTarget(finalUrl, currentCreds.allowCleartext)
+                navidromeRepository.pingServer(effectiveUser, effectivePass).isSuccess
+            } else {
+                hostManager.clearTarget()
+                false
+            }
         }
     }
 
@@ -85,29 +106,76 @@ class NetworkEngine @Inject constructor(
         user: String,
         pass: String,
         allowCleartext: Boolean = false
-    ): Result<Unit> {
+    ): Result<Unit> = connectionMutex.withLock {
         val finalUrl = url.ensureValidUrl()
+        val isHttp = finalUrl.startsWith("http://", ignoreCase = true)
 
-        if (finalUrl.startsWith("http://") && !allowCleartext) {
-            return Result.failure(CleartextNotAcknowledgedException(finalUrl))
+        if (isHttp && !allowCleartext) {
+            return@withLock Result.failure(CleartextNotAcknowledgedException(finalUrl))
         }
 
-        hostManager.currentBaseUrl = finalUrl
+        val previousTarget = hostManager.activeTarget
+        val targetAllowCleartext = allowCleartext && isHttp
+        hostManager.setTarget(finalUrl, targetAllowCleartext)
 
-        return navidromeRepository.pingServer(user, pass).map {
-            navidromePrefs.saveCredentials(finalUrl, user, pass)
+        fun restorePreviousTarget() {
+            if (previousTarget != null) {
+                hostManager.setTarget(previousTarget.baseUrl, previousTarget.allowCleartext)
+            } else {
+                hostManager.clearTarget()
+            }
+        }
+
+        return@withLock try {
+            val pingResult = navidromeRepository.pingServer(user, pass)
+            if (pingResult.isFailure) {
+                restorePreviousTarget()
+                Result.failure(pingResult.exceptionOrNull() ?: Exception("Navidrome ping failed"))
+            } else {
+                navidromePrefs.saveCredentials(
+                    url = finalUrl,
+                    user = user,
+                    pass = pass,
+                    allowCleartext = targetAllowCleartext
+                )
+                Result.success(Unit)
+            }
+        } catch (ce: CancellationException) {
+            restorePreviousTarget()
+            throw ce
+        } catch (e: Exception) {
+            restorePreviousTarget()
+            Result.failure(e)
+        }
+    }
+
+    /** Clears stored Navidrome credentials and removes active cleartext/host targeting. */
+    suspend fun disconnectNavidrome() = connectionMutex.withLock {
+        hostManager.clearTarget()
+        _remoteTracks.value = emptyList()
+        try {
+            navidromePrefs.clearCredentials()
+        } finally {
+            hostManager.clearTarget()
         }
     }
 
     /** Returns the unified library flow (local + remote tracks). */
-    suspend fun getUnifiedLibraryFlow(): Flow<List<AudioTrack>> {
-        val user = navidromePrefs.username.firstOrNull()
-        val pass = navidromePrefs.password.firstOrNull()
-        val url = navidromePrefs.serverUrl.firstOrNull()
+    suspend fun getUnifiedLibraryFlow(): Flow<List<AudioTrack>> = connectionMutex.withLock {
+        val creds = navidromePrefs.credentialsSnapshot()
+        val url = creds.serverUrl
+        if (url.isNullOrBlank()) {
+            hostManager.clearTarget()
+            return@withLock audioRepository.getUnifiedTracks(null, null, null)
+        }
+        if (url.startsWith("http://", ignoreCase = true) && !creds.allowCleartext) {
+            hostManager.clearTarget()
+            return@withLock audioRepository.getUnifiedTracks(null, null, null)
+        }
 
-        url?.let { hostManager.currentBaseUrl = it }
+        hostManager.setTarget(url, creds.allowCleartext)
 
-        return audioRepository.getUnifiedTracks(user, pass, url)
+        audioRepository.getUnifiedTracks(creds.username, creds.password, url)
     }
 
     /** Acknowledges successful Spotify authentication. */
@@ -118,9 +186,13 @@ class NetworkEngine @Inject constructor(
 
     /** Ensures URL has protocol prefix and trailing slash. */
     private fun String.ensureValidUrl(): String {
+        val trimmed = trim()
         val clean = when {
-            startsWith("http://") || startsWith("https://") -> this
-            else -> "https://$this"
+            trimmed.startsWith("http://", ignoreCase = true) ->
+                "http://${trimmed.substring(7)}"
+            trimmed.startsWith("https://", ignoreCase = true) ->
+                "https://${trimmed.substring(8)}"
+            else -> "https://$trimmed"
         }
         return if (clean.endsWith("/")) clean else "$clean/"
     }

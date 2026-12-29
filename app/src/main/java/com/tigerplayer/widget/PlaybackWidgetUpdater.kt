@@ -10,7 +10,7 @@ import androidx.glance.appwidget.updateAll
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
 import androidx.media3.common.Player
-import coil.ImageLoader
+import coil.Coil
 import coil.request.ImageRequest
 import coil.request.SuccessResult
 import com.tigerplayer.ui.theme.DominantColorExtractor
@@ -40,7 +40,7 @@ class PlaybackWidgetUpdater @Inject constructor(
     private val widgetStateStore: WidgetStateStore
 ) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
-    private val imageLoader by lazy { ImageLoader(context) }
+    private val imageLoader by lazy { Coil.imageLoader(context) }
 
     private var attachedPlayer: Player? = null
     private var progressTickerJob: Job? = null

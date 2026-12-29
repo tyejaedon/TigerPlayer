@@ -24,10 +24,18 @@ class NavidromePrefs internal constructor(
         @IoDispatcher ioDispatcher: CoroutineDispatcher
     ) : this(context, ioDispatcher, SecurePrefsCipher(KEYSTORE_ALIAS))
 
+    internal data class CredentialsSnapshot(
+        val serverUrl: String?,
+        val username: String?,
+        val password: String?,
+        val allowCleartext: Boolean
+    )
+
     private data class State(
         val serverUrl: String?,
         val username: String?,
-        val password: String?
+        val password: String?,
+        val allowCleartext: Boolean
     )
 
     private data class Snapshot(val state: State, val epoch: Long)
@@ -37,6 +45,7 @@ class NavidromePrefs internal constructor(
         const val KEY_SERVER_URL = "server_url"
         const val KEY_USERNAME = "username"
         const val KEY_PASSWORD = "password"
+        const val KEY_ALLOW_CLEARTEXT = "allow_cleartext"
         const val KEYSTORE_ALIAS = "tigerplayer_navidrome_key"
     }
 
@@ -57,10 +66,12 @@ class NavidromePrefs internal constructor(
     private val _serverUrl = MutableStateFlow<String?>(null)
     private val _username = MutableStateFlow<String?>(null)
     private val _password = MutableStateFlow<String?>(null)
+    private val _allowCleartext = MutableStateFlow(false)
 
     val serverUrl: Flow<String?> = _serverUrl.onStart { ensureHydrated() }
     val username: Flow<String?> = _username.onStart { ensureHydrated() }
     val password: Flow<String?> = _password.onStart { ensureHydrated() }
+    val allowCleartext: Flow<Boolean> = _allowCleartext.onStart { ensureHydrated() }
 
     private fun publishState(state: State, epoch: Long) {
         synchronized(publishLock) {
@@ -69,20 +80,32 @@ class NavidromePrefs internal constructor(
                 _serverUrl.value = state.serverUrl
                 _username.value = state.username
                 _password.value = state.password
+                _allowCleartext.value = state.allowCleartext
             }
         }
     }
 
     private fun hydrateIfNeeded(): State {
         val snap = hydratedSnapshot ?: synchronized(ioLock) {
-            hydratedSnapshot ?: Snapshot(
-                state = State(
-                    serverUrl = readEncrypted(KEY_SERVER_URL),
-                    username = readEncrypted(KEY_USERNAME),
-                    password = readEncrypted(KEY_PASSWORD)
-                ),
-                epoch = ++stateEpoch
-            ).also { hydratedSnapshot = it }
+            hydratedSnapshot ?: run {
+                val storedUrl = readEncrypted(KEY_SERVER_URL)
+                val storedConsent = if (securePrefs.contains(KEY_ALLOW_CLEARTEXT)) {
+                    securePrefs.getBoolean(KEY_ALLOW_CLEARTEXT, false)
+                } else {
+                    // Legacy upgrade: preserve already-saved http:// setups created before issue #549.
+                    storedUrl?.startsWith("http://", ignoreCase = true) == true
+                }
+                Snapshot(
+                    state = State(
+                        serverUrl = storedUrl,
+                        username = readEncrypted(KEY_USERNAME),
+                        password = readEncrypted(KEY_PASSWORD),
+                        allowCleartext = storedConsent &&
+                            storedUrl?.startsWith("http://", ignoreCase = true) == true
+                    ),
+                    epoch = ++stateEpoch
+                ).also { hydratedSnapshot = it }
+            }
         }
         publishState(snap.state, snap.epoch)
         return snap.state
@@ -101,18 +124,42 @@ class NavidromePrefs internal constructor(
 
     fun passwordSnapshot(): String? = hydrateIfNeeded().password
 
+    fun allowCleartextSnapshot(): Boolean = hydrateIfNeeded().allowCleartext
+
+    internal fun credentialsSnapshot(): CredentialsSnapshot {
+        val state = hydrateIfNeeded()
+        return CredentialsSnapshot(
+            serverUrl = state.serverUrl,
+            username = state.username,
+            password = state.password,
+            allowCleartext = state.allowCleartext
+        )
+    }
+
     /**
      * Stores the credentials. This is called when you hit "Initiate Sync".
      */
-    suspend fun saveCredentials(url: String, user: String, pass: String) = withContext(ioDispatcher) {
+    suspend fun saveCredentials(
+        url: String,
+        user: String,
+        pass: String,
+        allowCleartext: Boolean = false
+    ) = withContext(ioDispatcher) {
+        val persistedConsent = allowCleartext && url.startsWith("http://", ignoreCase = true)
         val snap = synchronized(ioLock) {
             securePrefs.edit {
                 putString(KEY_SERVER_URL, cipher.encrypt(url))
                 putString(KEY_USERNAME, cipher.encrypt(user))
                 putString(KEY_PASSWORD, cipher.encrypt(pass))
+                putBoolean(KEY_ALLOW_CLEARTEXT, persistedConsent)
             }
             Snapshot(
-                state = State(serverUrl = url, username = user, password = pass),
+                state = State(
+                    serverUrl = url,
+                    username = user,
+                    password = pass,
+                    allowCleartext = persistedConsent
+                ),
                 epoch = ++stateEpoch
             ).also { hydratedSnapshot = it }
         }
@@ -126,7 +173,7 @@ class NavidromePrefs internal constructor(
         val snap = synchronized(ioLock) {
             securePrefs.edit { clear() }
             Snapshot(
-                state = State(serverUrl = null, username = null, password = null),
+                state = State(serverUrl = null, username = null, password = null, allowCleartext = false),
                 epoch = ++stateEpoch
             ).also { hydratedSnapshot = it }
         }

@@ -10,6 +10,7 @@ import dagger.hilt.InstallIn
 import dagger.hilt.components.SingletonComponent
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
+import okhttp3.OkHttpClient
 import retrofit2.Retrofit
 import retrofit2.converter.gson.GsonConverterFactory
 import javax.inject.Qualifier
@@ -28,9 +29,10 @@ abstract class YouTubeModule {
     companion object {
         @Provides
         @Singleton
-        fun provideOfficialYouTubeDataSource(): OfficialYouTubeDataSource {
+        fun provideOfficialYouTubeDataSource(client: OkHttpClient): OfficialYouTubeDataSource {
             return Retrofit.Builder()
                 .baseUrl("https://www.googleapis.com/")
+                .client(client)
                 .addConverterFactory(GsonConverterFactory.create())
                 .build()
                 .create(OfficialYouTubeDataSource::class.java)

@@ -202,9 +202,10 @@ fun NavidromeLoginScreen(
         }
     }
 
-    // --- CLEARTEXT ACKNOWLEDGEMENT (issue #47) ---
-    // NSC cannot know the user's server address ahead of time, so this is the actual
-    // per-connection consent gate for an unencrypted (http://) Navidrome address.
+    // --- CLEARTEXT ACKNOWLEDGEMENT (issues #47, #549) ---
+    // Option A: network_security_config.xml permits cleartext so user-entered LAN/RFC1918
+    // Navidrome servers can connect; OkHttp enforces HTTPS-only everywhere else and restricts
+    // HTTP strictly to the host:port consented here (blocking redirects to other HTTP hosts).
     pendingCleartextUrl?.let { url ->
         AlertDialog(
             onDismissRequest = { pendingCleartextUrl = null },

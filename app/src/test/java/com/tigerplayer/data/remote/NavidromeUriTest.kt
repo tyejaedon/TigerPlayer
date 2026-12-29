@@ -26,11 +26,19 @@ class NavidromeUriTest {
     private fun signer(
         base: String? = "https://music.example.com/",
         user: String? = "tyej",
-        pass: String? = "hunter2"
+        pass: String? = "hunter2",
+        allowCleartext: Boolean = false
     ): NavidromeUrlSigner {
         every { prefs.serverUrlSnapshot() } returns base
         every { prefs.usernameSnapshot() } returns user
         every { prefs.passwordSnapshot() } returns pass
+        every { prefs.allowCleartextSnapshot() } returns allowCleartext
+        every { prefs.credentialsSnapshot() } returns NavidromePrefs.CredentialsSnapshot(
+            serverUrl = base,
+            username = user,
+            password = pass,
+            allowCleartext = allowCleartext
+        )
         return NavidromeUrlSigner(prefs)
     }
 
