@@ -3,7 +3,6 @@ package com.tigerplayer.ui.home
 import android.os.Build
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
-import androidx.annotation.RequiresExtension
 import androidx.compose.animation.*
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -89,7 +88,6 @@ private const val DAYLIST_STALE_AFTER_MS = 6L * 60L * 60L * 1_000L
 private const val DISCOVERY_STALE_AFTER_MS = 9L * 24L * 60L * 60L * 1_000L
 
 @androidx.annotation.OptIn(UnstableApi::class)
-@RequiresExtension(extension = Build.VERSION_CODES.TIRAMISU, version = 15)
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun HomeScreen(
@@ -995,7 +993,7 @@ fun HomeHeader(
                     keyboardOptions = KeyboardOptions(
                         imeAction = ImeAction.Search,
                         keyboardType = KeyboardType.Text,
-                        autoCorrect = false
+                        autoCorrectEnabled = false
                     ),
                     keyboardActions = KeyboardActions(
                         onSearch = { keyboardController?.hide() }
@@ -1051,105 +1049,6 @@ fun HomeHeader(
                         Icon(WitcherIcons.Settings, null, tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.8f), modifier = Modifier.size(22.dp))
                     }
                 }
-            }
-        }
-    }
-}
-
-@Composable
-fun AutoEqSmartCard(
-    deviceName: String,
-    profileName: String,
-    onApply: () -> Unit,
-    onDismiss: () -> Unit
-) {
-    androidx.compose.material3.Card(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 8.dp),
-        colors = androidx.compose.material3.CardDefaults.cardColors(
-            containerColor = Color(0xFF1B1E28)
-        ),
-        shape = androidx.compose.foundation.shape.RoundedCornerShape(16.dp),
-        border = androidx.compose.foundation.BorderStroke(1.dp, com.tigerplayer.ui.theme.TigerCyberCyan.copy(alpha = 0.5f))
-    ) {
-        Column(
-            modifier = Modifier.padding(16.dp)
-        ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween,
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(
-                        imageVector = Icons.Default.Headphones,
-                        contentDescription = "Headphones Detected",
-                        tint = com.tigerplayer.ui.theme.TigerCyberCyan,
-                        modifier = Modifier.size(24.dp)
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(
-                        text = "NEW DEVICE DETECTED",
-                        style = MaterialTheme.typography.labelSmall,
-                        fontWeight = FontWeight.Black,
-                        color = com.tigerplayer.ui.theme.TigerCyberCyan,
-                        letterSpacing = 1.sp
-                    )
-                }
-                IconButton(
-                    onClick = onDismiss,
-                    modifier = Modifier.size(24.dp)
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.Close,
-                        contentDescription = "Dismiss",
-                        tint = Color.Gray,
-                        modifier = Modifier.size(16.dp)
-                    )
-                }
-            }
-
-            Spacer(modifier = Modifier.height(8.dp))
-
-            Text(
-                text = "Connected to $deviceName",
-                style = MaterialTheme.typography.bodyMedium,
-                fontWeight = FontWeight.Bold,
-                color = Color.White
-            )
-
-            Spacer(modifier = Modifier.height(4.dp))
-
-            Text(
-                text = "We found a studio-flat EQ profile for $profileName. Would you like to apply it now?",
-                style = MaterialTheme.typography.bodySmall,
-                color = Color.White.copy(alpha = 0.7f),
-                lineHeight = 18.sp
-            )
-
-            Spacer(modifier = Modifier.height(16.dp))
-
-            androidx.compose.material3.Button(
-                onClick = onApply,
-                modifier = Modifier.fillMaxWidth(),
-                colors = androidx.compose.material3.ButtonDefaults.buttonColors(
-                    containerColor = com.tigerplayer.ui.theme.TigerCyberCyan,
-                    contentColor = Color.Black
-                ),
-                shape = androidx.compose.foundation.shape.RoundedCornerShape(8.dp)
-            ) {
-                Icon(
-                    imageVector = Icons.Default.AutoFixHigh,
-                    contentDescription = null,
-                    modifier = Modifier.size(16.dp)
-                )
-                Spacer(modifier = Modifier.width(8.dp))
-                Text(
-                    text = "Apply Studio Flat Profile",
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 13.sp
-                )
             }
         }
     }

@@ -1,7 +1,6 @@
 package com.tigerplayer.ui.components
 
 import android.os.Build
-import androidx.annotation.RequiresExtension
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -114,7 +113,6 @@ fun DiscoverCarousel(
 // RECENTLY PLAYED ROW (History Stream)
 // =====================================================
 
-@RequiresExtension(extension = Build.VERSION_CODES.TIRAMISU, version = 15)
 @Composable
 fun RecentlyPlayedRow(
     tracks: List<AudioTrack>,

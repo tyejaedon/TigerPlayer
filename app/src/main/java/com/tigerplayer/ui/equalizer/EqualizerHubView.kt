@@ -495,10 +495,20 @@ private fun CoverScreenEqualizerLayout(
                 fontSize = 10.sp
             )
             Spacer(modifier = Modifier.width(10.dp))
+            val preampSliderState = remember {
+                androidx.compose.material3.SliderState(
+                    value = state.preampDb,
+                    trackRange = -15f..6f
+                )
+            }
+            LaunchedEffect(state.preampDb) {
+                if (kotlin.math.abs(preampSliderState.value - state.preampDb) > 0.001f) {
+                    preampSliderState.value = state.preampDb
+                }
+            }
             Slider(
-                value = state.preampDb,
+                state = preampSliderState,
                 onValueChange = viewModel::setPreamp,
-                valueRange = -15f..6f,
                 modifier = Modifier
                     .weight(1f)
                     .height(40.dp)
@@ -1158,10 +1168,20 @@ private fun MainAppStudioEqualizerLayout(
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
             Spacer(modifier = Modifier.width(10.dp))
+            val mainPreampSliderState = remember {
+                androidx.compose.material3.SliderState(
+                    value = state.preampDb,
+                    trackRange = -15f..6f
+                )
+            }
+            LaunchedEffect(state.preampDb) {
+                if (kotlin.math.abs(mainPreampSliderState.value - state.preampDb) > 0.001f) {
+                    mainPreampSliderState.value = state.preampDb
+                }
+            }
             Slider(
-                value = state.preampDb,
+                state = mainPreampSliderState,
                 onValueChange = viewModel::setPreamp,
-                valueRange = -15f..6f,
                 modifier = Modifier.weight(1f),
                 colors = SliderDefaults.colors(
                     thumbColor = TigerCyberCyan,
