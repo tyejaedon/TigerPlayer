@@ -35,6 +35,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.key
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -212,6 +213,15 @@ internal fun NexusSpatialCanvas(
     val haptic = LocalHapticFeedback.current
     val reactiveFrame by rememberUpdatedState(audioFrame)
     val scratchPath = remember { Path() }
+    val onSurface = MaterialTheme.colorScheme.onSurface
+    var activeDraggingNodeIds by remember { mutableStateOf<Set<String>>(emptySet()) }
+    val updateNodeDragging: (String, Boolean) -> Unit = { id, dragging ->
+        val updated = if (dragging) activeDraggingNodeIds + id else activeDraggingNodeIds - id
+        if (updated != activeDraggingNodeIds) {
+            activeDraggingNodeIds = updated
+            onNodeDragStateChanged(updated.isNotEmpty())
+        }
+    }
 
     BoxWithConstraints(
         modifier = modifier
@@ -220,7 +230,7 @@ internal fun NexusSpatialCanvas(
             .padding(horizontal = 24.dp, vertical = 8.dp)
             .shadow(20.dp, RoundedCornerShape(32.dp), spotColor = CyberCyan.copy(alpha = 0.24f))
             .glassEffect(RoundedCornerShape(32.dp))
-            .border(1.dp, NeonWhite.copy(alpha = 0.08f), RoundedCornerShape(32.dp))
+            .border(1.dp, onSurface.copy(alpha = 0.10f), RoundedCornerShape(32.dp))
     ) {
         val widthPx = constraints.maxWidth.toFloat()
         val heightPx = constraints.maxHeight.toFloat()
@@ -232,14 +242,14 @@ internal fun NexusSpatialCanvas(
 
             for (i in 1..4) {
                 drawCircle(
-                    color = NeonWhite.copy(alpha = 0.045f / i),
+                    color = onSurface.copy(alpha = 0.08f / i),
                     radius = widthPx * 0.19f * i,
                     center = Offset(cx, cy),
                     style = Stroke(width = 1.8f, pathEffect = dashEffect)
                 )
             }
-            drawLine(NeonWhite.copy(0.08f), Offset(0f, cy), Offset(widthPx, cy), strokeWidth = 1.8f)
-            drawLine(NeonWhite.copy(0.07f), Offset(cx, 0f), Offset(cx, heightPx), strokeWidth = 1.5f)
+            drawLine(onSurface.copy(0.10f), Offset(0f, cy), Offset(widthPx, cy), strokeWidth = 1.8f)
+            drawLine(onSurface.copy(0.09f), Offset(cx, 0f), Offset(cx, heightPx), strokeWidth = 1.5f)
 
             // OPTIMIZED NEON TUBE RENDER
             scratchPath.rewind()
@@ -264,7 +274,7 @@ internal fun NexusSpatialCanvas(
             drawPath(scratchPath, tubeGradient, alpha = 0.14f, style = Stroke(42f, cap = StrokeCap.Round))
             drawPath(scratchPath, tubeGradient, alpha = 0.45f, style = Stroke(18f, cap = StrokeCap.Round))
             drawPath(scratchPath, tubeGradient, alpha = 0.95f, style = Stroke(6f, cap = StrokeCap.Round))
-            drawPath(scratchPath, NeonWhite, style = Stroke(2.1f, cap = StrokeCap.Round))
+            drawPath(scratchPath, onSurface.copy(alpha = 0.85f), style = Stroke(2.1f, cap = StrokeCap.Round))
 
             val corePulse = (0.72f + reactiveFrame.bass * 0.9f).coerceIn(0.72f, 1.8f)
             drawCircle(
@@ -275,115 +285,116 @@ internal fun NexusSpatialCanvas(
                 radius = 38.dp.toPx() * corePulse
             )
             drawCircle(
-                color = NeonWhite.copy(alpha = 0.92f),
+                color = onSurface.copy(alpha = 0.90f),
                 center = Offset(cx, cy),
                 radius = 4.5.dp.toPx() + reactiveFrame.bass * 3.5.dp.toPx()
             )
         }
 
         nodes.forEach { node ->
-            var isDragging by remember(node.id) { mutableStateOf(false) }
-            var dragOffset by remember(node.id) { mutableStateOf(node.spatialPos) }
-            var dragTick by remember(node.id) { mutableIntStateOf(0) }
+            key(node.id) {
+                var isDragging by remember(node.id) { mutableStateOf(false) }
+                var dragOffset by remember(node.id) { mutableStateOf(node.spatialPos) }
+                var dragTick by remember(node.id) { mutableIntStateOf(0) }
 
-            LaunchedEffect(node.spatialPos) {
-                if (!isDragging) dragOffset = node.spatialPos
-            }
-
-            val targetPos = if (isDragging) dragOffset else node.spatialPos
-            val animatedPos by animateOffsetAsState(
-                targetValue = targetPos,
-                animationSpec = spring(dampingRatio = 0.72f, stiffness = 290f),
-                label = "nexus_node_${node.id}"
-            )
-
-            val px = cx + animatedPos.x * cx
-            val py = cy + animatedPos.y * cy
-
-            val bandPeak = nodeBandPeak(node.id, reactiveFrame)
-            val glowIntensity = (0.20f + bandPeak * 0.80f).coerceIn(0.20f, 1f)
-
-            DisposableEffect(node.id) {
-                onDispose { onNodeDragStateChanged(false) }
-            }
-
-            Box(
-                modifier = Modifier
-                    .testTag("nexus_node_${node.id}")
-                    .offset(
-                        with(LocalDensity.current) { px.toDp() - 34.dp },
-                        with(LocalDensity.current) { py.toDp() - 34.dp }
-                    )
-                    .size(68.dp)
-                    // Notify parent scroll containers immediately on pointer down so vertical node
-                    // drags are not stolen by verticalScroll before detectDragGestures triggers.
-                    .pointerInput(node.id) {
-                        awaitPointerEventScope {
-                            while (true) {
-                                val event = awaitPointerEvent(androidx.compose.ui.input.pointer.PointerEventPass.Initial)
-                                onNodeDragStateChanged(event.changes.any { it.pressed })
-                            }
-                        }
-                    }
-                    .pointerInput(node.id) {
-                        detectDragGestures(
-                            onDragStart = {
-                                isDragging = true
-                                onNodeDragStateChanged(true)
-                                dragOffset = node.spatialPos
-                                dragTick = 0
-                            },
-                            onDragEnd = {
-                                isDragging = false
-                                onNodeDragStateChanged(false)
-                                val snapX = if (abs(dragOffset.x) < 0.07f) 0f else dragOffset.x
-                                val snapY = if (abs(dragOffset.y) < 0.07f) 0f else dragOffset.y
-                                val snapped = Offset(snapX, snapY)
-                                onNodeDragged(node.id, snapped)
-
-                                if (snapY == 0f || snapX == 0f) {
-                                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                }
-                            },
-                            onDragCancel = {
-                                isDragging = false
-                                onNodeDragStateChanged(false)
-                                onNodeDragged(node.id, dragOffset)
-                            }
-                        ) { change, dragAmount ->
-                            change.consume()
-
-                            val newX = (dragOffset.x + dragAmount.x / cx).coerceIn(-1f, 1f)
-                            val newY = (dragOffset.y + dragAmount.y / cy).coerceIn(-1f, 1f)
-                            dragOffset = Offset(newX, newY)
-                            onNodeDragged(node.id, dragOffset)
-
-                            dragTick += 1
-                            if (dragTick % 6 == 0) {
-                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                            }
-                        }
-                    }
-            ) {
-                Canvas(Modifier.fillMaxSize()) {
-                    drawCircle(
-                        brush = Brush.radialGradient(
-                            listOf(node.color.copy(alpha = 0.75f * glowIntensity), Color.Transparent)
-                        ),
-                        radius = size.width * (0.45f + glowIntensity * 0.5f)
-                    )
-                    drawCircle(color = node.color, radius = 12.dp.toPx())
-                    drawCircle(color = NexusBg, radius = 6.dp.toPx())
+                LaunchedEffect(node.spatialPos) {
+                    if (!isDragging) dragOffset = node.spatialPos
                 }
 
-                Text(
-                    text = node.label.uppercase(),
-                    color = NeonWhite.copy(alpha = 0.92f),
-                    style = MaterialTheme.typography.labelSmall,
-                    fontSize = 9.sp,
-                    fontWeight = FontWeight.Black,
-                    modifier = Modifier.align(Alignment.BottomCenter).offset(y = 8.dp)
+                val targetPos = if (isDragging) dragOffset else node.spatialPos
+                val animatedPos by animateOffsetAsState(
+                    targetValue = targetPos,
+                    animationSpec = spring(dampingRatio = 0.72f, stiffness = 290f),
+                    label = "nexus_node_${node.id}"
                 )
+
+                val px = cx + animatedPos.x * cx
+                val py = cy + animatedPos.y * cy
+
+                val bandPeak = nodeBandPeak(node.id, reactiveFrame)
+                val glowIntensity = (0.20f + bandPeak * 0.80f).coerceIn(0.20f, 1f)
+
+                DisposableEffect(node.id) {
+                    onDispose { updateNodeDragging(node.id, false) }
+                }
+
+                Box(
+                    modifier = Modifier
+                        .testTag("nexus_node_${node.id}")
+                        .offset(
+                            with(LocalDensity.current) { px.toDp() - 34.dp },
+                            with(LocalDensity.current) { py.toDp() - 34.dp }
+                        )
+                        .size(68.dp)
+                        // Track active node IDs on Initial pass so multi-touch or node disposal never
+                        // unlocks parent verticalScroll while another node is still being dragged.
+                        .pointerInput(node.id) {
+                            awaitPointerEventScope {
+                                while (true) {
+                                    val event = awaitPointerEvent(androidx.compose.ui.input.pointer.PointerEventPass.Initial)
+                                    updateNodeDragging(node.id, event.changes.any { it.pressed })
+                                }
+                            }
+                        }
+                        .pointerInput(node.id) {
+                            detectDragGestures(
+                                onDragStart = {
+                                    isDragging = true
+                                    updateNodeDragging(node.id, true)
+                                    dragOffset = node.spatialPos
+                                    dragTick = 0
+                                },
+                                onDragEnd = {
+                                    isDragging = false
+                                    updateNodeDragging(node.id, false)
+                                    val snapX = if (abs(dragOffset.x) < 0.07f) 0f else dragOffset.x
+                                    val snapY = if (abs(dragOffset.y) < 0.07f) 0f else dragOffset.y
+                                    val snapped = Offset(snapX, snapY)
+                                    onNodeDragged(node.id, snapped)
+
+                                    if (snapY == 0f || snapX == 0f) {
+                                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                    }
+                                },
+                                onDragCancel = {
+                                    isDragging = false
+                                    updateNodeDragging(node.id, false)
+                                    onNodeDragged(node.id, dragOffset)
+                                }
+                            ) { change, dragAmount ->
+                                change.consume()
+
+                                val newX = (dragOffset.x + dragAmount.x / cx).coerceIn(-1f, 1f)
+                                val newY = (dragOffset.y + dragAmount.y / cy).coerceIn(-1f, 1f)
+                                dragOffset = Offset(newX, newY)
+                                onNodeDragged(node.id, dragOffset)
+
+                                dragTick += 1
+                                if (dragTick % 6 == 0) {
+                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                }
+                            }
+                        }
+                ) {
+                    Canvas(Modifier.fillMaxSize()) {
+                        drawCircle(
+                            brush = Brush.radialGradient(
+                                listOf(node.color.copy(alpha = 0.75f * glowIntensity), Color.Transparent)
+                            ),
+                            radius = size.width * (0.45f + glowIntensity * 0.5f)
+                        )
+                        drawCircle(color = node.color, radius = 12.dp.toPx())
+                        drawCircle(color = NexusBg, radius = 6.dp.toPx())
+                    }
+
+                    Text(
+                        text = node.label.uppercase(),
+                        color = onSurface.copy(alpha = 0.92f),
+                        style = MaterialTheme.typography.labelSmall,
+                        fontSize = 9.sp,
+                        fontWeight = FontWeight.Black,
+                        modifier = Modifier.align(Alignment.BottomCenter).offset(y = 8.dp)
+                    )
 
                 if (isDragging) {
                     val clampedX = dragOffset.x.coerceIn(-1f, 1f)
@@ -463,6 +474,7 @@ internal fun NexusSpatialCanvas(
                 }
             }
         }
+        }
     }
 }
 
@@ -481,11 +493,11 @@ fun NexusMoodPresetSelector(
         items(presets) { mood ->
             val active = mood == selected
             val bgColor by animateColorAsState(
-                targetValue = if (active) CyberCyan else NeonWhite.copy(alpha = 0.05f),
+                targetValue = if (active) CyberCyan else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.06f),
                 label = "nexus_preset_bg"
             )
             val textColor by animateColorAsState(
-                targetValue = if (active) Color.Black else NeonWhite,
+                targetValue = if (active) Color.Black else MaterialTheme.colorScheme.onSurface,
                 label = "nexus_preset_text"
             )
 
@@ -493,7 +505,7 @@ fun NexusMoodPresetSelector(
                 modifier = Modifier
                     .clip(CircleShape)
                     .background(bgColor)
-                    .border(1.dp, if (active) Color.Transparent else NeonWhite.copy(alpha = 0.10f), CircleShape)
+                    .border(1.dp, if (active) Color.Transparent else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.14f), CircleShape)
                     .bounceClick { onSelectMood(mood) }
                     .padding(horizontal = 20.dp, vertical = 12.dp)
             ) {

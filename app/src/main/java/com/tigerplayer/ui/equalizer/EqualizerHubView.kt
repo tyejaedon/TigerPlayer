@@ -232,8 +232,8 @@ private fun CoverScreenEqualizerLayout(
                     IconButton(
                         onClick = onClose,
                         modifier = Modifier
-                            .defaultMinSize(minWidth = 44.dp, minHeight = 44.dp)
-                            .size(44.dp)
+                            .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
+                            .size(48.dp)
                             .testTag("EqCloseButton")
                     ) {
                         Icon(
@@ -326,7 +326,7 @@ private fun CoverScreenEqualizerLayout(
                     Text(
                         text = state.activePresetName,
                         style = MaterialTheme.typography.labelSmall,
-                        color = Color.White.copy(alpha = 0.7f),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f, fill = false)
@@ -410,8 +410,8 @@ private fun CoverScreenEqualizerLayout(
                         IconButton(
                             onClick = viewModel::removeAutoEqProfile,
                             modifier = Modifier
-                                .defaultMinSize(minWidth = 40.dp, minHeight = 40.dp)
-                                .size(40.dp)
+                                .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
+                                .size(48.dp)
                                 .testTag("EqRemoveAutoEqButton")
                         ) {
                             Icon(
@@ -464,7 +464,7 @@ private fun CoverScreenEqualizerLayout(
                                 text = if (mode == EqualizerBandMode.FIVE_BAND) "5-Band" else "10-Band",
                                 fontSize = 10.sp,
                                 fontWeight = FontWeight.Bold,
-                                color = if (selected) Color.White else MaterialTheme.colorScheme.onSurfaceVariant,
+                                color = if (selected) Color.Black else MaterialTheme.colorScheme.onSurfaceVariant,
                                 maxLines = 1
                             )
                         }
@@ -702,11 +702,11 @@ private fun CoverScreenEqualizerLayout(
                     Icon(
                         imageVector = Icons.Default.RestartAlt,
                         contentDescription = null,
-                        tint = Color.White,
+                        tint = Color.Black,
                         modifier = Modifier.size(14.dp)
                     )
                     Spacer(modifier = Modifier.width(6.dp))
-                    Text("Restore", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                    Text("Restore", color = Color.Black, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                 }
             }
 
@@ -775,7 +775,7 @@ private fun CoverScreenEqualizerLayout(
                     modifier = Modifier.height(40.dp),
                     colors = FilterChipDefaults.filterChipColors(
                         selectedContainerColor = TigerNeonOrange,
-                        selectedLabelColor = Color.White,
+                        selectedLabelColor = Color.Black,
                         containerColor = MaterialTheme.colorScheme.surfaceVariant,
                         labelColor = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -843,6 +843,7 @@ private fun MainAppStudioEqualizerLayout(
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier
+                        .defaultMinSize(minHeight = 40.dp)
                         .clickable(onClick = onOpenAudioDevices)
                         .testTag("MainEqOpenDevicesButton")
                 )
@@ -982,7 +983,8 @@ private fun MainAppStudioEqualizerLayout(
                         IconButton(
                             onClick = viewModel::removeAutoEqProfile,
                             modifier = Modifier
-                                .size(26.dp)
+                                .defaultMinSize(minWidth = 40.dp, minHeight = 40.dp)
+                                .size(40.dp)
                                 .testTag("MainEqRemoveAutoEqButton")
                         ) {
                             Icon(
@@ -1034,7 +1036,7 @@ private fun MainAppStudioEqualizerLayout(
                                 text = mode.title,
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.Bold,
-                                color = if (selected) Color.White else MaterialTheme.colorScheme.onSurfaceVariant
+                                color = if (selected) Color.Black else MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
                     }
@@ -1263,7 +1265,7 @@ private fun MainAppStudioEqualizerLayout(
                     modifier = Modifier.height(40.dp),
                     colors = FilterChipDefaults.filterChipColors(
                         selectedContainerColor = TigerNeonOrange,
-                        selectedLabelColor = Color.White,
+                        selectedLabelColor = Color.Black,
                         containerColor = MaterialTheme.colorScheme.surfaceVariant,
                         labelColor = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -1301,7 +1303,7 @@ private fun FrequencyBandsTuningOverlay(
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .background(Color(0xFF090B10))
+                .background(MaterialTheme.colorScheme.background)
                 .statusBarsPadding()
                 .navigationBarsPadding()
                 .padding(16.dp)
@@ -1338,7 +1340,7 @@ private fun FrequencyBandsTuningOverlay(
                                 text = "FREQUENCY BAND PRECISION TUNING",
                                 style = MaterialTheme.typography.titleMedium,
                                 fontWeight = FontWeight.Black,
-                                color = Color.White,
+                                color = MaterialTheme.colorScheme.onSurface,
                                 letterSpacing = 1.sp
                             )
                             Text(
@@ -1353,20 +1355,21 @@ private fun FrequencyBandsTuningOverlay(
                     IconButton(
                         onClick = onDismiss,
                         modifier = Modifier
-                            .size(36.dp)
-                            .background(Color.White.copy(alpha = 0.1f), CircleShape)
+                            .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
+                            .size(48.dp)
+                            .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.1f), CircleShape)
                             .testTag("CloseFaderOverlayButton")
                     ) {
                         Icon(
                             imageVector = Icons.Default.Close,
                             contentDescription = "Done",
-                            tint = Color.White,
+                            tint = MaterialTheme.colorScheme.onSurface,
                             modifier = Modifier.size(20.dp)
                         )
                     }
                 }
 
-                HorizontalDivider(color = Color.White.copy(alpha = 0.12f))
+                HorizontalDivider(color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f))
                 Spacer(modifier = Modifier.height(14.dp))
 
                 // Precision Frequency Response Curve Preview
@@ -1375,7 +1378,7 @@ private fun FrequencyBandsTuningOverlay(
                         .fillMaxWidth()
                         .height(180.dp)
                         .glassEffect(RoundedCornerShape(14.dp))
-                        .border(1.dp, Color.White.copy(alpha = 0.08f), RoundedCornerShape(14.dp))
+                        .border(1.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = 0.10f), RoundedCornerShape(14.dp))
                 ) {
                     EqualizerFrequencyCurve(
                         points = state.frequencyCurvePoints,
@@ -1402,7 +1405,7 @@ private fun FrequencyBandsTuningOverlay(
                     text = "PRECISION FADERS (SIDE-SCROLLABLE)",
                     style = MaterialTheme.typography.labelSmall,
                     fontWeight = FontWeight.Bold,
-                    color = Color.White.copy(alpha = 0.5f),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                     letterSpacing = 1.sp,
                     modifier = Modifier.padding(bottom = 8.dp)
                 )
@@ -1441,10 +1444,10 @@ private fun FrequencyBandsTuningOverlay(
                 ) {
                     OutlinedButton(
                         onClick = viewModel::resetToFlat,
-                        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.3f)),
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
                         shape = RoundedCornerShape(12.dp)
                     ) {
-                        Text("Reset Flat", color = Color.White, fontSize = 12.sp)
+                        Text("Reset Flat", color = MaterialTheme.colorScheme.onSurface, fontSize = 12.sp)
                     }
 
                     Button(
@@ -1452,7 +1455,7 @@ private fun FrequencyBandsTuningOverlay(
                         colors = ButtonDefaults.buttonColors(containerColor = TigerNeonOrange),
                         shape = RoundedCornerShape(12.dp)
                     ) {
-                        Text("Done Tuning", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                        Text("Done Tuning", color = Color.Black, fontWeight = FontWeight.Bold, fontSize = 12.sp)
                     }
                 }
             }

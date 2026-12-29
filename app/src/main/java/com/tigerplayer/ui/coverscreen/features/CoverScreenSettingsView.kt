@@ -305,7 +305,7 @@ fun CoverScreenSettingsView(
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(Color.Black)
+            .background(MaterialTheme.colorScheme.background)
             .testTag(CoverScreenTestTags.SETTINGS_VIEW)
             .pointerInput(Unit) {
                 var dragDistance = 0f
@@ -444,7 +444,7 @@ fun CoverScreenSettingsView(
                         HorizontalDivider(
                             modifier = Modifier.padding(horizontal = 14.dp),
                             thickness = 0.5.dp,
-                            color = Color.White.copy(alpha = 0.08f)
+                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f)
                         )
 
                         // Pure AMOLED Black
@@ -460,7 +460,7 @@ fun CoverScreenSettingsView(
                         HorizontalDivider(
                             modifier = Modifier.padding(horizontal = 14.dp),
                             thickness = 0.5.dp,
-                            color = Color.White.copy(alpha = 0.08f)
+                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f)
                         )
 
                         // Neon Accent
@@ -506,7 +506,7 @@ fun CoverScreenSettingsView(
                         HorizontalDivider(
                             modifier = Modifier.padding(horizontal = 14.dp),
                             thickness = 0.5.dp,
-                            color = Color.White.copy(alpha = 0.08f)
+                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f)
                         )
 
                         // Default Player View
@@ -559,7 +559,7 @@ fun CoverScreenSettingsView(
                             accent = accent
                         )
                         HorizontalDivider(
-                            color = Color.White.copy(alpha = 0.08f),
+                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f),
                             modifier = Modifier.padding(horizontal = 14.dp)
                         )
                         CoverSettingsSwitchRow(
@@ -620,7 +620,7 @@ fun CoverScreenSettingsView(
                         HorizontalDivider(
                             modifier = Modifier.padding(horizontal = 14.dp),
                             thickness = 0.5.dp,
-                            color = Color.White.copy(alpha = 0.08f)
+                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f)
                         )
 
                         Column(modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)) {
@@ -648,7 +648,7 @@ fun CoverScreenSettingsView(
                                 colors = SliderDefaults.colors(
                                     thumbColor = accent,
                                     activeTrackColor = accent,
-                                    inactiveTrackColor = Color.White.copy(alpha = 0.15f)
+                                    inactiveTrackColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.15f)
                                 ),
                                 modifier = Modifier.padding(top = 4.dp)
                             )
@@ -657,7 +657,7 @@ fun CoverScreenSettingsView(
                         HorizontalDivider(
                             modifier = Modifier.padding(horizontal = 14.dp),
                             thickness = 0.5.dp,
-                            color = Color.White.copy(alpha = 0.08f)
+                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f)
                         )
 
                         Column(modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)) {
@@ -685,7 +685,7 @@ fun CoverScreenSettingsView(
                                 colors = SliderDefaults.colors(
                                     thumbColor = accent,
                                     activeTrackColor = accent,
-                                    inactiveTrackColor = Color.White.copy(alpha = 0.15f)
+                                    inactiveTrackColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.15f)
                                 ),
                                 modifier = Modifier.padding(top = 4.dp)
                             )
@@ -735,7 +735,7 @@ fun CoverScreenSettingsView(
                                 colors = SliderDefaults.colors(
                                     thumbColor = accent,
                                     activeTrackColor = accent,
-                                    inactiveTrackColor = Color.White.copy(alpha = 0.15f)
+                                    inactiveTrackColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.15f)
                                 ),
                                 modifier = Modifier.padding(top = 4.dp)
                             )
@@ -744,7 +744,7 @@ fun CoverScreenSettingsView(
                         HorizontalDivider(
                             modifier = Modifier.padding(horizontal = 14.dp),
                             thickness = 0.5.dp,
-                            color = Color.White.copy(alpha = 0.08f)
+                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f)
                         )
 
                         // Gapless Playback
@@ -760,7 +760,7 @@ fun CoverScreenSettingsView(
                         HorizontalDivider(
                             modifier = Modifier.padding(horizontal = 14.dp),
                             thickness = 0.5.dp,
-                            color = Color.White.copy(alpha = 0.08f)
+                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f)
                         )
 
                         // Queue Album From Selected Track
@@ -776,7 +776,7 @@ fun CoverScreenSettingsView(
                         HorizontalDivider(
                             modifier = Modifier.padding(horizontal = 14.dp),
                             thickness = 0.5.dp,
-                            color = Color.White.copy(alpha = 0.08f)
+                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f)
                         )
 
                         // Autoplay Radio
@@ -794,7 +794,7 @@ fun CoverScreenSettingsView(
                             HorizontalDivider(
                                 modifier = Modifier.padding(horizontal = 14.dp),
                                 thickness = 0.5.dp,
-                                color = Color.White.copy(alpha = 0.08f)
+                                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f)
                             )
                             Row(
                                 modifier = Modifier
@@ -849,7 +849,7 @@ fun CoverScreenSettingsView(
                         HorizontalDivider(
                             modifier = Modifier.padding(horizontal = 14.dp),
                             thickness = 0.5.dp,
-                            color = Color.White.copy(alpha = 0.08f)
+                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f)
                         )
 
                         // Binaural Crossfeed (parity with SettingScreen)
@@ -914,7 +914,7 @@ fun CoverScreenSettingsView(
                         HorizontalDivider(
                             modifier = Modifier.padding(horizontal = 14.dp),
                             thickness = 0.5.dp,
-                            color = Color.White.copy(alpha = 0.08f)
+                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f)
                         )
 
                         // System Decoder / DSP
@@ -930,7 +930,7 @@ fun CoverScreenSettingsView(
                         HorizontalDivider(
                             modifier = Modifier.padding(horizontal = 14.dp),
                             thickness = 0.5.dp,
-                            color = Color.White.copy(alpha = 0.08f)
+                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f)
                         )
 
                         // Haptic Resonance
@@ -988,7 +988,7 @@ fun CoverScreenSettingsView(
                             HorizontalDivider(
                                 modifier = Modifier.padding(horizontal = 14.dp),
                                 thickness = 0.5.dp,
-                                color = Color.White.copy(alpha = 0.08f)
+                                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f)
                             )
                             CoverHapticsDebugPanel(
                                 debugState = hapticsDebug,
@@ -1058,7 +1058,7 @@ fun CoverScreenSettingsView(
                         HorizontalDivider(
                             modifier = Modifier.padding(horizontal = 14.dp),
                             thickness = 0.5.dp,
-                            color = Color.White.copy(alpha = 0.08f)
+                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f)
                         )
 
                         // Bluetooth Resume
@@ -1074,7 +1074,7 @@ fun CoverScreenSettingsView(
                         HorizontalDivider(
                             modifier = Modifier.padding(horizontal = 14.dp),
                             thickness = 0.5.dp,
-                            color = Color.White.copy(alpha = 0.08f)
+                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f)
                         )
 
                         // Wired Headset Resume
@@ -1090,7 +1090,7 @@ fun CoverScreenSettingsView(
                         HorizontalDivider(
                             modifier = Modifier.padding(horizontal = 14.dp),
                             thickness = 0.5.dp,
-                            color = Color.White.copy(alpha = 0.08f)
+                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f)
                         )
 
                         // Disable PiP
@@ -1106,7 +1106,7 @@ fun CoverScreenSettingsView(
                         HorizontalDivider(
                             modifier = Modifier.padding(horizontal = 14.dp),
                             thickness = 0.5.dp,
-                            color = Color.White.copy(alpha = 0.08f)
+                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f)
                         )
 
                         // Online Artwork Lookup
@@ -1123,7 +1123,7 @@ fun CoverScreenSettingsView(
                         HorizontalDivider(
                             modifier = Modifier.padding(horizontal = 14.dp),
                             thickness = 0.5.dp,
-                            color = Color.White.copy(alpha = 0.08f)
+                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f)
                         )
 
                         // Auto-Download Lyrics
@@ -1140,7 +1140,7 @@ fun CoverScreenSettingsView(
                         HorizontalDivider(
                             modifier = Modifier.padding(horizontal = 14.dp),
                             thickness = 0.5.dp,
-                            color = Color.White.copy(alpha = 0.08f)
+                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f)
                         )
 
                         // Skip Short Audio
@@ -1245,7 +1245,7 @@ fun CoverScreenSettingsView(
                             HorizontalDivider(
                                 modifier = Modifier.padding(horizontal = 14.dp),
                                 thickness = 0.5.dp,
-                                color = Color.White.copy(alpha = 0.08f)
+                                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f)
                             )
                             musicFolders.forEach { folder ->
                                 Row(
@@ -1370,7 +1370,7 @@ fun CoverScreenSettingsView(
                         HorizontalDivider(
                             modifier = Modifier.padding(horizontal = 14.dp),
                             thickness = 0.5.dp,
-                            color = Color.White.copy(alpha = 0.08f)
+                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f)
                         )
 
                         // Navidrome Server
@@ -1420,7 +1420,7 @@ fun CoverScreenSettingsView(
                         HorizontalDivider(
                             modifier = Modifier.padding(horizontal = 14.dp),
                             thickness = 0.5.dp,
-                            color = Color.White.copy(alpha = 0.08f)
+                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f)
                         )
 
                         // Last.fm Account
@@ -1497,7 +1497,7 @@ fun CoverScreenSettingsView(
                             HorizontalDivider(
                                 modifier = Modifier.padding(horizontal = 14.dp),
                                 thickness = 0.5.dp,
-                                color = Color.White.copy(alpha = 0.08f)
+                                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f)
                             )
                             CoverSettingsSwitchRow(
                                 headline = "Scrobble Plays",
@@ -1565,6 +1565,7 @@ fun CoverScreenSettingsView(
                                     onClick = { viewModel.refreshApiHealth() },
                                     enabled = !isCheckingApis,
                                     modifier = Modifier
+                                        .padding(start = 8.dp)
                                         .defaultMinSize(minHeight = 48.dp)
                                         .testTag(CoverScreenTestTags.SETTINGS_API_HEALTH_CHECK),
                                     shape = RoundedCornerShape(10.dp),
@@ -1572,14 +1573,16 @@ fun CoverScreenSettingsView(
                                 ) {
                                     Icon(
                                         imageVector = Icons.Rounded.Refresh,
-                                        contentDescription = "Check API Health",
+                                        contentDescription = null,
                                         modifier = Modifier.size(16.dp)
                                     )
                                     Spacer(modifier = Modifier.width(4.dp))
                                     Text(
                                         text = if (isCheckingApis) "CHECKING..." else "CHECK",
                                         fontSize = 10.sp,
-                                        fontWeight = FontWeight.Black
+                                        fontWeight = FontWeight.Black,
+                                        maxLines = 1,
+                                        softWrap = false
                                     )
                                 }
                             }
@@ -1627,7 +1630,9 @@ fun CoverScreenSettingsView(
                                             text = api.healthState.label.uppercase(),
                                             color = badgeColor,
                                             fontSize = 9.sp,
-                                            fontWeight = FontWeight.Black
+                                            fontWeight = FontWeight.Black,
+                                            maxLines = 1,
+                                            softWrap = false
                                         )
                                     }
                                 }
@@ -1650,7 +1655,7 @@ fun CoverScreenSettingsView(
                                 horizontalArrangement = Arrangement.SpaceBetween,
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Column {
+                                Column(modifier = Modifier.weight(1f)) {
                                     Text(
                                         text = "TOTAL APPLICATION STORAGE",
                                         style = MaterialTheme.typography.labelSmall,
@@ -1783,7 +1788,8 @@ fun CoverScreenSettingsView(
                                 Text(
                                     text = purgeLabel,
                                     fontSize = 11.sp,
-                                    fontWeight = FontWeight.Black
+                                    fontWeight = FontWeight.Black,
+                                    textAlign = androidx.compose.ui.text.style.TextAlign.Center
                                 )
                             }
                         }
@@ -1825,7 +1831,7 @@ fun CoverScreenSettingsView(
                         HorizontalDivider(
                             modifier = Modifier.padding(horizontal = 14.dp),
                             thickness = 0.5.dp,
-                            color = Color.White.copy(alpha = 0.08f)
+                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f)
                         )
 
                         Column(modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)) {
@@ -2017,15 +2023,15 @@ private fun CoverSettingsCard(
             .fillMaxWidth()
             .clip(RoundedCornerShape(18.dp))
             .glassEffect(RoundedCornerShape(18.dp)),
-        color = Color.Black.copy(alpha = 0.35f),
+        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.72f),
         shape = RoundedCornerShape(18.dp),
-        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.10f))
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = 0.10f))
     ) {
         Column(modifier = Modifier.fillMaxWidth()) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .background(Color.White.copy(alpha = 0.04f))
+                    .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.04f))
                     .padding(horizontal = 14.dp, vertical = 10.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
@@ -2046,7 +2052,7 @@ private fun CoverSettingsCard(
             }
             HorizontalDivider(
                 thickness = 0.5.dp,
-                color = Color.White.copy(alpha = 0.08f)
+                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f)
             )
             content()
         }

@@ -88,6 +88,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import com.tigerplayer.ui.coverscreen.CoverScreenTestTags
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
@@ -312,7 +313,7 @@ fun SettingsScreen(
                         Switch(
                             checked = settings.coverScreenAlbumCarousel,
                             onCheckedChange = viewModel::setCoverScreenAlbumCarousel,
-                            modifier = Modifier.testTag(com.tigerplayer.ui.coverscreen.CoverScreenTestTags.SETTINGS_ALBUM_CAROUSEL)
+                            modifier = Modifier.testTag(CoverScreenTestTags.SETTINGS_ALBUM_CAROUSEL)
                         )
                     },
                     colors = ListItemDefaults.colors(containerColor = Color.Transparent)
@@ -1154,15 +1155,22 @@ private fun ApiHealthSection(viewModel: SettingsViewModel, accent: Color) {
                     onClick = { viewModel.refreshApiHealth() },
                     enabled = !isChecking,
                     shape = RoundedCornerShape(10.dp),
-                    modifier = Modifier.testTag(com.tigerplayer.ui.coverscreen.CoverScreenTestTags.SETTINGS_API_HEALTH_CHECK)
+                    modifier = Modifier
+                        .padding(start = 8.dp)
+                        .testTag(CoverScreenTestTags.SETTINGS_API_HEALTH_CHECK)
                 ) {
                     Icon(
                         imageVector = Icons.Rounded.Refresh,
-                        contentDescription = "Check API Health",
+                        contentDescription = null,
                         modifier = Modifier.size(16.dp)
                     )
                     Spacer(modifier = Modifier.width(6.dp))
-                    Text(if (isChecking) "CHECKING..." else "CHECK", fontWeight = FontWeight.Bold)
+                    Text(
+                        text = if (isChecking) "CHECKING..." else "CHECK",
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        softWrap = false
+                    )
                 }
             }
 
@@ -1235,7 +1243,7 @@ private fun StorageSection(viewModel: SettingsViewModel, accent: Color) {
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Column {
+                Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = "TOTAL APPLICATION STORAGE",
                         style = MaterialTheme.typography.labelSmall,
@@ -1258,7 +1266,7 @@ private fun StorageSection(viewModel: SettingsViewModel, accent: Color) {
 
                 IconButton(
                     onClick = { viewModel.refreshStorageBreakdown() },
-                    modifier = Modifier.testTag(com.tigerplayer.ui.coverscreen.CoverScreenTestTags.SETTINGS_STORAGE_REFRESH)
+                    modifier = Modifier.testTag(CoverScreenTestTags.SETTINGS_STORAGE_REFRESH)
                 ) {
                     Icon(
                         imageVector = Icons.Rounded.Refresh,
@@ -1388,7 +1396,7 @@ private fun StorageSection(viewModel: SettingsViewModel, accent: Color) {
                 onClick = { showPurgeAllDialog = true },
                 modifier = Modifier
                     .fillMaxWidth()
-                    .testTag(com.tigerplayer.ui.coverscreen.CoverScreenTestTags.SETTINGS_STORAGE_PURGE_ALL),
+                    .testTag(CoverScreenTestTags.SETTINGS_STORAGE_PURGE_ALL),
                 colors = ButtonDefaults.outlinedButtonColors(
                     contentColor = TigerNeonRed
                 ),

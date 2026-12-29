@@ -51,11 +51,17 @@ class CoverScreenAlbumCarouselTest {
 
     @Test
     fun `scrubberProgressToIndex maps 1-based TalkBack progress safely`() {
+        assertEquals(0, scrubberProgressToIndex(-1f, 5))
         assertEquals(0, scrubberProgressToIndex(0f, 5))
         assertEquals(0, scrubberProgressToIndex(1f, 5))
+        assertEquals(1, scrubberProgressToIndex(2.4f, 5))
+        assertEquals(2, scrubberProgressToIndex(2.6f, 5))
         assertEquals(2, scrubberProgressToIndex(3f, 5))
         assertEquals(4, scrubberProgressToIndex(5f, 5))
         assertEquals(4, scrubberProgressToIndex(99f, 5))
+        assertEquals(0, scrubberProgressToIndex(Float.NaN, 5))
+        assertEquals(0, scrubberProgressToIndex(Float.NEGATIVE_INFINITY, 5))
+        assertEquals(4, scrubberProgressToIndex(Float.POSITIVE_INFINITY, 5))
         assertEquals(0, scrubberProgressToIndex(3f, 1))
         assertEquals(0, scrubberProgressToIndex(2f, 0))
     }

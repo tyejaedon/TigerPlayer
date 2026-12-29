@@ -63,7 +63,7 @@ fun AcousticSpacePanel(
             style = MaterialTheme.typography.labelSmall,
             fontWeight = FontWeight.Black,
             letterSpacing = 1.5.sp,
-            color = Color.White.copy(alpha = 0.6f)
+            color = MaterialTheme.colorScheme.onSurfaceVariant
         )
 
         val modes = listOf(
@@ -92,7 +92,7 @@ fun AcousticSpacePanel(
                     .glassEffect(RoundedCornerShape(14.dp))
                     .border(
                         if (isSelected) 1.5.dp else 0.5.dp,
-                        if (isSelected) TigerCyberCyan else Color.White.copy(alpha = 0.08f),
+                        if (isSelected) TigerCyberCyan else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.10f),
                         RoundedCornerShape(14.dp)
                     )
                     .clickable { onSelectMode(mode) }
@@ -107,7 +107,7 @@ fun AcousticSpacePanel(
                             text = title,
                             style = MaterialTheme.typography.titleSmall,
                             fontWeight = FontWeight.Bold,
-                            color = if (isSelected) TigerCyberCyan else Color.White
+                            color = if (isSelected) TigerCyberCyan else MaterialTheme.colorScheme.onSurface
                         )
                         if (isSelected) {
                             Text(
@@ -123,7 +123,7 @@ fun AcousticSpacePanel(
                     Text(
                         text = desc,
                         style = MaterialTheme.typography.bodySmall,
-                        color = Color.White.copy(alpha = 0.65f),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                         fontSize = 11.sp,
                         lineHeight = 16.sp
                     )
@@ -175,7 +175,7 @@ fun BinauralCrossfeedPanel(
             val borderColor = when {
                 isSpeakerBypassed -> TigerNeonOrange
                 isSelected -> TigerCyberCyan
-                else -> Color.White.copy(alpha = 0.08f)
+                else -> MaterialTheme.colorScheme.onSurface.copy(alpha = 0.10f)
             }
             Box(
                 modifier = Modifier
@@ -203,7 +203,7 @@ fun BinauralCrossfeedPanel(
                             color = when {
                                 isSpeakerBypassed -> TigerNeonOrange
                                 isSelected -> TigerCyberCyan
-                                else -> Color.White
+                                else -> MaterialTheme.colorScheme.onSurface
                             }
                         )
                         if (isSelected) {
@@ -220,7 +220,7 @@ fun BinauralCrossfeedPanel(
                     Text(
                         text = preset.description,
                         style = MaterialTheme.typography.bodySmall,
-                        color = Color.White.copy(alpha = 0.65f),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                         fontSize = 11.sp,
                         lineHeight = 16.sp
                     )
@@ -787,7 +787,7 @@ fun DspSignalChainPill(state: EqualizerHubUiState) {
         modifier = Modifier
             .fillMaxWidth()
             .glassEffect(RoundedCornerShape(8.dp))
-            .border(1.dp, Color.White.copy(alpha = 0.05f), RoundedCornerShape(8.dp))
+            .border(1.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f), RoundedCornerShape(8.dp))
             .padding(horizontal = 12.dp, vertical = 8.dp)
             .horizontalScroll(rememberScrollState()),
         verticalAlignment = Alignment.CenterVertically
@@ -796,7 +796,7 @@ fun DspSignalChainPill(state: EqualizerHubUiState) {
             text = "CHAIN",
             style = MaterialTheme.typography.labelSmall,
             fontWeight = FontWeight.Black,
-            color = Color.White.copy(alpha = 0.4f),
+            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
             letterSpacing = 1.sp,
             modifier = Modifier.padding(end = 10.dp)
         )
@@ -881,7 +881,7 @@ fun SignalChainBlock(
             .background(if (isActive) color.copy(alpha = 0.15f) else Color.Transparent)
             .border(
                 if (isActive) 1.dp else 0.5.dp,
-                if (isActive) color.copy(alpha = 0.4f) else Color.White.copy(alpha = 0.08f),
+                if (isActive) color.copy(alpha = 0.4f) else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.10f),
                 RoundedCornerShape(6.dp)
             )
             .padding(horizontal = 8.dp, vertical = 4.dp)
@@ -927,7 +927,7 @@ fun SignalChainArrow() {
     Text(
         text = "➔",
         fontSize = 12.sp,
-        color = Color.White.copy(alpha = 0.3f),
+        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
         modifier = Modifier.padding(horizontal = 6.dp)
     )
 }
@@ -982,7 +982,7 @@ fun EngineSourceToggle(
                 text = "ENABLE",
                 style = MaterialTheme.typography.labelSmall,
                 fontWeight = FontWeight.Bold,
-                color = Color.White.copy(alpha = 0.4f),
+                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
                 fontSize = 10.sp
             )
         }
@@ -1001,7 +1001,7 @@ fun TwoWayEngineSourceSwitcher(
         modifier = modifier
             .fillMaxWidth()
             .glassEffect(RoundedCornerShape(12.dp))
-            .border(1.dp, Color.White.copy(alpha = 0.08f), RoundedCornerShape(12.dp))
+            .border(1.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = 0.10f), RoundedCornerShape(12.dp))
             .padding(4.dp),
         horizontalArrangement = Arrangement.spacedBy(4.dp)
     ) {
@@ -1033,7 +1033,7 @@ fun TwoWayEngineSourceSwitcher(
                 Icon(
                     imageVector = Icons.Default.GraphicEq,
                     contentDescription = null,
-                    tint = if (isPeq) TigerCyberCyan else Color.White.copy(alpha = 0.5f),
+                    tint = if (isPeq) TigerCyberCyan else MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.size(14.dp)
                 )
                 Spacer(modifier = Modifier.width(6.dp))
@@ -1041,7 +1041,7 @@ fun TwoWayEngineSourceSwitcher(
                     text = "PEQ Studio",
                     style = MaterialTheme.typography.labelMedium,
                     fontWeight = FontWeight.Bold,
-                    color = if (isPeq) TigerCyberCyan else Color.White.copy(alpha = 0.65f),
+                    color = if (isPeq) TigerCyberCyan else MaterialTheme.colorScheme.onSurfaceVariant,
                     fontSize = 11.sp
                 )
             }
@@ -1072,7 +1072,7 @@ fun TwoWayEngineSourceSwitcher(
                 Icon(
                     imageVector = Icons.Default.AutoFixHigh,
                     contentDescription = null,
-                    tint = if (isSpatial) TigerNeonOrange else Color.White.copy(alpha = 0.5f),
+                    tint = if (isSpatial) TigerNeonOrange else MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.size(14.dp)
                 )
                 Spacer(modifier = Modifier.width(6.dp))
@@ -1080,7 +1080,7 @@ fun TwoWayEngineSourceSwitcher(
                     text = "Spatial Nexus",
                     style = MaterialTheme.typography.labelMedium,
                     fontWeight = FontWeight.Bold,
-                    color = if (isSpatial) TigerNeonOrange else Color.White.copy(alpha = 0.65f),
+                    color = if (isSpatial) TigerNeonOrange else MaterialTheme.colorScheme.onSurfaceVariant,
                     fontSize = 11.sp
                 )
             }
