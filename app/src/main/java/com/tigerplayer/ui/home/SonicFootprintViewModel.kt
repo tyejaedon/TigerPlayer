@@ -5,7 +5,7 @@ import androidx.lifecycle.viewModelScope
 import com.tigerplayer.data.local.dao.ArtistStats
 import com.tigerplayer.data.local.dao.SonicFootprintStats
 import com.tigerplayer.data.repository.HistoryRepository
-import com.tigerplayer.data.repository.LastFmRepository
+import com.tigerplayer.engine.MetadataEngine
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlinx.coroutines.async
@@ -44,7 +44,7 @@ data class SonicFootprintUiState(
 @HiltViewModel
 class SonicFootprintViewModel @Inject constructor(
     private val historyRepository: HistoryRepository,
-    private val lastFmRepository: LastFmRepository
+    private val metadataEngine: MetadataEngine
 ) : ViewModel() {
 
     private val _timeRange = MutableStateFlow(FootprintTimeRange.LIFETIME)
@@ -173,8 +173,8 @@ class SonicFootprintViewModel @Inject constructor(
         val key = artistName.trim().lowercase()
         artistGenreCache[key]?.let { return it }
 
-        val genres = lastFmRepository
-            .fetchArtistProfile(artistName)
+        val genres = metadataEngine
+            .getArtistDetails(artistName)
             ?.genres
             .orEmpty()
             .asSequence()

@@ -500,6 +500,8 @@ class MediaDataRepository @Inject constructor(
         return try {
             val rowsDeleted = tigerDao.deletePlaylist(playlistId)
             rowsDeleted > 0
+        } catch (ce: CancellationException) {
+            throw ce
         } catch (e: Exception) {
             Log.e("MediaRepo", "Failed to destroy the grimoire: ${e.message}")
             false
@@ -510,6 +512,8 @@ class MediaDataRepository @Inject constructor(
         return try {
             val rowsUpdated = tigerDao.renamePlaylist(playlistId, newName)
             rowsUpdated > 0
+        } catch (ce: CancellationException) {
+            throw ce
         } catch (e: Exception) {
             Log.e("MediaRepo", "Failed to rename the grimoire: ${e.message}")
             false
@@ -526,6 +530,8 @@ class MediaDataRepository @Inject constructor(
                 )
             }
             true
+        } catch (ce: CancellationException) {
+            throw ce
         } catch (e: Exception) {
             Log.e("MediaRepo", "Failed to reorder the grimoire tracks: ${e.message}")
             false
@@ -536,6 +542,8 @@ class MediaDataRepository @Inject constructor(
         return try {
             val rowsUpdated = tigerDao.updatePlaylistArtwork(playlistId, artworkUri)
             rowsUpdated > 0
+        } catch (ce: CancellationException) {
+            throw ce
         } catch (e: Exception) {
             Log.e("MediaRepo", "Failed to bind new sigil to grimoire: ${e.message}")
             false
@@ -545,6 +553,8 @@ class MediaDataRepository @Inject constructor(
     suspend fun removeTrackFromPlaylist(playlistId: Long, trackId: String): Boolean {
         return try {
             tigerDao.removeTrackFromPlaylist(playlistId, trackId) > 0
+        } catch (ce: CancellationException) {
+            throw ce
         } catch (e: Exception) {
             Log.e("MediaRepo", "Failed to banish track from grimoire: ${e.message}")
             false
@@ -562,6 +572,8 @@ class MediaDataRepository @Inject constructor(
             }
             tigerDao.insertPlaylistTrackCrossRefs(crossRefs)
             true
+        } catch (ce: CancellationException) {
+            throw ce
         } catch (e: Exception) {
             Log.e("MediaRepo", "Failed to batch import chants: ${e.message}")
             false
