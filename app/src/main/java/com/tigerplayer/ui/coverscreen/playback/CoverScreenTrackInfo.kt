@@ -51,14 +51,17 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.FavoriteBorder
+import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Speed
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
@@ -221,6 +224,9 @@ internal fun CoverScreenMediaCycleViewport(
     onDoubleTapAlbumArt: () -> Unit = {},
     onDoubleTapLyrics: () -> Unit = {},
     onSeek: ((Long) -> Unit)? = null,
+    manualOffsetMs: Long = 0L,
+    onOffsetAdjust: ((Long) -> Unit)? = null,
+    onOffsetReset: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     var totalDragX by remember { mutableFloatStateOf(0f) }
@@ -393,7 +399,11 @@ internal fun CoverScreenMediaCycleViewport(
                             inactiveFontSize = if (isLarge) 18.sp else 16.sp,
                             plainLyricsFontSize = if (isLarge) 20.sp else 18.sp,
                             lineVerticalPadding = if (isLarge) 10.dp else 8.dp,
-                            onLineClick = onSeek
+                            manualOffsetMs = manualOffsetMs,
+                            showOffsetControls = onOffsetAdjust != null,
+                            onLineClick = onSeek,
+                            onOffsetAdjust = onOffsetAdjust,
+                            onOffsetReset = onOffsetReset
                         )
                     }
                 }
@@ -432,6 +442,9 @@ internal fun CoverScreenTrackDashboard(
     onCancelSleepTimer: (() -> Unit)? = null,
     onMediaCyclePositioned: (Rect) -> Unit = {},
     onSeek: ((Long) -> Unit)? = null,
+    manualOffsetMs: Long = 0L,
+    onOffsetAdjust: ((Long) -> Unit)? = null,
+    onOffsetReset: (() -> Unit)? = null,
     screenHeightDp: Dp = LocalConfiguration.current.screenHeightDp.dp
 ) {
     val context = LocalContext.current
@@ -464,6 +477,7 @@ internal fun CoverScreenTrackDashboard(
     var showSleepTimerSheet by remember { mutableStateOf(false) }
     var showPlaylistSelector by remember { mutableStateOf(false) }
     var showTagEditor by remember { mutableStateOf(false) }
+    var showTechSpecsDialog by remember { mutableStateOf(false) }
 
     val effectiveToggleLike: () -> Unit = onToggleLike ?: onDoubleTapAlbumArt
 
@@ -486,7 +500,50 @@ internal fun CoverScreenTrackDashboard(
             onOpenQueue = onOpenQueue,
             onOpenPlaybackSpeed = { showPlaybackRateDialog = true },
             onOpenSleepTimer = { showSleepTimerSheet = true },
-            onOpenPlaybackSettings = onOpenPlaybackSettings
+            onOpenPlaybackSettings = onOpenPlaybackSettings,
+            onOpenTechSpecs = { showTechSpecsDialog = true }
+        )
+    }
+
+    if (showTechSpecsDialog && track != null) {
+        AlertDialog(
+            onDismissRequest = { showTechSpecsDialog = false },
+            modifier = Modifier.testTag(CoverScreenTestTags.TRACK_TECH_SPECS_DIALOG),
+            containerColor = MaterialTheme.colorScheme.surface,
+            title = {
+                Text(
+                    text = "TECHNICAL SPECIFICATIONS",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    fontWeight = FontWeight.Black
+                )
+            },
+            text = {
+                val labelColor = MaterialTheme.colorScheme.onSurfaceVariant
+                val valueColor = MaterialTheme.colorScheme.onSurface
+                Column(
+                    modifier = Modifier.verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    @Composable
+                    fun SpecRow(label: String, value: String) {
+                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text(label.uppercase(), style = MaterialTheme.typography.labelSmall, color = labelColor, fontWeight = FontWeight.Bold)
+                            Text(value, style = MaterialTheme.typography.bodySmall, color = valueColor)
+                        }
+                    }
+                    SpecRow("Path", track.path ?: "Stream / Unknown")
+                    SpecRow("Sample Rate", if (track.sampleRate > 0) "${track.sampleRate} Hz" else "Unknown")
+                    SpecRow("Bitrate", if (track.bitrate > 0) "${track.bitrate / 1000} kbps" else "Unknown")
+                    SpecRow("Format", track.mimeType.ifBlank { "Unknown" })
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showTechSpecsDialog = false }) {
+                    Text("CLOSE", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+                }
+            },
+            shape = RoundedCornerShape(20.dp)
         )
     }
 
@@ -553,6 +610,9 @@ internal fun CoverScreenTrackDashboard(
                 onDoubleTapAlbumArt = effectiveToggleLike,
                 onDoubleTapLyrics = effectiveToggleLike,
                 onSeek = onSeek,
+                manualOffsetMs = manualOffsetMs,
+                onOffsetAdjust = onOffsetAdjust,
+                onOffsetReset = onOffsetReset,
                 modifier = Modifier.onGloballyPositioned {
                     onMediaCyclePositioned(it.boundsInRoot())
                 }
@@ -741,7 +801,8 @@ internal fun CoverScreenPlayerOptionsSheet(
     onOpenQueue: () -> Unit,
     onOpenPlaybackSpeed: () -> Unit,
     onOpenSleepTimer: () -> Unit,
-    onOpenPlaybackSettings: () -> Unit
+    onOpenPlaybackSettings: () -> Unit,
+    onOpenTechSpecs: (() -> Unit)? = null
 ) {
     val isLiked = track.isLiked
     val speedBadge = remember(playbackSpeed) { formatPlaybackSpeedBadge(playbackSpeed) }
@@ -992,6 +1053,20 @@ internal fun CoverScreenPlayerOptionsSheet(
                             onOpenSleepTimer()
                         }
                     )
+
+                    if (onOpenTechSpecs != null) {
+                        GlassOptionRow(
+                            icon = Icons.Rounded.Info,
+                            label = "Technical Specs",
+                            accentColor = TigerCyberCyan,
+                            badgeText = if (track.bitrate > 0) "${track.bitrate / 1000}k" else null,
+                            testTag = "cover_track_menu_tech_specs",
+                            onClick = {
+                                onDismiss()
+                                onOpenTechSpecs()
+                            }
+                        )
+                    }
 
                     GlassOptionRow(
                         icon = Icons.Rounded.Settings,

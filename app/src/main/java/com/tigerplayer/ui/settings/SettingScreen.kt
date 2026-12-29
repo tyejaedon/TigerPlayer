@@ -104,6 +104,7 @@ import com.tigerplayer.data.backup.RestoreStrategy
 import com.tigerplayer.data.local.AudioReactiveHapticsProfile
 import com.tigerplayer.data.local.CrossfeedPreset
 import com.tigerplayer.data.local.DefaultPlayerView
+import com.tigerplayer.data.local.ReplayGainMode
 import com.tigerplayer.data.local.SkipShortAudio
 import com.tigerplayer.data.local.ThemeMode
 import com.tigerplayer.data.local.TigerAccentStyle
@@ -163,6 +164,9 @@ fun SettingsScreen(
 
     var crossfadeSlider by remember(settings.crossfadeDurationSec) {
         mutableFloatStateOf(settings.crossfadeDurationSec.toFloat())
+    }
+    var replayGainPreampSlider by remember(settings.replayGainPreampDb) {
+        mutableFloatStateOf(settings.replayGainPreampDb)
     }
 
     Scaffold(
@@ -419,6 +423,71 @@ fun SettingsScreen(
                     leadingContent = { Icon(Icons.Rounded.Memory, null, tint = accent) },
                     trailingContent = {
                         Switch(checked = settings.gaplessPlayback, onCheckedChange = viewModel::setGaplessPlayback)
+                    },
+                    colors = ListItemDefaults.colors(containerColor = Color.Transparent)
+                )
+
+                HorizontalDivider(Modifier.padding(horizontal = 16.dp), thickness = 0.5.dp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f))
+
+                // ReplayGain Controls (mode, preamp trim, clipping guard)
+                Column(modifier = Modifier.padding(16.dp)) {
+                    Text("REPLAYGAIN", fontWeight = FontWeight.Bold)
+                    Text(
+                        text = "Normalize loudness across tracks & albums",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState())
+                            .padding(top = 8.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        ReplayGainMode.entries.forEach { mode ->
+                            FilterChip(
+                                selected = settings.replayGainMode == mode,
+                                onClick = { viewModel.setReplayGainMode(mode) },
+                                label = { Text(mode.name, fontWeight = FontWeight.Bold) },
+                                colors = FilterChipDefaults.filterChipColors(
+                                    selectedContainerColor = accent.copy(alpha = 0.2f),
+                                    selectedLabelColor = accent
+                                )
+                            )
+                        }
+                    }
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(top = 12.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text("Preamp Trim", fontWeight = FontWeight.SemiBold)
+                        Text(
+                            text = String.format(java.util.Locale.US, "%+.1f dB", replayGainPreampSlider),
+                            color = accent,
+                            fontWeight = FontWeight.Black
+                        )
+                    }
+                    Slider(
+                        value = replayGainPreampSlider,
+                        onValueChange = { replayGainPreampSlider = it },
+                        onValueChangeFinished = { viewModel.setReplayGainPreampDb(replayGainPreampSlider) },
+                        valueRange = -15f..15f,
+                        modifier = Modifier.padding(top = 4.dp)
+                    )
+                }
+
+                ListItem(
+                    headlineContent = { Text("PREVENT CLIPPING", fontWeight = FontWeight.Bold) },
+                    supportingContent = { Text("Cap ReplayGain boost using peak metadata") },
+                    leadingContent = { Icon(Icons.Rounded.GraphicEq, null, tint = accent) },
+                    trailingContent = {
+                        Switch(
+                            checked = settings.replayGainPreventClipping,
+                            onCheckedChange = viewModel::setReplayGainPreventClipping
+                        )
                     },
                     colors = ListItemDefaults.colors(containerColor = Color.Transparent)
                 )
@@ -823,6 +892,7 @@ private fun MusicFoldersSection(viewModel: SettingsViewModel, accent: Color) {
 private fun ConnectedAccountsSection(viewModel: SettingsViewModel, accent: Color) {
     val accounts by viewModel.connectedAccountsState.collectAsStateWithLifecycle()
     val settings by viewModel.settingsState.collectAsStateWithLifecycle()
+    val lastfmAuthError by viewModel.lastfmAuthError.collectAsStateWithLifecycle()
     var pendingLogout by remember { mutableStateOf<String?>(null) }
 
     MatrixSection(title = "Connected Accounts", icon = Icons.Rounded.AccountCircle, accent = accent) {
@@ -921,7 +991,45 @@ private fun ConnectedAccountsSection(viewModel: SettingsViewModel, accent: Color
             colors = ListItemDefaults.colors(containerColor = Color.Transparent)
         )
 
+        if (!lastfmAuthError.isNullOrBlank()) {
+            androidx.compose.material3.Surface(
+                color = MaterialTheme.colorScheme.errorContainer,
+                shape = RoundedCornerShape(12.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 8.dp)
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Text(
+                        text = lastfmAuthError.orEmpty(),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onErrorContainer,
+                        modifier = Modifier.weight(1f)
+                    )
+                    TextButton(onClick = viewModel::dismissLastfmAuthError) {
+                        Text("DISMISS", fontWeight = FontWeight.Bold)
+                    }
+                }
+            }
+        }
+
         if (accounts.isLastfmConnected) {
+            if (accounts.pendingScrobbleCount > 0) {
+                ListItem(
+                    headlineContent = { Text("PENDING SCROBBLES", fontWeight = FontWeight.Bold) },
+                    supportingContent = { Text("${accounts.pendingScrobbleCount} queued for upload") },
+                    trailingContent = {
+                        OutlinedButton(onClick = viewModel::flushPendingScrobbles) {
+                            Text("FLUSH", fontWeight = FontWeight.Bold)
+                        }
+                    },
+                    colors = ListItemDefaults.colors(containerColor = Color.Transparent)
+                )
+            }
             HorizontalDivider(Modifier.padding(horizontal = 16.dp), thickness = 0.5.dp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f))
             ScrobbleSwitchItem(
                 title = "SCROBBLE PLAYS",

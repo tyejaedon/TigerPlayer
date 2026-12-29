@@ -35,6 +35,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.rounded.Add
@@ -65,6 +66,7 @@ import androidx.compose.material.icons.rounded.ViewCarousel
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.HorizontalDivider
@@ -72,6 +74,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Surface
@@ -86,6 +89,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -103,6 +107,7 @@ import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -113,9 +118,12 @@ import com.tigerplayer.data.backup.RestoreStrategy
 import com.tigerplayer.data.local.AudioReactiveHapticsProfile
 import com.tigerplayer.data.local.CrossfeedPreset
 import com.tigerplayer.data.local.DefaultPlayerView
+import com.tigerplayer.data.local.ReplayGainMode
 import com.tigerplayer.data.local.SkipShortAudio
 import com.tigerplayer.data.local.ThemeMode
 import com.tigerplayer.data.local.TigerAccentStyle
+import com.tigerplayer.engine.CleartextNotAcknowledgedException
+import kotlinx.coroutines.launch
 import com.tigerplayer.service.HapticsDebugEvent
 import com.tigerplayer.service.HapticsDebugState
 import com.tigerplayer.ui.settings.BackupUiEvent
@@ -146,6 +154,7 @@ fun CoverScreenSettingsView(
     val rescanState by viewModel.libraryRescanState.collectAsStateWithLifecycle()
     val connectedAccounts by viewModel.connectedAccountsState.collectAsStateWithLifecycle()
     val spotifyAuthError by viewModel.spotifyAuthError.collectAsStateWithLifecycle()
+    val lastfmAuthError by viewModel.lastfmAuthError.collectAsStateWithLifecycle()
     val musicFolders by viewModel.musicFolders.collectAsStateWithLifecycle()
     val hapticsDebug by viewModel.hapticsDebugState.collectAsStateWithLifecycle()
     val backupEvent by viewModel.backupEvent.collectAsStateWithLifecycle()
@@ -153,11 +162,13 @@ fun CoverScreenSettingsView(
     val storageEventMessage by viewModel.storageEventMessage.collectAsStateWithLifecycle()
 
     var pendingLogout by remember { mutableStateOf<String?>(null) }
+    var showNavidromeLoginDialog by remember { mutableStateOf(false) }
     var restoreStrategy by remember { mutableStateOf(RestoreStrategy.MERGE) }
     var showPurgeAllDialog by remember { mutableStateOf(false) }
 
     BackHandler(enabled = true) {
         when {
+            showNavidromeLoginDialog -> showNavidromeLoginDialog = false
             pendingLogout != null -> pendingLogout = null
             showPurgeAllDialog -> showPurgeAllDialog = false
             else -> onClose()
@@ -265,6 +276,20 @@ fun CoverScreenSettingsView(
         )
     }
 
+    if (showNavidromeLoginDialog) {
+        CoverNavidromeLoginDialog(
+            onConnect = { url, user, pass, allowCleartext ->
+                viewModel.connectToNavidrome(url, user, pass, allowCleartext)
+            },
+            onDismiss = { showNavidromeLoginDialog = false },
+            onConnected = {
+                showNavidromeLoginDialog = false
+                Toast.makeText(context, "Connected to Navidrome", Toast.LENGTH_SHORT).show()
+            },
+            accent = accentColor(settingsState.accentStyle)
+        )
+    }
+
     val serviceToLogOut = pendingLogout
     if (serviceToLogOut != null) {
         AlertDialog(
@@ -323,6 +348,9 @@ fun CoverScreenSettingsView(
     val accent = accentColor(settingsState.accentStyle)
     var crossfadeSlider by remember(settingsState.crossfadeDurationSec) {
         mutableFloatStateOf(settingsState.crossfadeDurationSec.toFloat())
+    }
+    var replayGainPreampSlider by remember(settingsState.replayGainPreampDb) {
+        mutableFloatStateOf(settingsState.replayGainPreampDb)
     }
 
     Box(
@@ -810,6 +838,89 @@ fun CoverScreenSettingsView(
                             checked = settingsState.infinitePlayEnabled,
                             onCheckedChange = { viewModel.setInfinitePlayEnabled(it) },
                             accent = accent
+                        )
+
+                        HorizontalDivider(
+                            modifier = Modifier.padding(horizontal = 14.dp),
+                            thickness = 0.5.dp,
+                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f)
+                        )
+
+                        // ReplayGain Controls (mode, preamp trim, clipping guard)
+                        Column(modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)) {
+                            Text(
+                                text = "REPLAYGAIN",
+                                style = MaterialTheme.typography.bodyMedium,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Text(
+                                text = "Normalize loudness across tracks & albums",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .horizontalScroll(rememberScrollState())
+                                    .padding(top = 8.dp),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                ReplayGainMode.entries.forEach { mode ->
+                                    FilterChip(
+                                        selected = settingsState.replayGainMode == mode,
+                                        onClick = { viewModel.setReplayGainMode(mode) },
+                                        label = { Text(mode.name, fontSize = 11.sp, fontWeight = FontWeight.Bold) },
+                                        modifier = Modifier.testTag(CoverScreenTestTags.settingsReplayGainMode(mode.name)),
+                                        colors = FilterChipDefaults.filterChipColors(
+                                            selectedContainerColor = accent.copy(alpha = 0.2f),
+                                            selectedLabelColor = accent
+                                        )
+                                    )
+                                }
+                            }
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(top = 10.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = "Preamp Trim",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                                Text(
+                                    text = String.format(java.util.Locale.US, "%+.1f dB", replayGainPreampSlider),
+                                    color = accent,
+                                    fontWeight = FontWeight.Black,
+                                    fontSize = 12.sp
+                                )
+                            }
+                            Slider(
+                                value = replayGainPreampSlider,
+                                onValueChange = { replayGainPreampSlider = it },
+                                onValueChangeFinished = {
+                                    viewModel.setReplayGainPreampDb(replayGainPreampSlider)
+                                },
+                                valueRange = -15f..15f,
+                                colors = SliderDefaults.colors(
+                                    thumbColor = accent,
+                                    activeTrackColor = accent,
+                                    inactiveTrackColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.15f)
+                                ),
+                                modifier = Modifier.testTag(CoverScreenTestTags.SETTINGS_REPLAYGAIN_PREAMP)
+                            )
+                        }
+
+                        CoverSettingsSwitchRow(
+                            headline = "Prevent Clipping",
+                            supporting = "Cap ReplayGain boost using peak metadata",
+                            icon = Icons.Rounded.GraphicEq,
+                            checked = settingsState.replayGainPreventClipping,
+                            onCheckedChange = viewModel::setReplayGainPreventClipping,
+                            accent = accent,
+                            modifier = Modifier.testTag(CoverScreenTestTags.SETTINGS_REPLAYGAIN_PREVENT_CLIPPING)
                         )
 
                         // Equalizer / AutoEQ Entry Point (parity with SettingScreen)
@@ -1437,6 +1548,24 @@ fun CoverScreenSettingsView(
                                 ) {
                                     Text("Disconnect", fontSize = 11.sp, fontWeight = FontWeight.Bold)
                                 }
+                            } else {
+                                Button(
+                                    onClick = {
+                                        view.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+                                        showNavidromeLoginDialog = true
+                                    },
+                                    modifier = Modifier
+                                        .defaultMinSize(minHeight = 48.dp)
+                                        .minimumInteractiveComponentSize()
+                                        .testTag(CoverScreenTestTags.SETTINGS_NAVIDROME_CONNECT),
+                                    colors = ButtonDefaults.buttonColors(
+                                        containerColor = accent,
+                                        contentColor = Color.Black
+                                    ),
+                                    shape = RoundedCornerShape(8.dp)
+                                ) {
+                                    Text("Connect", fontSize = 11.sp, fontWeight = FontWeight.Black)
+                                }
                             }
                         }
 
@@ -1516,7 +1645,59 @@ fun CoverScreenSettingsView(
                             }
                         }
 
+                        if (!lastfmAuthError.isNullOrBlank()) {
+                            Surface(
+                                color = MaterialTheme.colorScheme.errorContainer,
+                                shape = RoundedCornerShape(10.dp),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 14.dp, vertical = 6.dp)
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.SpaceBetween
+                                ) {
+                                    Text(
+                                        text = lastfmAuthError.orEmpty(),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onErrorContainer,
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                    TextButton(
+                                        onClick = viewModel::dismissLastfmAuthError,
+                                        modifier = Modifier.testTag(CoverScreenTestTags.SETTINGS_LASTFM_ERROR_DISMISS)
+                                    ) {
+                                        Text("Dismiss", fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                    }
+                                }
+                            }
+                        }
+
                         if (connectedAccounts.isLastfmConnected) {
+                            if (connectedAccounts.pendingScrobbleCount > 0) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 14.dp, vertical = 4.dp),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(
+                                        text = "${connectedAccounts.pendingScrobbleCount} queued scrobble(s)",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                    OutlinedButton(
+                                        onClick = viewModel::flushPendingScrobbles,
+                                        modifier = Modifier
+                                            .defaultMinSize(minHeight = 48.dp)
+                                            .testTag(CoverScreenTestTags.SETTINGS_LASTFM_FLUSH)
+                                    ) {
+                                        Text("Flush", fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                    }
+                                }
+                            }
                             HorizontalDivider(
                                 modifier = Modifier.padding(horizontal = 14.dp),
                                 thickness = 0.5.dp,
@@ -2227,4 +2408,133 @@ private fun accentColor(accentStyle: TigerAccentStyle): Color {
         TigerAccentStyle.TOXIC_LIME -> TigerToxicLime
         TigerAccentStyle.SPECTRAL_VIOLET -> TigerSpectralViolet
     }
+}
+
+@Composable
+private fun CoverNavidromeLoginDialog(
+    onConnect: suspend (url: String, user: String, pass: String, allowCleartext: Boolean) -> Result<Unit>,
+    onDismiss: () -> Unit,
+    onConnected: () -> Unit,
+    accent: Color
+) {
+    var serverUrl by remember { mutableStateOf("") }
+    var username by remember { mutableStateOf("") }
+    var password by remember { mutableStateOf("") }
+    var isLoading by remember { mutableStateOf(false) }
+    var errorMessage by remember { mutableStateOf<String?>(null) }
+    var pendingCleartextUrl by remember { mutableStateOf<String?>(null) }
+    val scope = rememberCoroutineScope()
+
+    fun attemptConnect(allowCleartext: Boolean) {
+        isLoading = true
+        errorMessage = null
+        scope.launch {
+            onConnect(serverUrl.trim(), username.trim(), password, allowCleartext)
+                .onSuccess { onConnected() }
+                .onFailure { error ->
+                    if (error is CleartextNotAcknowledgedException) {
+                        pendingCleartextUrl = error.url
+                    } else {
+                        errorMessage = error.message ?: "Authentication failed"
+                    }
+                }
+            isLoading = false
+        }
+    }
+
+    if (pendingCleartextUrl != null) {
+        AlertDialog(
+            onDismissRequest = { pendingCleartextUrl = null },
+            title = { Text("Unencrypted HTTP?") },
+            text = {
+                Text(
+                    "Connect to ${pendingCleartextUrl.orEmpty()} without TLS? Credentials may be visible on untrusted networks.",
+                    style = MaterialTheme.typography.bodySmall
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    pendingCleartextUrl = null
+                    attemptConnect(allowCleartext = true)
+                }) {
+                    Text("ALLOW HTTP", fontWeight = FontWeight.Bold)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { pendingCleartextUrl = null }) {
+                    Text("CANCEL")
+                }
+            }
+        )
+    }
+
+    AlertDialog(
+        onDismissRequest = { if (!isLoading) onDismiss() },
+        modifier = Modifier.testTag(CoverScreenTestTags.SETTINGS_NAVIDROME_DIALOG),
+        title = {
+            Text(
+                text = "Connect Navidrome",
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold
+            )
+        },
+        text = {
+            Column(
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                OutlinedTextField(
+                    value = serverUrl,
+                    onValueChange = { serverUrl = it },
+                    label = { Text("Server URL") },
+                    placeholder = { Text("https://music.example.com") },
+                    singleLine = true,
+                    enabled = !isLoading,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                OutlinedTextField(
+                    value = username,
+                    onValueChange = { username = it },
+                    label = { Text("Username") },
+                    singleLine = true,
+                    enabled = !isLoading,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                OutlinedTextField(
+                    value = password,
+                    onValueChange = { password = it },
+                    label = { Text("Password") },
+                    singleLine = true,
+                    enabled = !isLoading,
+                    visualTransformation = PasswordVisualTransformation(),
+                    modifier = Modifier.fillMaxWidth()
+                )
+                if (!errorMessage.isNullOrBlank()) {
+                    Text(
+                        text = errorMessage.orEmpty(),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = { attemptConnect(allowCleartext = false) },
+                enabled = !isLoading && serverUrl.isNotBlank() && username.isNotBlank() && password.isNotBlank(),
+                colors = ButtonDefaults.buttonColors(containerColor = accent, contentColor = Color.Black)
+            ) {
+                if (isLoading) {
+                    CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp, color = Color.Black)
+                } else {
+                    Text("CONNECT", fontWeight = FontWeight.Black)
+                }
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss, enabled = !isLoading) {
+                Text("CANCEL")
+            }
+        }
+    )
 }
