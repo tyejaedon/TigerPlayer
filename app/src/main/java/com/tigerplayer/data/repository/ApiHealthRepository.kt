@@ -5,28 +5,60 @@ import com.tigerplayer.data.local.NavidromePrefs
 import com.tigerplayer.data.model.ApiEndpointStatus
 import com.tigerplayer.data.model.ApiHealthState
 import com.tigerplayer.data.model.isConfiguredBuildKey
+import java.net.UnknownServiceException
+import java.util.concurrent.TimeUnit
+import javax.inject.Inject
+import javax.inject.Singleton
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.withContext
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.OkHttpClient
 import okhttp3.Request
-import java.util.concurrent.TimeUnit
-import javax.inject.Inject
-import javax.inject.Singleton
+
+internal data class ApiKeysConfig(
+    val spotifyKeyOk: Boolean,
+    val lastfmKeyOk: Boolean,
+    val lastfmSecretOk: Boolean,
+    val youtubeKeyOk: Boolean
+) {
+    val lastfmConfigured: Boolean get() = lastfmKeyOk && lastfmSecretOk
+    val lastfmPartial: Boolean get() = lastfmKeyOk && !lastfmSecretOk
+}
+
+private fun defaultApiKeysConfig(): ApiKeysConfig = ApiKeysConfig(
+    spotifyKeyOk = isConfiguredBuildKey(BuildConfig.SPOTIFY_CLIENT_ID),
+    lastfmKeyOk = isConfiguredBuildKey(BuildConfig.LASTFM_API_KEY),
+    lastfmSecretOk = isConfiguredBuildKey(BuildConfig.LASTFM_API_SECRET),
+    youtubeKeyOk = isConfiguredBuildKey(BuildConfig.YOUTUBE_API_KEY)
+)
 
 /**
  * Probes configuration and network reachability for TigerPlayer's integrated APIs.
  * Never logs, stores, or returns secret keys, tokens, or credentials.
  */
 @Singleton
-class ApiHealthRepository @Inject constructor(
+class ApiHealthRepository internal constructor(
     baseClient: OkHttpClient,
     private val spotifyAuthManager: SpotifyAuthManager,
-    private val navidromePrefs: NavidromePrefs
+    private val navidromePrefs: NavidromePrefs,
+    private val apiConfigProvider: () -> ApiKeysConfig
 ) {
+    @Inject
+    constructor(
+        baseClient: OkHttpClient,
+        spotifyAuthManager: SpotifyAuthManager,
+        navidromePrefs: NavidromePrefs
+    ) : this(
+        baseClient = baseClient,
+        spotifyAuthManager = spotifyAuthManager,
+        navidromePrefs = navidromePrefs,
+        apiConfigProvider = ::defaultApiKeysConfig
+    )
+
     private val probeClient: OkHttpClient = baseClient.newBuilder()
         .connectTimeout(4, TimeUnit.SECONDS)
         .readTimeout(4, TimeUnit.SECONDS)
@@ -35,11 +67,14 @@ class ApiHealthRepository @Inject constructor(
         .build()
 
     fun buildInitialStatuses(): List<ApiEndpointStatus> {
-        val spotifyKeyOk = isConfiguredBuildKey(BuildConfig.SPOTIFY_CLIENT_ID)
-        val lastfmKeyOk = isConfiguredBuildKey(BuildConfig.LASTFM_API_KEY)
-        val lastfmSecretOk = isConfiguredBuildKey(BuildConfig.LASTFM_API_SECRET)
-        val youtubeKeyOk = isConfiguredBuildKey(BuildConfig.YOUTUBE_API_KEY)
         val navidromeUrl = navidromePrefs.serverUrlSnapshot().orEmpty().trim()
+        return buildInitialStatuses(navidromeUrl, apiConfigProvider())
+    }
+
+    private fun buildInitialStatuses(
+        navidromeUrl: String,
+        config: ApiKeysConfig
+    ): List<ApiEndpointStatus> {
         val navidromeConfigured = navidromeUrl.isNotEmpty()
 
         return listOf(
@@ -49,10 +84,11 @@ class ApiHealthRepository @Inject constructor(
                 category = "Streaming",
                 endpointHost = "api.spotify.com",
                 keyRequired = true,
-                isConfigured = spotifyKeyOk,
-                detail = when {
-                    !spotifyKeyOk -> "Client ID missing"
-                    else -> "Key configured • Tap check to verify"
+                isConfigured = config.spotifyKeyOk,
+                detail = if (config.spotifyKeyOk) {
+                    "Key configured • Tap check to verify"
+                } else {
+                    "Client ID missing"
                 }
             ),
             ApiEndpointStatus(
@@ -61,10 +97,10 @@ class ApiHealthRepository @Inject constructor(
                 category = "Scrobbling & Bio",
                 endpointHost = "ws.audioscrobbler.com",
                 keyRequired = true,
-                isConfigured = lastfmKeyOk && lastfmSecretOk,
+                isConfigured = config.lastfmConfigured,
                 detail = when {
-                    lastfmKeyOk && lastfmSecretOk -> "Key & secret configured"
-                    lastfmKeyOk -> "API key set • Secret missing"
+                    config.lastfmConfigured -> "Key & secret configured"
+                    config.lastfmPartial -> "API key set • Secret missing"
                     else -> "API key missing"
                 }
             ),
@@ -74,8 +110,8 @@ class ApiHealthRepository @Inject constructor(
                 category = "Music Video",
                 endpointHost = "www.googleapis.com",
                 keyRequired = true,
-                isConfigured = youtubeKeyOk,
-                detail = if (youtubeKeyOk) "API key configured" else "API key missing"
+                isConfigured = config.youtubeKeyOk,
+                detail = if (config.youtubeKeyOk) "API key configured" else "API key missing"
             ),
             ApiEndpointStatus(
                 id = "navidrome",
@@ -126,11 +162,14 @@ class ApiHealthRepository @Inject constructor(
     }
 
     suspend fun checkAllApis(): List<ApiEndpointStatus> = withContext(Dispatchers.IO) {
-        val initials = buildInitialStatuses()
+        val navidromeUrl = navidromePrefs.serverUrlSnapshot().orEmpty().trim()
+        val config = apiConfigProvider()
+        val initials = buildInitialStatuses(navidromeUrl, config)
         coroutineScope {
             initials.map { status ->
                 async {
-                    if (status.keyRequired && !status.isConfigured && status.id != "lastfm") {
+                    val isLastfmPartial = status.id == "lastfm" && config.lastfmPartial
+                    if (status.keyRequired && !status.isConfigured && !isLastfmPartial) {
                         return@async status.copy(healthState = ApiHealthState.UNCONFIGURED)
                     }
                     val probeUrl = when (status.id) {
@@ -138,8 +177,17 @@ class ApiHealthRepository @Inject constructor(
                         "lastfm" -> "https://ws.audioscrobbler.com/2.0/"
                         "youtube" -> "https://www.googleapis.com/"
                         "navidrome" -> {
-                            val base = navidromePrefs.serverUrlSnapshot()?.trim().orEmpty().trimEnd('/')
-                            if (base.isEmpty()) return@async status.copy(healthState = ApiHealthState.UNCONFIGURED)
+                            val base = navidromeUrl.trimEnd('/')
+                            if (base.isEmpty()) {
+                                return@async status.copy(healthState = ApiHealthState.UNCONFIGURED)
+                            }
+                            if (base.toHttpUrlOrNull() == null) {
+                                return@async status.copy(
+                                    healthState = ApiHealthState.DEGRADED,
+                                    latencyMs = null,
+                                    detail = "Invalid server URL (expected http:// or https://)"
+                                )
+                            }
                             "$base/rest/ping.view"
                         }
                         "lrclib" -> "https://lrclib.net/api/search?q=test"
@@ -149,9 +197,14 @@ class ApiHealthRepository @Inject constructor(
                         else -> return@async status
                     }
                     val spotifySignedIn = if (status.id == "spotify") {
-                        spotifyAuthManager.getValidToken().isNotEmpty()
+                        spotifyAuthManager.hasStoredSessionWithoutRefresh()
                     } else false
-                    probeEndpoint(status, probeUrl, spotifySignedIn)
+                    probeEndpoint(
+                        base = status,
+                        url = probeUrl,
+                        spotifySignedIn = spotifySignedIn,
+                        lastfmSecretMissing = isLastfmPartial
+                    )
                 }
             }.awaitAll()
         }
@@ -160,9 +213,11 @@ class ApiHealthRepository @Inject constructor(
     private fun probeEndpoint(
         base: ApiEndpointStatus,
         url: String,
-        spotifySignedIn: Boolean = false
+        spotifySignedIn: Boolean = false,
+        lastfmSecretMissing: Boolean = false
     ): ApiEndpointStatus {
         val startMs = System.currentTimeMillis()
+        val prefix = if (lastfmSecretMissing) "Secret missing • " else ""
         return try {
             val request = Request.Builder()
                 .url(url)
@@ -171,28 +226,40 @@ class ApiHealthRepository @Inject constructor(
                 .build()
             probeClient.newCall(request).execute().use { response ->
                 val elapsed = (System.currentTimeMillis() - startMs).coerceAtLeast(1L)
-                // Any HTTP response < 500 (including 400/401/403/405 for HEAD without auth) confirms host reachability.
-                val state = when {
-                    base.id == "lastfm" && !base.isConfigured -> ApiHealthState.DEGRADED
-                    response.code < 500 -> ApiHealthState.HEALTHY
-                    else -> ApiHealthState.DEGRADED
+                val code = response.code
+                val (httpState, label) = when (code) {
+                    in 200..399 -> ApiHealthState.HEALTHY to "HTTP $code • ${elapsed} ms"
+                    405 -> ApiHealthState.HEALTHY to "Reachable (HTTP 405) • ${elapsed} ms"
+                    401, 403 -> ApiHealthState.DEGRADED to "Auth rejected (HTTP $code) • ${elapsed} ms"
+                    404 -> ApiHealthState.DEGRADED to "Endpoint not found (HTTP 404) • ${elapsed} ms"
+                    in 500..599 -> ApiHealthState.DEGRADED to "Server error (HTTP $code) • ${elapsed} ms"
+                    else -> ApiHealthState.DEGRADED to "HTTP $code • ${elapsed} ms"
                 }
+                val finalState = if (lastfmSecretMissing) ApiHealthState.DEGRADED else httpState
                 val suffix = if (base.id == "spotify" && !spotifySignedIn) {
                     " • Sign in required"
                 } else ""
                 base.copy(
-                    healthState = state,
+                    healthState = finalState,
                     latencyMs = elapsed,
-                    detail = "HTTP ${response.code} • ${elapsed} ms$suffix"
+                    detail = "$prefix$label$suffix"
                 )
             }
         } catch (ce: CancellationException) {
             throw ce
         } catch (e: Exception) {
+            val reason = if (
+                e is UnknownServiceException &&
+                e.message?.contains("CLEARTEXT", ignoreCase = true) == true
+            ) {
+                "Blocked by cleartext (HTTP) policy"
+            } else {
+                e.javaClass.simpleName.ifBlank { "Network error" }
+            }
             base.copy(
                 healthState = ApiHealthState.UNREACHABLE,
                 latencyMs = null,
-                detail = e.javaClass.simpleName.ifBlank { "Network error" }
+                detail = "$prefix$reason"
             )
         }
     }

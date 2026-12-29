@@ -109,6 +109,15 @@ class SpotifyAuthManager @Inject constructor(
      */
     suspend fun getValidUserToken(): String = getValidToken()
 
+    /**
+     * Read-only session check for diagnostics and health probes.
+     * Never acquires the refresh mutex, issues network I/O, or mutates stored tokens.
+     */
+    suspend fun hasStoredSessionWithoutRefresh(): Boolean = withContext(ioDispatcher) {
+        hydrationReady.await()
+        (_token.value.isNotEmpty() && !isTokenExpired(tokenTimestamp)) || refreshToken.isNotEmpty()
+    }
+
      private suspend fun refreshAccessToken(): String {
          return try {
              val response = spotifyAuthApi.refreshToken(
