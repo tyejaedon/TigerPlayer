@@ -32,6 +32,7 @@ import kotlinx.coroutines.sync.withPermit
 
 internal const val ARTIST_PRESEED_CONCURRENCY = 3
 private val ARTIST_PRESEED_TIMEOUT = 5.seconds
+private val ARTIST_DETAILS_TIMEOUT = 8.seconds
 private val ARTIST_PRESEED_STAGGER = 150.milliseconds
 
 private const val TAG = "MetadataEngine"
@@ -215,6 +216,13 @@ class MetadataEngine @Inject constructor(
         mediaDataRepository.getArtistDetails(artistName).take(2).collect()
     }
 
+    /** Returns artist details backed by the Room SSOT cache, or null if unavailable within timeout. */
+    suspend fun getArtistDetails(artistName: String): ArtistDetails? {
+        return withTimeoutOrNull(ARTIST_DETAILS_TIMEOUT) {
+            mediaDataRepository.getArtistDetails(artistName).firstOrNull()
+        }
+    }
+
     /** Non-destructively refreshes artist profiles for the specified list of artist names. */
     @OptIn(FlowPreview::class)
     suspend fun forceRefreshArtistProfiles(artistNames: List<String>) {
@@ -303,6 +311,8 @@ class MetadataEngine @Inject constructor(
             mediaDataRepository.getHighResAlbumArt(title, artist, album).collect { url ->
                 if (highResUrl == null) highResUrl = url
             }
+        } catch (ce: CancellationException) {
+            throw ce
         } catch (e: Exception) {
             Log.e("MetadataEngine", "Artwork fetch failed: ${e.message}")
         }
