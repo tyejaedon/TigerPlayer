@@ -141,8 +141,8 @@
     <string name="storage_purge_all_disk">ALLE TEMP-ARCHIVE LÖSCHEN (%1$s)</string>
     <string name="storage_purge_all_with_est">ALLE TEMP-ARCHIVE LÖSCHEN (%1$s + ~%2$s gesch. DB)</string>
     <string name="storage_purge_dialog_title">TEMP-ARCHIVE LÖSCHEN?</string>
-    <string name="storage_purge_dialog_body">Dadurch werden %1$s Festplattencache durch Löschen von Covern, HTTP- &amp; Temp-Cache, externem Cache, heruntergeladenen Texten, Künstler-Metadaten und Wellenformen freigegeben.\n\nDeine Wiedergabelisten, dein Verlauf und deine Einstellungen werden NICHT gelöscht.</string>
-    <string name="storage_purge_dialog_body_with_est">Dadurch werden %1$s Festplattencache plus ~%2$s gesch. in der DB durch Löschen von Covern, HTTP- &amp; Temp-Cache, externem Cache, heruntergeladenen Texten, Künstler-Metadaten und Wellenformen freigegeben.\n\nDeine Wiedergabelisten, dein Verlauf und deine Einstellungen werden NICHT gelöscht.</string>
+    <string name="storage_purge_dialog_body">Dadurch werden %1$s Festplattencache durch Löschen von Covern, HTTP- &amp; Temp-Cache, externem Cache, heruntergeladenen Texten, Künstler-Metadaten und Wellenformen freigegeben.\n\nDeine Playlists, dein Verlauf und deine Einstellungen werden NICHT gelöscht.</string>
+    <string name="storage_purge_dialog_body_with_est">Dadurch werden %1$s Festplattencache plus ~%2$s gesch. in der DB durch Löschen von Covern, HTTP- &amp; Temp-Cache, externem Cache, heruntergeladenen Texten, Künstler-Metadaten und Wellenformen freigegeben.\n\nDeine Playlists, dein Verlauf und deine Einstellungen werden NICHT gelöscht.</string>
     <string name="storage_purge_dialog_confirm">ARCHIVE LÖSCHEN</string>
     <string name="storage_purge_dialog_cancel">ABBRECHEN</string>
     <string name="storage_subtitle_cached_files">%1$s • %2$d Cache-Dateien</string>
@@ -160,7 +160,6 @@
     <string name="storage_legend_files_prefs">Dateien &amp; Einst.</string>
     <string name="action_cancel">ABBRECHEN</string>
     <string name="action_close">Schließen</string>
-    <string name="action_done">Fertig</string>
 
     <!-- Settings & Cover Flow -->
     <string name="settings_album_cover_flow_title">Album Cover Flow</string>
@@ -168,6 +167,9 @@
 
     <!-- Equalizer & Spatial -->
     <string name="eq_peq_hub_title">PEQ-HUB</string>
+    <string name="eq_target_label">ZIEL: %1$s ➔</string>
+    <string name="eq_profile_label">PROFIL: %1$s</string>
+    <string name="eq_speaker_wired">LAUTSPRECHER / KABEL</string>
     <string name="eq_studio_title">STUDIO-EQUALIZER</string>
     <string name="eq_acoustic_space_title">AKUSTISCHER RAUM</string>
     <string name="eq_spatial_nexus_title">SPATIAL NEXUS</string>

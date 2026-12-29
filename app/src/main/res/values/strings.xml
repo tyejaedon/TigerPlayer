@@ -160,7 +160,6 @@
     <string name="storage_legend_files_prefs">Files &amp; Prefs</string>
     <string name="action_cancel">CANCEL</string>
     <string name="action_close">Close</string>
-    <string name="action_done">Done</string>
 
     <!-- Settings & Cover Flow -->
     <string name="settings_album_cover_flow_title">Album Cover Flow</string>
@@ -168,6 +167,9 @@
 
     <!-- Equalizer & Spatial -->
     <string name="eq_peq_hub_title">PEQ HUB</string>
+    <string name="eq_target_label">TARGET: %1$s ➔</string>
+    <string name="eq_profile_label">PROFILE: %1$s</string>
+    <string name="eq_speaker_wired">SPEAKER / WIRED</string>
     <string name="eq_studio_title">STUDIO EQUALIZER</string>
     <string name="eq_acoustic_space_title">ACOUSTIC SPACE</string>
     <string name="eq_spatial_nexus_title">SPATIAL NEXUS</string>

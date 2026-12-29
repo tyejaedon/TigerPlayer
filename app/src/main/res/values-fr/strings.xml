@@ -156,12 +156,11 @@
     <string name="storage_legend_artwork">Pochettes</string>
     <string name="storage_legend_temp_cache">Cache temp.</string>
     <string name="storage_legend_external">Externe</string>
-    <string name="storage_legend_database">Base BD</string>
+    <string name="storage_legend_database">Base de données</string>
     <string name="storage_legend_journal">Journal</string>
     <string name="storage_legend_files_prefs">Fichiers et préf.</string>
     <string name="action_cancel">ANNULER</string>
     <string name="action_close">Fermer</string>
-    <string name="action_done">Terminé</string>
 
     <!-- Settings & Cover Flow -->
     <string name="settings_album_cover_flow_title">Album Cover Flow</string>
@@ -169,6 +168,9 @@
 
     <!-- Equalizer & Spatial -->
     <string name="eq_peq_hub_title">PEQ HUB</string>
+    <string name="eq_target_label">CIBLE : %1$s ➔</string>
+    <string name="eq_profile_label">PROFIL : %1$s</string>
+    <string name="eq_speaker_wired">HAUT-PARLEUR / FILAIRE</string>
     <string name="eq_studio_title">ÉGALISEUR STUDIO</string>
     <string name="eq_acoustic_space_title">ESPACE ACOUSTIQUE</string>
     <string name="eq_spatial_nexus_title">NEXUS SPATIAL</string>
@@ -178,7 +180,7 @@
     <string name="eq_precision_tuning_title">RÉGLAGE DE PRÉCISION</string>
     <string name="eq_mode_bands_subtitle">MODE : %1$s • %2$d BANDES</string>
     <string name="eq_precision_faders_label">CURSEURS DE PRÉCISION (DÉFILEMENT)</string>
-    <string name="eq_reset_flat">Plat</string>
+    <string name="eq_reset_flat">Réinitialiser à plat</string>
     <string name="eq_flat">Plat</string>
     <string name="eq_flat_reset">Plat / Réinitialiser</string>
     <string name="eq_done_tuning">Terminé</string>

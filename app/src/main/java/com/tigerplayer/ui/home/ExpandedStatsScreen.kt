@@ -272,7 +272,11 @@ fun ExpandedStatsScreen(
                                     Text(text = "M", style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f), fontWeight = FontWeight.Black, modifier = Modifier.padding(bottom = 12.dp))
                                 }
                                 Text(
-                                    text = String.format("%.1f%% of lifetime listening", statsState.globalListeningSharePercent),
+                                    text = String.format(
+                                        androidx.compose.ui.platform.LocalConfiguration.current.locales[0],
+                                        "%.1f%% of lifetime listening",
+                                        statsState.globalListeningSharePercent
+                                    ),
                                     style = MaterialTheme.typography.labelLarge,
                                     color = AardBlue.copy(alpha = 0.9f),
                                     fontWeight = FontWeight.Bold,

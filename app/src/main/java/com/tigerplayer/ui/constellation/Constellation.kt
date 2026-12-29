@@ -848,7 +848,7 @@ private fun TrackReadingDetails(track: PositionedNode) {
 }
 
 private fun formatPercent(value: Float): String {
-    return "${String.format("%.1f", value)}%"
+    return "${String.format(java.util.Locale.US, "%.1f", value)}%"
 }
 
 @Composable

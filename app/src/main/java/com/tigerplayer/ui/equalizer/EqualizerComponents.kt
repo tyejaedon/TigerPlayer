@@ -426,7 +426,7 @@ fun AutoEqSelectorSheet(
                             text = "AutoEq Hub",
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.Bold,
-                            color = Color.White
+                            color = MaterialTheme.colorScheme.onSurface
                         )
                     }
                     IconButton(
@@ -438,7 +438,7 @@ fun AutoEqSelectorSheet(
                         Icon(
                             Icons.Default.Close,
                             contentDescription = "Close",
-                            tint = Color.White,
+                            tint = MaterialTheme.colorScheme.onSurface,
                             modifier = Modifier.size(20.dp)
                         )
                     }
@@ -471,7 +471,7 @@ fun AutoEqSelectorSheet(
                                 Text(
                                     text = activeAutoEqModel,
                                     style = MaterialTheme.typography.labelMedium,
-                                    color = Color.White,
+                                    color = MaterialTheme.colorScheme.onSurface,
                                     fontWeight = FontWeight.Bold,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
@@ -509,7 +509,7 @@ fun AutoEqSelectorSheet(
                     modifier = Modifier
                         .fillMaxWidth()
                         .glassEffect(RoundedCornerShape(10.dp))
-                        .border(1.dp, Color.White.copy(alpha = 0.08f), RoundedCornerShape(10.dp))
+                        .border(1.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f), RoundedCornerShape(10.dp))
                         .padding(3.dp),
                     horizontalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
@@ -531,7 +531,7 @@ fun AutoEqSelectorSheet(
                             Icon(
                                 imageVector = Icons.Default.Headphones,
                                 contentDescription = null,
-                                tint = if (activeTab == 0) TigerCyberCyan else Color.White.copy(alpha = 0.5f),
+                                tint = if (activeTab == 0) TigerCyberCyan else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f),
                                 modifier = Modifier.size(13.dp)
                             )
                             Spacer(modifier = Modifier.width(6.dp))
@@ -539,7 +539,7 @@ fun AutoEqSelectorSheet(
                                 text = "Catalog",
                                 style = MaterialTheme.typography.labelMedium,
                                 fontWeight = FontWeight.Bold,
-                                color = if (activeTab == 0) TigerCyberCyan else Color.White.copy(alpha = 0.65f),
+                                color = if (activeTab == 0) TigerCyberCyan else MaterialTheme.colorScheme.onSurfaceVariant,
                                 fontSize = 11.sp
                             )
                         }
@@ -563,7 +563,7 @@ fun AutoEqSelectorSheet(
                             Icon(
                                 imageVector = Icons.Default.ContentPaste,
                                 contentDescription = null,
-                                tint = if (activeTab == 1) TigerNeonOrange else Color.White.copy(alpha = 0.5f),
+                                tint = if (activeTab == 1) TigerNeonOrange else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f),
                                 modifier = Modifier.size(13.dp)
                             )
                             Spacer(modifier = Modifier.width(6.dp))
@@ -571,7 +571,7 @@ fun AutoEqSelectorSheet(
                                 text = "Import Text",
                                 style = MaterialTheme.typography.labelMedium,
                                 fontWeight = FontWeight.Bold,
-                                color = if (activeTab == 1) TigerNeonOrange else Color.White.copy(alpha = 0.65f),
+                                color = if (activeTab == 1) TigerNeonOrange else MaterialTheme.colorScheme.onSurfaceVariant,
                                 fontSize = 11.sp
                             )
                         }
@@ -610,7 +610,7 @@ fun AutoEqSelectorSheet(
                                     Text(
                                         text = connectedDeviceName,
                                         style = MaterialTheme.typography.labelMedium,
-                                        color = Color.White,
+                                        color = MaterialTheme.colorScheme.onSurface,
                                         fontWeight = FontWeight.Bold,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis
@@ -644,10 +644,10 @@ fun AutoEqSelectorSheet(
                         },
                         singleLine = true,
                         colors = OutlinedTextFieldDefaults.colors(
-                            focusedTextColor = Color.White,
-                            unfocusedTextColor = Color.White,
+                            focusedTextColor = MaterialTheme.colorScheme.onSurface,
+                            unfocusedTextColor = MaterialTheme.colorScheme.onSurface,
                             focusedBorderColor = TigerCyberCyan,
-                            unfocusedBorderColor = Color.White.copy(alpha = 0.2f)
+                            unfocusedBorderColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.2f)
                         )
                     )
 
@@ -662,7 +662,7 @@ fun AutoEqSelectorSheet(
                             Text(
                                 text = "No matches found.",
                                 style = MaterialTheme.typography.bodySmall,
-                                color = Color.White.copy(alpha = 0.5f)
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
                     } else {
@@ -692,7 +692,7 @@ fun AutoEqSelectorSheet(
                                                 text = item.modelName,
                                                 style = MaterialTheme.typography.bodyMedium,
                                                 fontWeight = FontWeight.Bold,
-                                                color = Color.White,
+                                                color = MaterialTheme.colorScheme.onSurface,
                                                 maxLines = 1,
                                                 overflow = TextOverflow.Ellipsis
                                             )
@@ -706,7 +706,7 @@ fun AutoEqSelectorSheet(
                                         Text(
                                             text = item.formFactor,
                                             style = MaterialTheme.typography.labelSmall,
-                                            color = Color.White.copy(alpha = 0.5f),
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                                             fontSize = 9.sp
                                         )
                                     }
@@ -724,10 +724,10 @@ fun AutoEqSelectorSheet(
                             modifier = Modifier.fillMaxWidth(),
                             singleLine = true,
                             colors = OutlinedTextFieldDefaults.colors(
-                                focusedTextColor = Color.White,
-                                unfocusedTextColor = Color.White,
+                                focusedTextColor = MaterialTheme.colorScheme.onSurface,
+                                unfocusedTextColor = MaterialTheme.colorScheme.onSurface,
                                 focusedBorderColor = TigerNeonOrange,
-                                unfocusedBorderColor = Color.White.copy(alpha = 0.2f)
+                                unfocusedBorderColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.2f)
                             )
                         )
 
@@ -747,10 +747,10 @@ fun AutoEqSelectorSheet(
                                 .fillMaxWidth()
                                 .weight(1f),
                             colors = OutlinedTextFieldDefaults.colors(
-                                focusedTextColor = Color.White,
-                                unfocusedTextColor = Color.White,
+                                focusedTextColor = MaterialTheme.colorScheme.onSurface,
+                                unfocusedTextColor = MaterialTheme.colorScheme.onSurface,
                                 focusedBorderColor = TigerNeonOrange,
-                                unfocusedBorderColor = Color.White.copy(alpha = 0.2f)
+                                unfocusedBorderColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.2f)
                             )
                         )
 
@@ -761,18 +761,20 @@ fun AutoEqSelectorSheet(
                                 onImportRawText?.invoke(rawText, profileName)
                                 onDismiss()
                             },
-                            colors = ButtonDefaults.buttonColors(containerColor = TigerNeonOrange),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = TigerNeonOrange,
+                                contentColor = Color.Black
+                            ),
                             enabled = rawText.isNotBlank(),
                             modifier = Modifier.fillMaxWidth().height(42.dp)
                         ) {
                             Icon(
                                 imageVector = Icons.Default.ContentPaste,
                                 contentDescription = null,
-                                tint = Color.White,
                                 modifier = Modifier.size(16.dp)
                             )
                             Spacer(modifier = Modifier.width(6.dp))
-                            Text("Apply Imported EQ", color = Color.White, fontWeight = FontWeight.Bold)
+                            Text("Apply Imported EQ", fontWeight = FontWeight.Bold)
                         }
                     }
                 }
