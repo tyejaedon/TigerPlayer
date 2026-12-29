@@ -105,6 +105,7 @@ fun CoverScreenMiniHub(
     var libraryVisible by rememberSaveable { mutableStateOf(false) }
     var searchOnLibraryOpen by rememberSaveable { mutableStateOf(false) }
     var initialAlbumToOpen by rememberSaveable { mutableStateOf<String?>(null) }
+    var initialAlbumArtistToOpen by rememberSaveable { mutableStateOf<String?>(null) }
     var queueVisible by remember { mutableStateOf(false) }
     var playbackSettingsVisible by remember { mutableStateOf(false) }
     var nexusVisible by remember { mutableStateOf(false) }
@@ -421,11 +422,12 @@ fun CoverScreenMiniHub(
                                     playerViewModel.addToQueue(currentTrack)
                                 }
                             },
-                            onGoToAlbum = { albumName ->
+                            onGoToAlbum = { albumName, artistName ->
                                 view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
                                 queueVisible = false
                                 searchOnLibraryOpen = false
                                 initialAlbumToOpen = albumName
+                                initialAlbumArtistToOpen = artistName
                                 libraryVisible = true
                             },
                             onOpenQueue = {
@@ -437,6 +439,7 @@ fun CoverScreenMiniHub(
                                 queueVisible = false
                                 searchOnLibraryOpen = false
                                 initialAlbumToOpen = null
+                                initialAlbumArtistToOpen = null
                                 libraryVisible = true
                             },
                             onOpenPlaybackSettings = {
@@ -526,11 +529,12 @@ fun CoverScreenMiniHub(
                                 playerViewModel.addToQueue(currentTrack)
                             }
                         },
-                        onGoToAlbum = { albumName ->
+                        onGoToAlbum = { albumName, artistName ->
                             view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
                             queueVisible = false
                             searchOnLibraryOpen = false
                             initialAlbumToOpen = albumName
+                            initialAlbumArtistToOpen = artistName
                             libraryVisible = true
                         },
                         onOpenQueue = {
@@ -542,6 +546,7 @@ fun CoverScreenMiniHub(
                             queueVisible = false
                             searchOnLibraryOpen = false
                             initialAlbumToOpen = null
+                            initialAlbumArtistToOpen = null
                             libraryVisible = true
                         },
                         onOpenPlaybackSettings = {
@@ -662,8 +667,17 @@ fun CoverScreenMiniHub(
             libraryVisible = libraryVisible,
             searchOnLibraryOpen = searchOnLibraryOpen,
             initialAlbumToOpen = initialAlbumToOpen,
-            onAlbumToOpenConsumed = { initialAlbumToOpen = null },
-            onDismissLibrary = { libraryVisible = false; searchOnLibraryOpen = false; initialAlbumToOpen = null },
+            initialAlbumArtistToOpen = initialAlbumArtistToOpen,
+            onAlbumToOpenConsumed = {
+                initialAlbumToOpen = null
+                initialAlbumArtistToOpen = null
+            },
+            onDismissLibrary = {
+                libraryVisible = false
+                searchOnLibraryOpen = false
+                initialAlbumToOpen = null
+                initialAlbumArtistToOpen = null
+            },
             playbackSettingsVisible = playbackSettingsVisible,
             onDismissPlaybackSettings = { playbackSettingsVisible = false },
             onOpenPrism = { playbackSettingsVisible = false; prismVisible = true },

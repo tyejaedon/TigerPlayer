@@ -148,6 +148,7 @@ fun CoverScreenLibraryMenu(
     modifier: Modifier = Modifier,
     showSearchInitially: Boolean = false,
     initialAlbumToOpen: String? = null,
+    initialAlbumArtistToOpen: String? = null,
     onAlbumToOpenConsumed: () -> Unit = {},
     libraryViewModel: CoverScreenLibraryViewModel = hiltViewModel(),
     cloudViewModel: CloudViewModel = hiltViewModel(),
@@ -353,17 +354,15 @@ fun CoverScreenLibraryMenu(
                 .fillMaxSize()
                 .imePadding()
         ) {
-            val goToAlbum: (String) -> Unit = { albumName ->
+            val goToAlbum: (String, String?) -> Unit = { albumName, artistName ->
                 keyboardController?.hide()
                 focusManager.clearFocus()
-                val targetAlbum = localAlbums.find { it.name.equals(albumName, ignoreCase = true) }
-                    ?: CoverScreenAlbum(id = albumName, artistId = "", name = albumName, trackCount = 1)
-                selectedAlbum = targetAlbum
+                selectedAlbum = resolveCoverScreenAlbumTarget(albumName, artistName, localAlbums)
             }
 
-            LaunchedEffect(initialAlbumToOpen, localAlbums) {
+            LaunchedEffect(initialAlbumToOpen, initialAlbumArtistToOpen, localAlbums) {
                 if (!initialAlbumToOpen.isNullOrBlank()) {
-                    goToAlbum(initialAlbumToOpen)
+                    goToAlbum(initialAlbumToOpen, initialAlbumArtistToOpen)
                     onAlbumToOpenConsumed()
                 }
             }
@@ -799,68 +798,56 @@ fun CoverScreenLibraryMenu(
                                 }
                             }
 
-                            CoverScreenLibraryTab.ALBUMS -> AlbumPicker(
-                                albums = filteredLocalAlbums,
-                                state = albumGridState,
-                                useCarousel = playerState.coverScreenAlbumCarousel,
-                                initialCarouselPage = savedAlbumCarouselPage,
-                                initialCarouselAnchorId = savedAlbumCarouselAnchorId,
-                                onCarouselPositionChanged = { index, anchorId ->
-                                    savedAlbumCarouselPage = index
-                                    savedAlbumCarouselAnchorId = anchorId
-                                },
-                                onAlbumSelected = { selectedAlbum = it },
-                                onPlayAlbums = { selected ->
+                            CoverScreenLibraryTab.ALBUMS -> {
+                                val resolveSelectedAlbumTracks: (List<CoverScreenAlbum>) -> List<AudioTrack> = { selected ->
                                     val byKey = playerState.allTracks.groupBy {
-                                        com.tigerplayer.engine.playback.PlaybackQueuePolicy.normalizeAlbumKey(it.album)
+                                        coverScreenAlbumKey(it.album, it.artist)
                                     }
-                                    val ordered = com.tigerplayer.engine.playback.PlaybackQueuePolicy.resolveOrderedAlbumTracks(
-                                        selectedKeys = selected.map {
-                                            com.tigerplayer.engine.playback.PlaybackQueuePolicy.normalizeAlbumKey(it.name)
-                                        },
+                                    com.tigerplayer.engine.playback.PlaybackQueuePolicy.resolveOrderedAlbumTracks(
+                                        selectedKeys = selected.map { coverScreenAlbumKey(it.name, it.artistId) },
                                         tracksByAlbumKey = byKey
                                     )
-                                    if (ordered.isNotEmpty()) {
-                                        playerViewModel.playAll(ordered)
-                                    } else {
-                                        android.widget.Toast.makeText(context, "Spotify albums cannot be queued", android.widget.Toast.LENGTH_SHORT).show()
-                                    }
-                                },
-                                onPlayAlbumsNext = { selected ->
-                                    val byKey = playerState.allTracks.groupBy {
-                                        com.tigerplayer.engine.playback.PlaybackQueuePolicy.normalizeAlbumKey(it.album)
-                                    }
-                                    val ordered = com.tigerplayer.engine.playback.PlaybackQueuePolicy.resolveOrderedAlbumTracks(
-                                        selectedKeys = selected.map {
-                                            com.tigerplayer.engine.playback.PlaybackQueuePolicy.normalizeAlbumKey(it.name)
-                                        },
-                                        tracksByAlbumKey = byKey
-                                    )
-                                    if (ordered.isNotEmpty()) {
-                                        playerViewModel.playNextBatch(ordered)
-                                        android.widget.Toast.makeText(context, "Playing ${ordered.size} tracks next", android.widget.Toast.LENGTH_SHORT).show()
-                                    } else {
-                                        android.widget.Toast.makeText(context, "Spotify albums cannot be queued", android.widget.Toast.LENGTH_SHORT).show()
-                                    }
-                                },
-                                onQueueAlbums = { selected ->
-                                    val byKey = playerState.allTracks.groupBy {
-                                        com.tigerplayer.engine.playback.PlaybackQueuePolicy.normalizeAlbumKey(it.album)
-                                    }
-                                    val ordered = com.tigerplayer.engine.playback.PlaybackQueuePolicy.resolveOrderedAlbumTracks(
-                                        selectedKeys = selected.map {
-                                            com.tigerplayer.engine.playback.PlaybackQueuePolicy.normalizeAlbumKey(it.name)
-                                        },
-                                        tracksByAlbumKey = byKey
-                                    )
-                                    if (ordered.isNotEmpty()) {
-                                        playerViewModel.addBatchToQueue(ordered)
-                                        android.widget.Toast.makeText(context, "Queued ${ordered.size} tracks", android.widget.Toast.LENGTH_SHORT).show()
-                                    } else {
-                                        android.widget.Toast.makeText(context, "Spotify albums cannot be queued", android.widget.Toast.LENGTH_SHORT).show()
-                                    }
                                 }
-                            )
+                                AlbumPicker(
+                                    albums = filteredLocalAlbums,
+                                    state = albumGridState,
+                                    useCarousel = playerState.coverScreenAlbumCarousel,
+                                    isSearchFiltered = searchQuery.isNotBlank() || debouncedSearchQuery.isNotBlank(),
+                                    initialCarouselPage = savedAlbumCarouselPage,
+                                    initialCarouselAnchorId = savedAlbumCarouselAnchorId,
+                                    onCarouselPositionChanged = { index, anchorId ->
+                                        savedAlbumCarouselPage = index
+                                        savedAlbumCarouselAnchorId = anchorId
+                                    },
+                                    onAlbumSelected = { selectedAlbum = it },
+                                    onPlayAlbums = { selected ->
+                                        val ordered = resolveSelectedAlbumTracks(selected)
+                                        if (ordered.isNotEmpty()) {
+                                            playerViewModel.playAll(ordered)
+                                        } else {
+                                            android.widget.Toast.makeText(context, "Spotify albums cannot be queued", android.widget.Toast.LENGTH_SHORT).show()
+                                        }
+                                    },
+                                    onPlayAlbumsNext = { selected ->
+                                        val ordered = resolveSelectedAlbumTracks(selected)
+                                        if (ordered.isNotEmpty()) {
+                                            playerViewModel.playNextBatch(ordered)
+                                            android.widget.Toast.makeText(context, "Playing ${ordered.size} tracks next", android.widget.Toast.LENGTH_SHORT).show()
+                                        } else {
+                                            android.widget.Toast.makeText(context, "Spotify albums cannot be queued", android.widget.Toast.LENGTH_SHORT).show()
+                                        }
+                                    },
+                                    onQueueAlbums = { selected ->
+                                        val ordered = resolveSelectedAlbumTracks(selected)
+                                        if (ordered.isNotEmpty()) {
+                                            playerViewModel.addBatchToQueue(ordered)
+                                            android.widget.Toast.makeText(context, "Queued ${ordered.size} tracks", android.widget.Toast.LENGTH_SHORT).show()
+                                        } else {
+                                            android.widget.Toast.makeText(context, "Spotify albums cannot be queued", android.widget.Toast.LENGTH_SHORT).show()
+                                        }
+                                    }
+                                )
+                            }
 
                             CoverScreenLibraryTab.SONGS -> SongPicker(
                                 tracks = filteredSongs,
@@ -912,6 +899,7 @@ fun CoverScreenLibraryMenu(
                                     editingSmartPlaylist = null
                                     showSmartBuilder = true
                                 },
+                                isSearchFiltered = searchQuery.isNotBlank() || debouncedSearchQuery.isNotBlank(),
                                 initialCarouselPage = savedPlaylistCarouselPage,
                                 initialCarouselAnchorId = savedPlaylistCarouselAnchorId,
                                 onCarouselPositionChanged = { index, anchorId ->

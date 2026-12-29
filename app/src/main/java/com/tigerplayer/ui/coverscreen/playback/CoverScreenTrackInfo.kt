@@ -415,7 +415,7 @@ internal fun CoverScreenTrackDashboard(
     onDoubleTapAlbumArt: () -> Unit = {},
     onToggleLike: (() -> Unit)? = null,
     onAddToQueue: (() -> Unit)? = null,
-    onGoToAlbum: ((String) -> Unit)? = null,
+    onGoToAlbum: ((String, String?) -> Unit)? = null,
     onOpenQueue: () -> Unit = {},
     onOpenLibrary: () -> Unit = {},
     onOpenPlaybackSettings: () -> Unit = {},
@@ -480,7 +480,7 @@ internal fun CoverScreenTrackDashboard(
             }) else null,
             onShowPlaylistSelector = { showPlaylistSelector = true },
             onGoToAlbum = if (onGoToAlbum != null && track.album.isNotBlank() && !track.album.contains("Unknown", ignoreCase = true)) {
-                { onGoToAlbum(track.album) }
+                { onGoToAlbum(track.album, track.artist) }
             } else null,
             onEditTags = if (track.isLocal && !track.isRemote) ({ showTagEditor = true }) else null,
             onOpenQueue = onOpenQueue,

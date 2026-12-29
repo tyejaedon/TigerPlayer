@@ -63,7 +63,7 @@ fun CoverScreenSearchResults(
         albums.filter { album ->
             album.name.contains(normalizedQuery, ignoreCase = true) ||
                 album.artistId.contains(normalizedQuery, ignoreCase = true) ||
-                matchingTracks.any { it.album.trim().equals(album.name.trim(), ignoreCase = true) } ||
+                matchingTracks.any { coverScreenAlbumKey(it.album, it.artist) == coverScreenAlbumKey(album.name, album.artistId) } ||
                 artists.any { artist ->
                     artist.id.equals(album.artistId, ignoreCase = true) &&
                         artist.name.contains(normalizedQuery, ignoreCase = true)

@@ -8,6 +8,7 @@ import io.mockk.mockk
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.StandardTestDispatcher
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -240,6 +241,45 @@ class CoverScreenLibraryViewModelTest {
         assertEquals(listOf("Random Access Memories"), byTrackTitle.map { it.name })
         assertEquals(listOf("Random Access Memories"), byTrackArtist.map { it.name })
         assertEquals(2, blankQuery.size)
+    }
+
+    @Test
+    fun `buildCoverScreenAlbums and getCoverScreenAlbumTracks keep same-named albums by different artists distinct`() {
+        val tracks = listOf(
+            track(id = "q1", title = "Bohemian Rhapsody", artist = "Queen", album = "Greatest Hits", trackNumber = 1),
+            track(id = "q2", title = "Under Pressure", artist = "Queen feat. David Bowie", album = "Greatest Hits", trackNumber = 2),
+            track(id = "d1", title = "Like a Rolling Stone", artist = "Bob Dylan", album = "Greatest Hits", trackNumber = 1),
+            track(id = "d0", title = "Bonus Cut", artist = "Bob Dylan", album = "Greatest Hits", trackNumber = 0)
+        )
+
+        val albums = buildCoverScreenAlbums(tracks)
+        assertEquals(2, albums.size)
+        assertNotEquals(albums[0].id, albums[1].id)
+
+        val queenAlbum = albums.first { it.artistId == "Queen" }
+        val dylanAlbum = albums.first { it.artistId == "Bob Dylan" }
+        assertEquals(2, queenAlbum.trackCount)
+        assertEquals(2, dylanAlbum.trackCount)
+
+        assertEquals(
+            listOf("Bohemian Rhapsody", "Under Pressure"),
+            getCoverScreenAlbumTracks(queenAlbum, tracks).map { it.title }
+        )
+        assertEquals(
+            listOf("Like a Rolling Stone", "Bonus Cut"),
+            getCoverScreenAlbumTracks(dylanAlbum, tracks).map { it.title }
+        )
+        assertEquals(
+            listOf("Queen"),
+            filterCoverScreenAlbums(albums, tracks, query = "Bohemian Rhapsody").map { it.artistId }
+        )
+        val blankArtistFallback = CoverScreenAlbum(
+            id = "album_fallback",
+            artistId = "",
+            name = "Greatest Hits",
+            trackCount = 1
+        )
+        assertEquals(4, getCoverScreenAlbumTracks(blankArtistFallback, tracks).size)
     }
 
     private fun track(
