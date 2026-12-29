@@ -126,6 +126,21 @@ fun TigerPlayerTheme(
     }
 }
 
+/**
+ * Applies the dark color scheme locally for intentionally dark visual canvases without
+ * modifying system bar appearance or resetting the user's chosen accent color.
+ */
+@Composable
+fun TigerDarkColorOverlay(content: @Composable () -> Unit) {
+    val current = MaterialTheme.colorScheme
+    MaterialTheme(
+        colorScheme = DarkColorScheme.copy(primary = current.primary, secondary = current.secondary),
+        typography = Typography,
+        shapes = ModernShapes,
+        content = content
+    )
+}
+
 // ------------------------------
 // SAMSUNG-STYLE EXTENSIONS (Mapped Semantically)
 // ------------------------------

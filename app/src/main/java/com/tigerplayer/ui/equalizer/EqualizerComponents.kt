@@ -63,7 +63,7 @@ fun AcousticSpacePanel(
             style = MaterialTheme.typography.labelSmall,
             fontWeight = FontWeight.Black,
             letterSpacing = 1.5.sp,
-            color = Color.White.copy(alpha = 0.6f)
+            color = MaterialTheme.colorScheme.onSurfaceVariant
         )
 
         val modes = listOf(
@@ -92,7 +92,7 @@ fun AcousticSpacePanel(
                     .glassEffect(RoundedCornerShape(14.dp))
                     .border(
                         if (isSelected) 1.5.dp else 0.5.dp,
-                        if (isSelected) TigerCyberCyan else Color.White.copy(alpha = 0.08f),
+                        if (isSelected) TigerCyberCyan else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.10f),
                         RoundedCornerShape(14.dp)
                     )
                     .clickable { onSelectMode(mode) }
@@ -107,7 +107,7 @@ fun AcousticSpacePanel(
                             text = title,
                             style = MaterialTheme.typography.titleSmall,
                             fontWeight = FontWeight.Bold,
-                            color = if (isSelected) TigerCyberCyan else Color.White
+                            color = if (isSelected) TigerCyberCyan else MaterialTheme.colorScheme.onSurface
                         )
                         if (isSelected) {
                             Text(
@@ -123,7 +123,7 @@ fun AcousticSpacePanel(
                     Text(
                         text = desc,
                         style = MaterialTheme.typography.bodySmall,
-                        color = Color.White.copy(alpha = 0.65f),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                         fontSize = 11.sp,
                         lineHeight = 16.sp
                     )
@@ -156,7 +156,7 @@ fun BinauralCrossfeedPanel(
                 style = MaterialTheme.typography.labelSmall,
                 fontWeight = FontWeight.Black,
                 letterSpacing = 1.5.sp,
-                color = Color.White.copy(alpha = 0.6f)
+                color = MaterialTheme.colorScheme.onSurfaceVariant
             )
             if (currentPreset != CrossfeedPreset.OFF && isBuiltInSpeakerOutput) {
                 Text(
@@ -175,7 +175,7 @@ fun BinauralCrossfeedPanel(
             val borderColor = when {
                 isSpeakerBypassed -> TigerNeonOrange
                 isSelected -> TigerCyberCyan
-                else -> Color.White.copy(alpha = 0.08f)
+                else -> MaterialTheme.colorScheme.onSurface.copy(alpha = 0.10f)
             }
             Box(
                 modifier = Modifier
@@ -203,7 +203,7 @@ fun BinauralCrossfeedPanel(
                             color = when {
                                 isSpeakerBypassed -> TigerNeonOrange
                                 isSelected -> TigerCyberCyan
-                                else -> Color.White
+                                else -> MaterialTheme.colorScheme.onSurface
                             }
                         )
                         if (isSelected) {
@@ -220,7 +220,7 @@ fun BinauralCrossfeedPanel(
                     Text(
                         text = preset.description,
                         style = MaterialTheme.typography.bodySmall,
-                        color = Color.White.copy(alpha = 0.65f),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                         fontSize = 11.sp,
                         lineHeight = 16.sp
                     )
@@ -247,7 +247,7 @@ fun StudioFaderStrip(
             .then(if (modifier == Modifier) Modifier.width(62.dp) else Modifier)
             .fillMaxHeight()
             .glassEffect(RoundedCornerShape(12.dp))
-            .border(if (isSelected) 1.5.dp else 0.5.dp, if (isSelected) TigerCyberCyan else Color.White.copy(alpha = 0.1f), RoundedCornerShape(12.dp))
+            .border(if (isSelected) 1.5.dp else 0.5.dp, if (isSelected) TigerCyberCyan else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f), RoundedCornerShape(12.dp))
             .clickable(onClick = onSelected)
     ) {
         Column(
@@ -269,7 +269,7 @@ fun StudioFaderStrip(
                     text = String.format(Locale.US, "%+.1f", band.gainDb),
                     style = MaterialTheme.typography.bodySmall,
                     fontWeight = FontWeight.Black,
-                    color = if (band.gainDb != 0f) Color.White else Color.White.copy(alpha = 0.5f),
+                    color = if (band.gainDb != 0f) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
                     fontSize = 11.sp
                 )
             }
@@ -285,9 +285,9 @@ fun StudioFaderStrip(
                     onClick = { onGainChanged((band.gainDb + 0.5f).coerceIn(-15f, 15f)) },
                     modifier = Modifier
                         .size(26.dp)
-                        .background(Color.White.copy(alpha = 0.08f), CircleShape)
+                        .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f), CircleShape)
                 ) {
-                    Icon(Icons.Default.Add, contentDescription = "Boost", tint = Color.White, modifier = Modifier.size(12.dp))
+                    Icon(Icons.Default.Add, contentDescription = "Boost", tint = MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(12.dp))
                 }
 
                 val verticalBias = (-band.gainDb / 15f).coerceIn(-1f, 1f)
@@ -317,7 +317,7 @@ fun StudioFaderStrip(
                             .fillMaxHeight(0.9f)
                             .width(6.dp)
                             .background(
-                                color = if (band.gainDb != 0f) band.color.copy(alpha = 0.15f) else Color.White.copy(alpha = 0.05f),
+                                color = if (band.gainDb != 0f) band.color.copy(alpha = 0.15f) else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f),
                                 shape = RoundedCornerShape(3.dp)
                             )
                     ) {
@@ -327,7 +327,7 @@ fun StudioFaderStrip(
                                 .width(2.dp)
                                 .align(Alignment.Center)
                                 .background(
-                                    color = if (band.gainDb != 0f) band.color.copy(alpha = 0.4f) else Color.White.copy(alpha = 0.15f),
+                                    color = if (band.gainDb != 0f) band.color.copy(alpha = 0.4f) else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.18f),
                                     shape = RoundedCornerShape(1.dp)
                                 )
                         )
@@ -337,7 +337,7 @@ fun StudioFaderStrip(
                         modifier = Modifier
                             .width(16.dp)
                             .height(2.dp)
-                            .background(Color.White.copy(alpha = 0.5f))
+                            .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f))
                     )
 
                     Box(
@@ -345,10 +345,10 @@ fun StudioFaderStrip(
                             .align(BiasAlignment(0f, verticalBias))
                             .size(18.dp)
                             .background(
-                                color = if (!band.isEnabled) Color.Gray else if (band.gainDb != 0f) band.color else Color.White,
+                                color = if (!band.isEnabled) Color.Gray else if (band.gainDb != 0f) band.color else MaterialTheme.colorScheme.onSurface,
                                 shape = CircleShape
                             )
-                            .border(2.dp, Color.Black.copy(alpha = 0.8f), CircleShape)
+                            .border(2.dp, MaterialTheme.colorScheme.background.copy(alpha = 0.8f), CircleShape)
                     )
                 }
 
@@ -356,9 +356,9 @@ fun StudioFaderStrip(
                     onClick = { onGainChanged((band.gainDb - 0.5f).coerceIn(-15f, 15f)) },
                     modifier = Modifier
                         .size(26.dp)
-                        .background(Color.White.copy(alpha = 0.08f), CircleShape)
+                        .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f), CircleShape)
                 ) {
-                    Icon(Icons.Default.Remove, contentDescription = "Cut", tint = Color.White, modifier = Modifier.size(12.dp))
+                    Icon(Icons.Default.Remove, contentDescription = "Cut", tint = MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(12.dp))
                 }
             }
 
@@ -787,7 +787,7 @@ fun DspSignalChainPill(state: EqualizerHubUiState) {
         modifier = Modifier
             .fillMaxWidth()
             .glassEffect(RoundedCornerShape(8.dp))
-            .border(1.dp, Color.White.copy(alpha = 0.05f), RoundedCornerShape(8.dp))
+            .border(1.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f), RoundedCornerShape(8.dp))
             .padding(horizontal = 12.dp, vertical = 8.dp)
             .horizontalScroll(rememberScrollState()),
         verticalAlignment = Alignment.CenterVertically
@@ -796,7 +796,7 @@ fun DspSignalChainPill(state: EqualizerHubUiState) {
             text = "CHAIN",
             style = MaterialTheme.typography.labelSmall,
             fontWeight = FontWeight.Black,
-            color = Color.White.copy(alpha = 0.4f),
+            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
             letterSpacing = 1.sp,
             modifier = Modifier.padding(end = 10.dp)
         )
@@ -881,7 +881,7 @@ fun SignalChainBlock(
             .background(if (isActive) color.copy(alpha = 0.15f) else Color.Transparent)
             .border(
                 if (isActive) 1.dp else 0.5.dp,
-                if (isActive) color.copy(alpha = 0.4f) else Color.White.copy(alpha = 0.08f),
+                if (isActive) color.copy(alpha = 0.4f) else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.10f),
                 RoundedCornerShape(6.dp)
             )
             .padding(horizontal = 8.dp, vertical = 4.dp)
@@ -927,7 +927,7 @@ fun SignalChainArrow() {
     Text(
         text = "➔",
         fontSize = 12.sp,
-        color = Color.White.copy(alpha = 0.3f),
+        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
         modifier = Modifier.padding(horizontal = 6.dp)
     )
 }
@@ -943,7 +943,7 @@ fun EngineSourceToggle(
             .fillMaxWidth()
             .glassEffect(RoundedCornerShape(8.dp))
             .background(if (isActive) TigerCyberCyan.copy(alpha = 0.15f) else Color.Transparent)
-            .border(1.dp, if (isActive) TigerCyberCyan.copy(alpha = 0.5f) else Color.White.copy(alpha = 0.05f), RoundedCornerShape(8.dp))
+            .border(1.dp, if (isActive) TigerCyberCyan.copy(alpha = 0.5f) else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f), RoundedCornerShape(8.dp))
             .clickable(onClick = onToggle)
             .padding(horizontal = 12.dp, vertical = 10.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
@@ -961,7 +961,7 @@ fun EngineSourceToggle(
                 text = title,
                 style = MaterialTheme.typography.labelSmall,
                 fontWeight = FontWeight.Bold,
-                color = if (isActive) TigerCyberCyan else Color.White.copy(alpha = 0.6f),
+                color = if (isActive) TigerCyberCyan else MaterialTheme.colorScheme.onSurfaceVariant,
                 letterSpacing = 1.sp
             )
         }
@@ -982,7 +982,7 @@ fun EngineSourceToggle(
                 text = "ENABLE",
                 style = MaterialTheme.typography.labelSmall,
                 fontWeight = FontWeight.Bold,
-                color = Color.White.copy(alpha = 0.4f),
+                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
                 fontSize = 10.sp
             )
         }
@@ -1001,7 +1001,7 @@ fun TwoWayEngineSourceSwitcher(
         modifier = modifier
             .fillMaxWidth()
             .glassEffect(RoundedCornerShape(12.dp))
-            .border(1.dp, Color.White.copy(alpha = 0.08f), RoundedCornerShape(12.dp))
+            .border(1.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = 0.10f), RoundedCornerShape(12.dp))
             .padding(4.dp),
         horizontalArrangement = Arrangement.spacedBy(4.dp)
     ) {
@@ -1033,7 +1033,7 @@ fun TwoWayEngineSourceSwitcher(
                 Icon(
                     imageVector = Icons.Default.GraphicEq,
                     contentDescription = null,
-                    tint = if (isPeq) TigerCyberCyan else Color.White.copy(alpha = 0.5f),
+                    tint = if (isPeq) TigerCyberCyan else MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.size(14.dp)
                 )
                 Spacer(modifier = Modifier.width(6.dp))
@@ -1041,7 +1041,7 @@ fun TwoWayEngineSourceSwitcher(
                     text = "PEQ Studio",
                     style = MaterialTheme.typography.labelMedium,
                     fontWeight = FontWeight.Bold,
-                    color = if (isPeq) TigerCyberCyan else Color.White.copy(alpha = 0.65f),
+                    color = if (isPeq) TigerCyberCyan else MaterialTheme.colorScheme.onSurfaceVariant,
                     fontSize = 11.sp
                 )
             }
@@ -1072,7 +1072,7 @@ fun TwoWayEngineSourceSwitcher(
                 Icon(
                     imageVector = Icons.Default.AutoFixHigh,
                     contentDescription = null,
-                    tint = if (isSpatial) TigerNeonOrange else Color.White.copy(alpha = 0.5f),
+                    tint = if (isSpatial) TigerNeonOrange else MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.size(14.dp)
                 )
                 Spacer(modifier = Modifier.width(6.dp))
@@ -1080,7 +1080,7 @@ fun TwoWayEngineSourceSwitcher(
                     text = "Spatial Nexus",
                     style = MaterialTheme.typography.labelMedium,
                     fontWeight = FontWeight.Bold,
-                    color = if (isSpatial) TigerNeonOrange else Color.White.copy(alpha = 0.65f),
+                    color = if (isSpatial) TigerNeonOrange else MaterialTheme.colorScheme.onSurfaceVariant,
                     fontSize = 11.sp
                 )
             }

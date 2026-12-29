@@ -169,5 +169,8 @@ object CoverScreenTestTags {
     const val SETTINGS_LOGOUT_CANCEL = "cover_screen_settings_logout_cancel"
     const val SETTINGS_HAPTICS_DEBUG = "cover_screen_settings_haptics_debug"
     const val SETTINGS_ALBUM_CAROUSEL = "cover_screen_settings_album_carousel"
+    const val SETTINGS_API_HEALTH_CHECK = "settings_api_health_check"
+    const val SETTINGS_STORAGE_REFRESH = "settings_storage_refresh"
+    const val SETTINGS_STORAGE_PURGE_ALL = "settings_storage_purge_all"
     fun removeFolder(uriString: String): String = "cover_screen_remove_folder_$uriString"
 }

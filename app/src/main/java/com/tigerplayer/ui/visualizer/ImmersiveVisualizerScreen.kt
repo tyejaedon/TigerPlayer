@@ -30,28 +30,30 @@ fun ImmersiveVisualizerScreen(
     val uiState by viewModel.uiState.collectAsState()
 
     // We reuse the NexusSpatialCanvas which already wraps FluidRenderEngine inside AndroidView
-    Box(modifier = Modifier.fillMaxSize().background(Color.Black)) {
-        NexusSpatialCanvas(
-            nodes = uiState.spatialNodes,
-            curvePoints = uiState.frequencyCurvePoints,
-            audioFrame = uiState.audioReactiveFrame,
-            modifier = Modifier.fillMaxSize(),
-            onNodeDragged = viewModel::moveSpatialNode
-        )
-
-        IconButton(
-            onClick = onClose,
-            modifier = Modifier
-                .align(Alignment.TopStart)
-                .padding(24.dp)
-                .size(48.dp)
-                .background(Color.Black.copy(alpha = 0.5f), CircleShape)
-        ) {
-            Icon(
-                imageVector = Icons.Default.Close,
-                contentDescription = "Close Visualizer",
-                tint = Color.White
+    com.tigerplayer.ui.theme.TigerDarkColorOverlay {
+        Box(modifier = Modifier.fillMaxSize().background(Color.Black)) {
+            NexusSpatialCanvas(
+                nodes = uiState.spatialNodes,
+                curvePoints = uiState.frequencyCurvePoints,
+                audioFrame = uiState.audioReactiveFrame,
+                modifier = Modifier.fillMaxSize(),
+                onNodeDragged = viewModel::moveSpatialNode
             )
+
+            IconButton(
+                onClick = onClose,
+                modifier = Modifier
+                    .align(Alignment.TopStart)
+                    .padding(24.dp)
+                    .size(48.dp)
+                    .background(Color.Black.copy(alpha = 0.5f), CircleShape)
+            ) {
+                Icon(
+                    imageVector = Icons.Default.Close,
+                    contentDescription = "Close Visualizer",
+                    tint = Color.White
+                )
+            }
         }
     }
 

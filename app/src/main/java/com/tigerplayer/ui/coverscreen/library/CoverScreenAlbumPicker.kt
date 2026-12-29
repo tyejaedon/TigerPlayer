@@ -13,8 +13,8 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.combinedClickable
-import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -70,11 +70,15 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.setProgress
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -132,6 +136,15 @@ internal fun extractCarouselInitial(title: String): String {
 internal fun scrubberFractionToIndex(fraction: Float, totalCount: Int): Int {
     if (totalCount <= 1) return 0
     return (fraction.coerceIn(0f, 1f) * (totalCount - 1)).roundToInt().coerceIn(0, totalCount - 1)
+}
+
+/**
+ * Maps a 1-based accessibility progress value (`1f..totalCount`) back to a valid 0-based index.
+ */
+internal fun scrubberProgressToIndex(progress: Float, totalCount: Int): Int {
+    if (totalCount <= 1) return 0
+    if (!progress.isFinite()) return if (progress == Float.POSITIVE_INFINITY) totalCount - 1 else 0
+    return (progress.coerceIn(1f, totalCount.toFloat()).roundToInt() - 1).coerceIn(0, totalCount - 1)
 }
 
 internal data class CarouselAnchorSyncPlan(
@@ -744,6 +757,7 @@ internal fun CoverFlowSideScrubber(
     var scrubberHeightPx by remember { mutableFloatStateOf(1f) }
     var lastScrubIndex by remember { mutableIntStateOf(currentPage) }
 
+    val safeCurrentPage = currentPage.coerceIn(0, (totalCount - 1).coerceAtLeast(0))
     Row(
         modifier = modifier,
         verticalAlignment = Alignment.CenterVertically,
@@ -764,7 +778,7 @@ internal fun CoverFlowSideScrubber(
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
-                        text = bubbleLabelProvider(currentPage.coerceIn(0, totalCount - 1)),
+                        text = bubbleLabelProvider(safeCurrentPage),
                         color = Color.White,
                         fontSize = 13.sp,
                         fontWeight = FontWeight.Black
@@ -776,10 +790,26 @@ internal fun CoverFlowSideScrubber(
         Box(
             modifier = Modifier
                 .height(132.dp)
-                .width(28.dp)
+                .width(48.dp)
                 .onSizeChanged { scrubberHeightPx = it.height.toFloat().coerceAtLeast(1f) }
+                .semantics {
+                    contentDescription = "Carousel fast scroll"
+                    stateDescription = "${safeCurrentPage + 1} of $totalCount"
+                    progressBarRangeInfo = ProgressBarRangeInfo(
+                        current = (safeCurrentPage + 1).toFloat(),
+                        range = 1f..totalCount.coerceAtLeast(1).toFloat(),
+                        steps = (totalCount - 2).coerceAtLeast(0)
+                    )
+                    setProgress { target ->
+                        val targetIndex = scrubberProgressToIndex(target, totalCount)
+                        lastScrubIndex = targetIndex
+                        onScrubTo(targetIndex)
+                        true
+                    }
+                }
                 .pointerInput(totalCount) {
-                    detectDragGestures(
+                    // Vertical-only drag so horizontal swipes near the right edge still reach HorizontalPager.
+                    detectVerticalDragGestures(
                         onDragStart = { offset ->
                             isDragging = true
                             val targetIndex = scrubberFractionToIndex(offset.y / scrubberHeightPx, totalCount)
@@ -788,7 +818,7 @@ internal fun CoverFlowSideScrubber(
                         },
                         onDragEnd = { isDragging = false },
                         onDragCancel = { isDragging = false },
-                        onDrag = { change, _ ->
+                        onVerticalDrag = { change, _ ->
                             change.consume()
                             val targetIndex = scrubberFractionToIndex(change.position.y / scrubberHeightPx, totalCount)
                             if (targetIndex != lastScrubIndex) {
@@ -806,22 +836,24 @@ internal fun CoverFlowSideScrubber(
                     }
                 }
                 .testTag(testTag),
-            contentAlignment = Alignment.Center
+            contentAlignment = Alignment.CenterEnd
         ) {
-            // Pill track
+            // Pill track aligned near trailing edge to preserve compact cover visual balance inside 48dp hit box.
             Box(
                 modifier = Modifier
                     .fillMaxHeight()
+                    .padding(end = 12.dp)
                     .width(4.dp)
                     .clip(RoundedCornerShape(2.dp))
-                    .background(Color.White.copy(alpha = 0.16f))
+                    .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.22f))
             )
 
             // Thumb indicator
             Box(
                 modifier = Modifier
                     .fillMaxHeight()
-                    .width(28.dp),
+                    .padding(end = 1.dp)
+                    .width(26.dp),
                 contentAlignment = Alignment.TopCenter
             ) {
                 Box(
