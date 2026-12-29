@@ -284,7 +284,7 @@ fun StudioFaderStrip(
                 IconButton(
                     onClick = { onGainChanged((band.gainDb + 0.5f).coerceIn(-15f, 15f)) },
                     modifier = Modifier
-                        .size(26.dp)
+                        .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
                         .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f), CircleShape)
                 ) {
                     Icon(Icons.Default.Add, contentDescription = "Boost", tint = MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(12.dp))
@@ -355,7 +355,7 @@ fun StudioFaderStrip(
                 IconButton(
                     onClick = { onGainChanged((band.gainDb - 0.5f).coerceIn(-15f, 15f)) },
                     modifier = Modifier
-                        .size(26.dp)
+                        .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
                         .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f), CircleShape)
                 ) {
                     Icon(Icons.Default.Remove, contentDescription = "Cut", tint = MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(12.dp))
@@ -431,9 +431,7 @@ fun AutoEqSelectorSheet(
                     }
                     IconButton(
                         onClick = onDismiss,
-                        modifier = Modifier
-                            .defaultMinSize(minWidth = 44.dp, minHeight = 44.dp)
-                            .size(44.dp)
+                        modifier = Modifier.defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
                     ) {
                         Icon(
                             Icons.Default.Close,

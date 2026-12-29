@@ -685,7 +685,7 @@ fun CoverScreenLibraryMenu(
                                     }
                                     contentDescription = settingsLabel
                                 }
-                                .testTag("cover_screen_settings_open")
+                                .testTag(CoverScreenTestTags.SETTINGS_OPEN)
                         ) {
                             Icon(
                                 imageVector = WitcherIcons.Settings,

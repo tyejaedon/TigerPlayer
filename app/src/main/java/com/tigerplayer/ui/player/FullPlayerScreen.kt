@@ -1145,7 +1145,6 @@ fun HeaderRitual(
                 IconButton(
                     onClick = onCollapse,
                     modifier = Modifier
-                        .bounceClick { onCollapse() }
                         .background(buttonBg, CircleShape)
                         .border(0.75.dp, buttonBorder, CircleShape)
                 ) {

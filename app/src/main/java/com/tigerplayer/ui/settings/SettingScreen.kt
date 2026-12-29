@@ -93,6 +93,11 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -168,6 +173,28 @@ fun SettingsScreen(
     var replayGainPreampSlider by remember(settings.replayGainPreampDb) {
         mutableFloatStateOf(settings.replayGainPreampDb)
     }
+    var showResetConfirmDialog by remember { mutableStateOf(false) }
+
+    if (showResetConfirmDialog) {
+        AlertDialog(
+            onDismissRequest = { showResetConfirmDialog = false },
+            title = { Text("Reset settings to defaults?") },
+            text = { Text("All appearance, playback, and DSP preferences will be restored to their factory defaults.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    showResetConfirmDialog = false
+                    viewModel.resetToDefaults()
+                }) {
+                    Text("RESET", color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.Black)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showResetConfirmDialog = false }) {
+                    Text(androidx.compose.ui.res.stringResource(com.tigerplayer.R.string.action_cancel))
+                }
+            }
+        )
+    }
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
@@ -186,7 +213,7 @@ fun SettingsScreen(
                     }
                 },
                 actions = {
-                    IconButton(onClick = viewModel::resetToDefaults) {
+                    IconButton(onClick = { showResetConfirmDialog = true }) {
                         Icon(Icons.Rounded.Restore, contentDescription = "Reset Defaults")
                     }
                 },
@@ -249,19 +276,25 @@ fun SettingsScreen(
                         horizontalArrangement = Arrangement.spacedBy(16.dp)
                     ) {
                         TigerAccentStyle.entries.forEach { style ->
-                            val selected = style == settings.accentStyle
+                            val isSelected = style == settings.accentStyle
                             val swatch = accentColor(style)
+                            val label = style.name.replace("_", " ")
                             Box(
                                 modifier = Modifier
                                     .size(48.dp)
                                     .clip(CircleShape)
                                     .background(swatch)
                                     .border(
-                                        width = if (selected) 2.5.dp else 1.dp,
-                                        color = if (selected) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.outline,
+                                        width = if (isSelected) 2.5.dp else 1.dp,
+                                        color = if (isSelected) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.outline,
                                         shape = CircleShape
                                     )
-                                    .then(if (selected) Modifier.tigerGlow(swatch) else Modifier)
+                                    .semantics {
+                                        role = Role.RadioButton
+                                        selected = isSelected
+                                        contentDescription = "Accent color $label"
+                                    }
+                                    .then(if (isSelected) Modifier.tigerGlow(swatch) else Modifier)
                                     .bounceClick { viewModel.setAccentStyle(style) }
                             )
                         }
@@ -812,7 +845,7 @@ fun SettingsScreen(
             Spacer(modifier = Modifier.height(24.dp))
 
             TextButton(
-                onClick = viewModel::resetToDefaults,
+                onClick = { showResetConfirmDialog = true },
                 modifier = Modifier.align(Alignment.CenterHorizontally)
             ) {
                 Text("RESTORE PROTOCOL DEFAULTS", color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.66f), style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Black)

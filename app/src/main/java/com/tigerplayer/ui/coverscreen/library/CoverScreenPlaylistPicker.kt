@@ -887,7 +887,7 @@ internal fun SpotifyPlaylistPicker(
                         description = "Spotify album ${album.name}",
                         imageUrl = album.images?.firstOrNull()?.url,
                         icon = Icons.Rounded.AutoAwesome,
-                        modifier = Modifier.testTag("cover_screen_spotify_album_${album.id}"),
+                        modifier = Modifier.testTag(CoverScreenTestTags.spotifyAlbum(album.id)),
                         onClick = { onAlbumSelected?.invoke(album) }
                     )
                 }

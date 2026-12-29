@@ -598,7 +598,6 @@ fun FloatingRitualControlDock(
                     contentPadding = PaddingValues(horizontal = 24.dp, vertical = 14.dp),
                     modifier = Modifier
                         .height(54.dp)
-                        .bounceClick { onPlayClick() }
                         .testTag(playTestTag)
                 ) {
                     Icon(

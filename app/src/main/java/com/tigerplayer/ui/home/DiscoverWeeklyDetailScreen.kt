@@ -296,7 +296,7 @@ fun DiscoverWeeklyDetailScreen(
                             border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF67F7B1).copy(alpha = 0.75f)),
                             colors = ButtonDefaults.outlinedButtonColors(contentColor = Color(0xFF67F7B1))
                         ) {
-                            Icon(Icons.AutoMirrored.Rounded.PlaylistAdd, contentDescription = null, tint = Color(0xFF67F7B1))
+                            Icon(Icons.AutoMirrored.Rounded.PlaylistAdd, contentDescription = "Save as playlist", tint = Color(0xFF67F7B1))
                         }
                     }
                 }

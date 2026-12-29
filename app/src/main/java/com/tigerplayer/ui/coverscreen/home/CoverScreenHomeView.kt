@@ -615,7 +615,7 @@ fun CoverScreenCurationSection(
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .testTag(CoverScreenTestTags.DISCOVERY_VIEW),
+            .testTag(CoverScreenTestTags.HOME_CURATION_SECTION),
         verticalArrangement = Arrangement.spacedBy(6.dp)
     ) {
         Text(

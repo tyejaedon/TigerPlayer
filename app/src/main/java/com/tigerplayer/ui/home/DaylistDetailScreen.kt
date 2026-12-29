@@ -268,7 +268,7 @@ fun DaylistDetailScreen(
                             border = androidx.compose.foundation.BorderStroke(1.dp, descriptor.accent.copy(alpha = 0.7f)),
                             colors = ButtonDefaults.outlinedButtonColors(contentColor = descriptor.accent)
                         ) {
-                            Icon(Icons.AutoMirrored.Rounded.PlaylistAdd, contentDescription = null, tint = descriptor.accent)
+                            Icon(Icons.AutoMirrored.Rounded.PlaylistAdd, contentDescription = "Save as playlist", tint = descriptor.accent)
                         }
                     }
                 }

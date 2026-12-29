@@ -257,7 +257,7 @@ fun QueueDisplay(
                                         modifier = Modifier.fillMaxSize().background(Color.Black.copy(0.4f)),
                                         contentAlignment = Alignment.Center
                                     ) {
-                                        Icon(WitcherIcons.VolumeUp, contentDescription = null, tint = Color.White, modifier = Modifier.size(20.dp))
+                                        Icon(WitcherIcons.VolumeUp, contentDescription = "Currently playing", tint = Color.White, modifier = Modifier.size(20.dp))
                                     }
                                 }
                             }
@@ -282,7 +282,7 @@ fun QueueDisplay(
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 if (!isActive) {
                                     IconButton(onClick = { onRemoveFromQueue(index) }) {
-                                        Icon(WitcherIcons.Close, contentDescription = null, tint = Color.White.copy(alpha = 0.72f), modifier = Modifier.size(18.dp))
+                                        Icon(WitcherIcons.Close, contentDescription = "Remove ${track.title} from queue", tint = Color.White.copy(alpha = 0.72f), modifier = Modifier.size(18.dp))
                                     }
                                 }
 

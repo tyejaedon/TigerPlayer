@@ -328,7 +328,7 @@ private fun LyricsOffsetControls(
             IconButton(
                 onClick = { onAdjust(-500L) },
                 modifier = Modifier
-                    .size(28.dp)
+                    .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
                     .testTag(LyricsTestTags.OFFSET_DECREASE)
             ) {
                 Icon(
@@ -356,7 +356,7 @@ private fun LyricsOffsetControls(
             IconButton(
                 onClick = { onAdjust(500L) },
                 modifier = Modifier
-                    .size(28.dp)
+                    .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
                     .testTag(LyricsTestTags.OFFSET_INCREASE)
             ) {
                 Icon(

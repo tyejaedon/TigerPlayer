@@ -568,8 +568,7 @@ private fun CoverScreenEqualizerLayout(
                         IconButton(
                             onClick = { viewModel.stepBandGain(index, 0.5f) },
                             modifier = Modifier
-                                .defaultMinSize(minWidth = 40.dp, minHeight = 40.dp)
-                                .size(40.dp)
+                                .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
                                 .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.10f), CircleShape)
                                 .testTag("EqBandInc_$index")
                         ) {
@@ -584,8 +583,7 @@ private fun CoverScreenEqualizerLayout(
                         IconButton(
                             onClick = { viewModel.stepBandGain(index, -0.5f) },
                             modifier = Modifier
-                                .defaultMinSize(minWidth = 40.dp, minHeight = 40.dp)
-                                .size(40.dp)
+                                .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
                                 .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.10f), CircleShape)
                                 .testTag("EqBandDec_$index")
                         ) {
