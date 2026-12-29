@@ -60,6 +60,7 @@ import androidx.compose.material.icons.rounded.Timer
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.rounded.Upload
 import androidx.compose.material.icons.rounded.Vibration
+import androidx.compose.material.icons.rounded.ViewCarousel
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -564,7 +565,7 @@ fun CoverScreenSettingsView(
                         CoverSettingsSwitchRow(
                             headline = "Album Cover Flow",
                             supporting = "3D iPod-style carousel instead of grid in Albums",
-                            icon = Icons.Rounded.Palette,
+                            icon = Icons.Rounded.ViewCarousel,
                             checked = settingsState.coverScreenAlbumCarousel,
                             onCheckedChange = { viewModel.setCoverScreenAlbumCarousel(it) },
                             accent = accent,
@@ -1547,14 +1548,14 @@ fun CoverScreenSettingsView(
                             ) {
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text(
-                                        text = "${apiStatuses.count { it.isConfigured }} / ${apiStatuses.size} CONFIGURED",
+                                        text = "API STATUS & REACHABILITY",
                                         style = MaterialTheme.typography.labelSmall,
                                         color = accent,
                                         fontWeight = FontWeight.Black,
                                         letterSpacing = 1.sp
                                     )
                                     Text(
-                                        text = "Secrets & keys are never displayed",
+                                        text = "${apiStatuses.count { it.isConfigured }} / ${apiStatuses.size} configured • keys never displayed",
                                         style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                                         fontSize = 11.sp
@@ -1563,12 +1564,20 @@ fun CoverScreenSettingsView(
                                 OutlinedButton(
                                     onClick = { viewModel.refreshApiHealth() },
                                     enabled = !isCheckingApis,
-                                    modifier = Modifier.defaultMinSize(minHeight = 40.dp),
+                                    modifier = Modifier
+                                        .defaultMinSize(minHeight = 48.dp)
+                                        .testTag(CoverScreenTestTags.SETTINGS_API_HEALTH_CHECK),
                                     shape = RoundedCornerShape(10.dp),
                                     contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
                                 ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Refresh,
+                                        contentDescription = "Check API Health",
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                    Spacer(modifier = Modifier.width(4.dp))
                                     Text(
-                                        text = if (isCheckingApis) "CHECKING" else "CHECK",
+                                        text = if (isCheckingApis) "CHECKING..." else "CHECK",
                                         fontSize = 10.sp,
                                         fontWeight = FontWeight.Black
                                     )
@@ -1591,19 +1600,19 @@ fun CoverScreenSettingsView(
                                 ) {
                                     Column(modifier = Modifier.weight(1f)) {
                                         Text(
-                                            text = api.name,
+                                            text = "${api.name}  •  ${api.category}",
                                             style = MaterialTheme.typography.labelMedium,
                                             fontWeight = FontWeight.Bold,
-                                            color = Color.White,
+                                            color = MaterialTheme.colorScheme.onSurface,
                                             maxLines = 1,
                                             overflow = TextOverflow.Ellipsis
                                         )
                                         Text(
-                                            text = "${api.category} • ${api.detail}",
+                                            text = "${api.endpointHost}  •  ${api.detail}",
                                             style = MaterialTheme.typography.labelSmall,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                                             fontSize = 10.sp,
-                                            maxLines = 1,
+                                            maxLines = 2,
                                             overflow = TextOverflow.Ellipsis
                                         )
                                     }
@@ -1655,14 +1664,16 @@ fun CoverScreenSettingsView(
                                         fontWeight = FontWeight.Black
                                     )
                                     Text(
-                                        text = "Disk Cache: ${storageBreakdown.formattedTotalCacheSize}",
+                                        text = "Temporary Cache: ${storageBreakdown.formattedTotalCacheSize}",
                                         style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
                                 }
                                 IconButton(
                                     onClick = { viewModel.refreshStorageBreakdown() },
-                                    modifier = Modifier.defaultMinSize(minWidth = 44.dp, minHeight = 44.dp)
+                                    modifier = Modifier
+                                        .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
+                                        .testTag(CoverScreenTestTags.SETTINGS_STORAGE_REFRESH)
                                 ) {
                                     Icon(
                                         imageVector = Icons.Rounded.Refresh,
@@ -1671,6 +1682,8 @@ fun CoverScreenSettingsView(
                                     )
                                 }
                             }
+
+                            com.tigerplayer.ui.settings.StorageBreakdownBar(breakdown = storageBreakdown)
 
                             CoverStorageCategoryRow(
                                 title = "Artwork & Thumbnails",
@@ -1723,43 +1736,44 @@ fun CoverScreenSettingsView(
                             CoverStorageCategoryRow(
                                 title = "Room Database (Main)",
                                 subtitle = "${storageBreakdown.databaseMain.formattedSize} • Playlists & history",
-                                color = Color.White.copy(alpha = 0.55f),
+                                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f),
                                 onClear = null,
                                 isProtected = true
                             )
                             CoverStorageCategoryRow(
-                                title = "DB Journal (WAL/SHM)",
+                                title = "DB Journal (WAL / SHM)",
                                 subtitle = "${storageBreakdown.databaseJournal.formattedSize} • Write-ahead log",
-                                color = Color.White.copy(alpha = 0.42f),
+                                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.42f),
                                 onClear = null,
                                 isProtected = true
                             )
                             CoverStorageCategoryRow(
                                 title = "App Files & DataStore",
                                 subtitle = "${storageBreakdown.appFiles.formattedSize} • ${storageBreakdown.appFiles.itemCount ?: 0} files",
-                                color = Color.White.copy(alpha = 0.30f),
+                                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.30f),
                                 onClear = null,
                                 isProtected = true
                             )
                             CoverStorageCategoryRow(
                                 title = "Preferences & Secure Keys",
                                 subtitle = "${storageBreakdown.sharedPrefs.formattedSize} • ${storageBreakdown.sharedPrefs.itemCount ?: 0} files",
-                                color = Color.White.copy(alpha = 0.30f),
+                                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.30f),
                                 onClear = null,
                                 isProtected = true
                             )
 
                             val purgeLabel = if (storageBreakdown.estimatedPurgeableDbBytes > 0L) {
-                                "PURGE CACHES (${storageBreakdown.formattedPurgeableDiskSize} + ~${storageBreakdown.formattedEstimatedDbSize} est.)"
+                                "PURGE ALL TEMPORARY ARCHIVES (${storageBreakdown.formattedPurgeableDiskSize} + ~${storageBreakdown.formattedEstimatedDbSize} est. DB)"
                             } else {
-                                "PURGE CACHES (${storageBreakdown.formattedPurgeableDiskSize})"
+                                "PURGE ALL TEMPORARY ARCHIVES (${storageBreakdown.formattedPurgeableDiskSize})"
                             }
                             OutlinedButton(
                                 onClick = { showPurgeAllDialog = true },
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .defaultMinSize(minHeight = 48.dp)
-                                    .minimumInteractiveComponentSize(),
+                                    .minimumInteractiveComponentSize()
+                                    .testTag(CoverScreenTestTags.SETTINGS_STORAGE_PURGE_ALL),
                                 colors = ButtonDefaults.outlinedButtonColors(contentColor = TigerNeonRed),
                                 shape = RoundedCornerShape(10.dp),
                                 enabled = storageBreakdown.hasPurgeableItems
@@ -2103,8 +2117,8 @@ private fun CoverSettingsSwitchRow(
             colors = SwitchDefaults.colors(
                 checkedThumbColor = accent,
                 checkedTrackColor = accent.copy(alpha = 0.35f),
-                uncheckedThumbColor = Color.White.copy(alpha = 0.6f),
-                uncheckedTrackColor = Color.White.copy(alpha = 0.12f)
+                uncheckedThumbColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f),
+                uncheckedTrackColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f)
             )
         )
     }

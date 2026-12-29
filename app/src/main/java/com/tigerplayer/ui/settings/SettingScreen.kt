@@ -87,6 +87,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
@@ -310,7 +311,8 @@ fun SettingsScreen(
                     trailingContent = {
                         Switch(
                             checked = settings.coverScreenAlbumCarousel,
-                            onCheckedChange = viewModel::setCoverScreenAlbumCarousel
+                            onCheckedChange = viewModel::setCoverScreenAlbumCarousel,
+                            modifier = Modifier.testTag(com.tigerplayer.ui.coverscreen.CoverScreenTestTags.SETTINGS_ALBUM_CAROUSEL)
                         )
                     },
                     colors = ListItemDefaults.colors(containerColor = Color.Transparent)
@@ -1151,7 +1153,8 @@ private fun ApiHealthSection(viewModel: SettingsViewModel, accent: Color) {
                 OutlinedButton(
                     onClick = { viewModel.refreshApiHealth() },
                     enabled = !isChecking,
-                    shape = RoundedCornerShape(10.dp)
+                    shape = RoundedCornerShape(10.dp),
+                    modifier = Modifier.testTag(com.tigerplayer.ui.coverscreen.CoverScreenTestTags.SETTINGS_API_HEALTH_CHECK)
                 ) {
                     Icon(
                         imageVector = Icons.Rounded.Refresh,
@@ -1254,7 +1257,8 @@ private fun StorageSection(viewModel: SettingsViewModel, accent: Color) {
                 }
 
                 IconButton(
-                    onClick = { viewModel.refreshStorageBreakdown() }
+                    onClick = { viewModel.refreshStorageBreakdown() },
+                    modifier = Modifier.testTag(com.tigerplayer.ui.coverscreen.CoverScreenTestTags.SETTINGS_STORAGE_REFRESH)
                 ) {
                     Icon(
                         imageVector = Icons.Rounded.Refresh,
@@ -1382,7 +1386,9 @@ private fun StorageSection(viewModel: SettingsViewModel, accent: Color) {
             }
             OutlinedButton(
                 onClick = { showPurgeAllDialog = true },
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag(com.tigerplayer.ui.coverscreen.CoverScreenTestTags.SETTINGS_STORAGE_PURGE_ALL),
                 colors = ButtonDefaults.outlinedButtonColors(
                     contentColor = TigerNeonRed
                 ),
@@ -1441,7 +1447,7 @@ private fun StorageSection(viewModel: SettingsViewModel, accent: Color) {
 }
 
 @Composable
-private fun StorageBreakdownBar(
+internal fun StorageBreakdownBar(
     breakdown: StorageBreakdown,
     modifier: Modifier = Modifier
 ) {

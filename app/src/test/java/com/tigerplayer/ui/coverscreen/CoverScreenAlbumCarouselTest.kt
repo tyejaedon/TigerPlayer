@@ -50,6 +50,17 @@ class CoverScreenAlbumCarouselTest {
     }
 
     @Test
+    fun `scrubberProgressToIndex maps 1-based TalkBack progress safely`() {
+        assertEquals(0, scrubberProgressToIndex(0f, 5))
+        assertEquals(0, scrubberProgressToIndex(1f, 5))
+        assertEquals(2, scrubberProgressToIndex(3f, 5))
+        assertEquals(4, scrubberProgressToIndex(5f, 5))
+        assertEquals(4, scrubberProgressToIndex(99f, 5))
+        assertEquals(0, scrubberProgressToIndex(3f, 1))
+        assertEquals(0, scrubberProgressToIndex(2f, 0))
+    }
+
+    @Test
     fun `planCarouselAnchorSync restores anchor before emitting after search clear and reload`() {
         val searchCleared = planCarouselAnchorSync(
             itemIds = listOf("a", "b", "c"),

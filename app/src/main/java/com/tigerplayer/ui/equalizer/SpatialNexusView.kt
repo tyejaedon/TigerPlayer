@@ -9,6 +9,9 @@ import androidx.compose.material.icons.filled.GraphicEq
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -28,6 +31,7 @@ fun SpatialNexusView(
     onClose: (() -> Unit)? = null
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    var isDraggingSpatialNode by remember { mutableStateOf(false) }
 
     Scaffold(
         modifier = modifier
@@ -39,7 +43,7 @@ fun SpatialNexusView(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding)
-                .verticalScroll(rememberScrollState())
+                .verticalScroll(rememberScrollState(), enabled = !isDraggingSpatialNode)
                 .padding(start = 12.dp, end = 12.dp, top = 12.dp, bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
@@ -64,7 +68,7 @@ fun SpatialNexusView(
                         text = "SPATIAL NEXUS",
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Black,
-                        color = Color.White,
+                        color = MaterialTheme.colorScheme.onSurface,
                         letterSpacing = 1.2.sp
                     )
                 }
@@ -72,13 +76,13 @@ fun SpatialNexusView(
                     IconButton(
                         onClick = onClose,
                         modifier = Modifier
-                            .defaultMinSize(minWidth = 44.dp, minHeight = 44.dp)
-                            .size(44.dp)
+                            .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
+                            .size(48.dp)
                     ) {
                         Icon(
                             imageVector = Icons.Default.Close,
                             contentDescription = "Close",
-                            tint = Color.White,
+                            tint = MaterialTheme.colorScheme.onSurface,
                             modifier = Modifier.size(20.dp)
                         )
                     }
@@ -101,14 +105,15 @@ fun SpatialNexusView(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(220.dp),
-                onNodeDragged = viewModel::moveSpatialNode
+                onNodeDragged = viewModel::moveSpatialNode,
+                onNodeDragStateChanged = { dragging -> isDraggingSpatialNode = dragging }
             )
 
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
                     text = "ALIGNMENTS",
                     style = MaterialTheme.typography.labelSmall,
-                    color = Color.White.copy(alpha = 0.65f),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                     fontWeight = FontWeight.Black,
                     letterSpacing = 2.sp,
                     modifier = Modifier.padding(start = 6.dp)

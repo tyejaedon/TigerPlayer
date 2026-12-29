@@ -70,11 +70,15 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.setProgress
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -132,6 +136,14 @@ internal fun extractCarouselInitial(title: String): String {
 internal fun scrubberFractionToIndex(fraction: Float, totalCount: Int): Int {
     if (totalCount <= 1) return 0
     return (fraction.coerceIn(0f, 1f) * (totalCount - 1)).roundToInt().coerceIn(0, totalCount - 1)
+}
+
+/**
+ * Maps a 1-based accessibility progress value (`1f..totalCount`) back to a valid 0-based index.
+ */
+internal fun scrubberProgressToIndex(progress: Float, totalCount: Int): Int {
+    if (totalCount <= 1) return 0
+    return (progress.roundToInt() - 1).coerceIn(0, totalCount - 1)
 }
 
 internal data class CarouselAnchorSyncPlan(
@@ -773,11 +785,27 @@ internal fun CoverFlowSideScrubber(
             }
         }
 
+        val safeCurrentPage = currentPage.coerceIn(0, (totalCount - 1).coerceAtLeast(0))
         Box(
             modifier = Modifier
                 .height(132.dp)
-                .width(28.dp)
+                .width(48.dp)
                 .onSizeChanged { scrubberHeightPx = it.height.toFloat().coerceAtLeast(1f) }
+                .semantics {
+                    contentDescription = "Carousel fast scroll"
+                    stateDescription = "${safeCurrentPage + 1} of $totalCount"
+                    progressBarRangeInfo = ProgressBarRangeInfo(
+                        current = (safeCurrentPage + 1).toFloat(),
+                        range = 1f..totalCount.coerceAtLeast(1).toFloat(),
+                        steps = (totalCount - 2).coerceAtLeast(0)
+                    )
+                    setProgress { target ->
+                        val targetIndex = scrubberProgressToIndex(target, totalCount)
+                        lastScrubIndex = targetIndex
+                        onScrubTo(targetIndex)
+                        true
+                    }
+                }
                 .pointerInput(totalCount) {
                     detectDragGestures(
                         onDragStart = { offset ->
@@ -821,7 +849,7 @@ internal fun CoverFlowSideScrubber(
             Box(
                 modifier = Modifier
                     .fillMaxHeight()
-                    .width(28.dp),
+                    .width(48.dp),
                 contentAlignment = Alignment.TopCenter
             ) {
                 Box(

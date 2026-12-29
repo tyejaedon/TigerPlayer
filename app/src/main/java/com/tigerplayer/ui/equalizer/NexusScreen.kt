@@ -34,6 +34,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -205,7 +206,8 @@ internal fun NexusSpatialCanvas(
     curveBuffer: FloatArray = FloatArray(0),
     audioFrame: AudioReactiveFrame,
     modifier: Modifier = Modifier,
-    onNodeDragged: (String, Offset) -> Unit
+    onNodeDragged: (String, Offset) -> Unit,
+    onNodeDragStateChanged: (Boolean) -> Unit = {}
 ) {
     val haptic = LocalHapticFeedback.current
     val reactiveFrame by rememberUpdatedState(audioFrame)
@@ -301,6 +303,10 @@ internal fun NexusSpatialCanvas(
             val bandPeak = nodeBandPeak(node.id, reactiveFrame)
             val glowIntensity = (0.20f + bandPeak * 0.80f).coerceIn(0.20f, 1f)
 
+            DisposableEffect(node.id) {
+                onDispose { onNodeDragStateChanged(false) }
+            }
+
             Box(
                 modifier = Modifier
                     .testTag("nexus_node_${node.id}")
@@ -309,15 +315,27 @@ internal fun NexusSpatialCanvas(
                         with(LocalDensity.current) { py.toDp() - 34.dp }
                     )
                     .size(68.dp)
+                    // Notify parent scroll containers immediately on pointer down so vertical node
+                    // drags are not stolen by verticalScroll before detectDragGestures triggers.
+                    .pointerInput(node.id) {
+                        awaitPointerEventScope {
+                            while (true) {
+                                val event = awaitPointerEvent(androidx.compose.ui.input.pointer.PointerEventPass.Initial)
+                                onNodeDragStateChanged(event.changes.any { it.pressed })
+                            }
+                        }
+                    }
                     .pointerInput(node.id) {
                         detectDragGestures(
                             onDragStart = {
                                 isDragging = true
+                                onNodeDragStateChanged(true)
                                 dragOffset = node.spatialPos
                                 dragTick = 0
                             },
                             onDragEnd = {
                                 isDragging = false
+                                onNodeDragStateChanged(false)
                                 val snapX = if (abs(dragOffset.x) < 0.07f) 0f else dragOffset.x
                                 val snapY = if (abs(dragOffset.y) < 0.07f) 0f else dragOffset.y
                                 val snapped = Offset(snapX, snapY)
@@ -329,6 +347,7 @@ internal fun NexusSpatialCanvas(
                             },
                             onDragCancel = {
                                 isDragging = false
+                                onNodeDragStateChanged(false)
                                 onNodeDragged(node.id, dragOffset)
                             }
                         ) { change, dragAmount ->
