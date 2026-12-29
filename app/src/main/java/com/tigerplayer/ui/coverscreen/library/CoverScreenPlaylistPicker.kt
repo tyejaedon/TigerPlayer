@@ -91,6 +91,7 @@ internal fun LocalPlaylistPicker(
     smartPlaylists: List<SmartPlaylist> = emptyList(),
     onSmartPlaylistSelected: (SmartPlaylist) -> Unit = {},
     onCreateSmartPlaylist: () -> Unit = {},
+    isSearchFiltered: Boolean = false,
     initialCarouselPage: Int = 0,
     initialCarouselAnchorId: String? = null,
     onCarouselPositionChanged: (index: Int, anchorId: String?) -> Unit = { _, _ -> }
@@ -194,14 +195,16 @@ internal fun LocalPlaylistPicker(
         )
         val coroutineScope = rememberCoroutineScope()
 
-        LaunchedEffect(itemIds) {
+        LaunchedEffect(itemIds, isSearchFiltered) {
+            if (!shouldRestoreCarouselAnchor(isSearchFiltered, pagerState.isScrollInProgress)) return@LaunchedEffect
             val target = resolveCarouselIndex(itemIds, initialCarouselAnchorId, pagerState.currentPage)
             if (target != pagerState.currentPage && target in carouselItems.indices) {
                 pagerState.scrollToPage(target)
             }
         }
 
-        LaunchedEffect(pagerState, itemIds) {
+        LaunchedEffect(pagerState, itemIds, isSearchFiltered) {
+            if (!shouldPersistCarouselAnchor(isSearchFiltered)) return@LaunchedEffect
             snapshotFlow { pagerState.settledPage }
                 .distinctUntilChanged()
                 .collect { settled ->

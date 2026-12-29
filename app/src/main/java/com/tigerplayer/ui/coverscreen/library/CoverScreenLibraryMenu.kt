@@ -803,6 +803,7 @@ fun CoverScreenLibraryMenu(
                                 albums = filteredLocalAlbums,
                                 state = albumGridState,
                                 useCarousel = playerState.coverScreenAlbumCarousel,
+                                isSearchFiltered = searchQuery.isNotBlank(),
                                 initialCarouselPage = savedAlbumCarouselPage,
                                 initialCarouselAnchorId = savedAlbumCarouselAnchorId,
                                 onCarouselPositionChanged = { index, anchorId ->
@@ -812,11 +813,11 @@ fun CoverScreenLibraryMenu(
                                 onAlbumSelected = { selectedAlbum = it },
                                 onPlayAlbums = { selected ->
                                     val byKey = playerState.allTracks.groupBy {
-                                        com.tigerplayer.engine.playback.PlaybackQueuePolicy.normalizeAlbumKey(it.album)
+                                        coverScreenAlbumKey(it.album, it.artist)
                                     }
                                     val ordered = com.tigerplayer.engine.playback.PlaybackQueuePolicy.resolveOrderedAlbumTracks(
                                         selectedKeys = selected.map {
-                                            com.tigerplayer.engine.playback.PlaybackQueuePolicy.normalizeAlbumKey(it.name)
+                                            coverScreenAlbumKey(it.name, it.artistId)
                                         },
                                         tracksByAlbumKey = byKey
                                     )
@@ -828,11 +829,11 @@ fun CoverScreenLibraryMenu(
                                 },
                                 onPlayAlbumsNext = { selected ->
                                     val byKey = playerState.allTracks.groupBy {
-                                        com.tigerplayer.engine.playback.PlaybackQueuePolicy.normalizeAlbumKey(it.album)
+                                        coverScreenAlbumKey(it.album, it.artist)
                                     }
                                     val ordered = com.tigerplayer.engine.playback.PlaybackQueuePolicy.resolveOrderedAlbumTracks(
                                         selectedKeys = selected.map {
-                                            com.tigerplayer.engine.playback.PlaybackQueuePolicy.normalizeAlbumKey(it.name)
+                                            coverScreenAlbumKey(it.name, it.artistId)
                                         },
                                         tracksByAlbumKey = byKey
                                     )
@@ -845,11 +846,11 @@ fun CoverScreenLibraryMenu(
                                 },
                                 onQueueAlbums = { selected ->
                                     val byKey = playerState.allTracks.groupBy {
-                                        com.tigerplayer.engine.playback.PlaybackQueuePolicy.normalizeAlbumKey(it.album)
+                                        coverScreenAlbumKey(it.album, it.artist)
                                     }
                                     val ordered = com.tigerplayer.engine.playback.PlaybackQueuePolicy.resolveOrderedAlbumTracks(
                                         selectedKeys = selected.map {
-                                            com.tigerplayer.engine.playback.PlaybackQueuePolicy.normalizeAlbumKey(it.name)
+                                            coverScreenAlbumKey(it.name, it.artistId)
                                         },
                                         tracksByAlbumKey = byKey
                                     )
@@ -912,6 +913,7 @@ fun CoverScreenLibraryMenu(
                                     editingSmartPlaylist = null
                                     showSmartBuilder = true
                                 },
+                                isSearchFiltered = searchQuery.isNotBlank(),
                                 initialCarouselPage = savedPlaylistCarouselPage,
                                 initialCarouselAnchorId = savedPlaylistCarouselAnchorId,
                                 onCarouselPositionChanged = { index, anchorId ->

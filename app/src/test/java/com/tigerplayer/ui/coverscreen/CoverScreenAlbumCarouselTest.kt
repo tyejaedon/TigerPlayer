@@ -44,4 +44,25 @@ class CoverScreenAlbumCarouselTest {
         assertEquals(0, scrubberFractionToIndex(0.7f, 1))
         assertEquals(0, scrubberFractionToIndex(0.7f, 0))
     }
+
+    @Test
+    fun `anchor persistence and restore guards pause during search and active drags`() {
+        org.junit.Assert.assertTrue(shouldPersistCarouselAnchor(isSearchFiltered = false))
+        org.junit.Assert.assertFalse(shouldPersistCarouselAnchor(isSearchFiltered = true))
+
+        org.junit.Assert.assertTrue(shouldRestoreCarouselAnchor(isSearchFiltered = false, isScrollInProgress = false))
+        org.junit.Assert.assertFalse(shouldRestoreCarouselAnchor(isSearchFiltered = true, isScrollInProgress = false))
+        org.junit.Assert.assertFalse(shouldRestoreCarouselAnchor(isSearchFiltered = false, isScrollInProgress = true))
+        org.junit.Assert.assertFalse(shouldRestoreCarouselAnchor(isSearchFiltered = true, isScrollInProgress = true))
+    }
+
+    @Test
+    fun `coverScreenAlbumKey separates same-named albums by base artist`() {
+        val queen = coverScreenAlbumKey("Greatest Hits", "Queen")
+        val dylan = coverScreenAlbumKey("Greatest Hits", "Bob Dylan")
+        val queenFeat = coverScreenAlbumKey("greatest hits", "Queen feat. David Bowie")
+
+        org.junit.Assert.assertNotEquals(queen, dylan)
+        assertEquals(queen, queenFeat)
+    }
 }

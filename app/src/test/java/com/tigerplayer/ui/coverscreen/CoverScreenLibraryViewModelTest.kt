@@ -242,6 +242,34 @@ class CoverScreenLibraryViewModelTest {
         assertEquals(2, blankQuery.size)
     }
 
+    @Test
+    fun `buildCoverScreenAlbums and getCoverScreenAlbumTracks keep same-named albums by different artists distinct`() {
+        val tracks = listOf(
+            track(id = "q1", title = "Bohemian Rhapsody", artist = "Queen", album = "Greatest Hits", trackNumber = 1),
+            track(id = "q2", title = "Under Pressure", artist = "Queen feat. David Bowie", album = "Greatest Hits", trackNumber = 2),
+            track(id = "d1", title = "Like a Rolling Stone", artist = "Bob Dylan", album = "Greatest Hits", trackNumber = 1),
+            track(id = "d0", title = "Bonus Cut", artist = "Bob Dylan", album = "Greatest Hits", trackNumber = 0)
+        )
+
+        val albums = buildCoverScreenAlbums(tracks)
+        assertEquals(2, albums.size)
+        org.junit.Assert.assertNotEquals(albums[0].id, albums[1].id)
+
+        val queenAlbum = albums.first { it.artistId == "Queen" }
+        val dylanAlbum = albums.first { it.artistId == "Bob Dylan" }
+        assertEquals(2, queenAlbum.trackCount)
+        assertEquals(2, dylanAlbum.trackCount)
+
+        assertEquals(
+            listOf("Bohemian Rhapsody", "Under Pressure"),
+            getCoverScreenAlbumTracks(queenAlbum, tracks).map { it.title }
+        )
+        assertEquals(
+            listOf("Like a Rolling Stone", "Bonus Cut"),
+            getCoverScreenAlbumTracks(dylanAlbum, tracks).map { it.title }
+        )
+    }
+
     private fun track(
         id: String,
         title: String,

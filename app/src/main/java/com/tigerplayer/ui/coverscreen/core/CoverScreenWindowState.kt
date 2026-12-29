@@ -279,10 +279,13 @@ fun rememberCoverScreenWindowState(
     )
     val isInMultiWindowMode = activity?.isInMultiWindowMode == true
 
+    val imeKey = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) 0 else imeBottomDp
     val (baseWidthDp, baseHeightDp) = remember(
+        activity,
+        density.density,
         configuration.screenWidthDp,
         configuration.screenHeightDp,
-        imeBottomDp,
+        imeKey,
         displayChangeTick
     ) {
         resolveBaseWindowDimensions(
