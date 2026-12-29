@@ -9,6 +9,7 @@ import coil.memory.MemoryCache
 import com.tigerplayer.data.remote.NavidromeArtInterceptor
 import com.tigerplayer.data.remote.NavidromeUrlSigner
 import com.tigerplayer.data.repository.StatsEpoch
+import com.tigerplayer.di.SubsonicRetrofit
 import dagger.Lazy
 import dagger.hilt.android.HiltAndroidApp
 import javax.inject.Inject
@@ -17,6 +18,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
+import okhttp3.OkHttpClient
 
 @HiltAndroidApp
 class TigerPlayerApplication : Application(), ImageLoaderFactory {
@@ -26,6 +28,10 @@ class TigerPlayerApplication : Application(), ImageLoaderFactory {
 
 	@Inject
 	lateinit var navidromeUrlSigner: Lazy<NavidromeUrlSigner>
+
+	@Inject
+	@SubsonicRetrofit
+	lateinit var subsonicOkHttpClient: Lazy<OkHttpClient>
 
 	private val applicationScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
@@ -57,6 +63,7 @@ class TigerPlayerApplication : Application(), ImageLoaderFactory {
 	 * rotating token. Signing in an interceptor keeps every `AsyncImage` call site unchanged.
 	 */
 	override fun newImageLoader(): ImageLoader = ImageLoader.Builder(this)
+		.okHttpClient { subsonicOkHttpClient.get() }
 		.memoryCache {
 			MemoryCache.Builder(this)
 				.maxSizePercent(0.12)

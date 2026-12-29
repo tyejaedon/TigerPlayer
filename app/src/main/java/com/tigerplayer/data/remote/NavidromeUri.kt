@@ -75,6 +75,9 @@ class NavidromeUrlSigner @Inject constructor(
     fun sign(uri: Uri): Uri? {
         val id = NavidromeUri.resourceId(uri) ?: return null
         val baseUrl = navidromePrefs.serverUrlSnapshot()?.takeIf { it.isNotBlank() } ?: return null
+        if (baseUrl.startsWith("http://", ignoreCase = true) && !navidromePrefs.allowCleartextSnapshot()) {
+            return null
+        }
         val user = navidromePrefs.usernameSnapshot()?.takeIf { it.isNotBlank() } ?: return null
         val pass = navidromePrefs.passwordSnapshot()?.takeIf { it.isNotBlank() } ?: return null
 

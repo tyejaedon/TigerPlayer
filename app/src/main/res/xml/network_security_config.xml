@@ -1,3 +1,15 @@
+<!--
+  Option A (issue #549): Android's static network_security_config.xml cannot dynamically
+  whitelist arbitrary user-entered LAN/RFC1918 Navidrome server addresses at runtime.
+  Cleartext transport is enabled here solely so consented self-hosted Navidrome HTTP
+  servers can function; actual enforcement happens in OkHttp:
+    - NetworkModule.provideBaseClient() (all cloud APIs + WeatherApi): strict HTTPS-only
+      via HttpsOnlyInterceptor (application + network interceptor) and TLS ConnectionSpecs.
+    - NetworkModule.provideSubsonicClient() (Navidrome API, ApiHealthRepository Navidrome
+      probe, Coil ImageLoader): allows HTTP only for the exact host:port consented via
+      NavidromePrefs.allowCleartext (application + network interceptor, blocking redirects).
+    - NavidromeUrlSigner.sign(): returns null for unconsented http:// URLs.
+-->
 <network-security-config>
-    <base-config cleartextTrafficPermitted="false" />
+    <base-config cleartextTrafficPermitted="true" />
 </network-security-config>

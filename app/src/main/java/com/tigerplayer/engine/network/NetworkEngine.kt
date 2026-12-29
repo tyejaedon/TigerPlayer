@@ -43,11 +43,16 @@ class NetworkEngine @Inject constructor(
     val autoConnectEvent: Flow<Boolean> = combine(
         navidromePrefs.serverUrl,
         navidromePrefs.username,
-        navidromePrefs.password
-    ) { url, user, pass ->
+        navidromePrefs.password,
+        navidromePrefs.allowCleartext
+    ) { url, user, pass, allowCleartext ->
         if (!url.isNullOrBlank() && !user.isNullOrBlank() && !pass.isNullOrBlank()) {
             val finalUrl = url.ensureValidUrl()
-            hostManager.currentBaseUrl = finalUrl
+            if (finalUrl.startsWith("http://", ignoreCase = true) && !allowCleartext) {
+                hostManager.clearTarget()
+                return@combine false
+            }
+            hostManager.setTarget(finalUrl, allowCleartext)
             navidromeRepository.pingServer(user, pass).isSuccess
         } else {
             false
@@ -87,16 +92,26 @@ class NetworkEngine @Inject constructor(
         allowCleartext: Boolean = false
     ): Result<Unit> {
         val finalUrl = url.ensureValidUrl()
+        val isHttp = finalUrl.startsWith("http://", ignoreCase = true)
 
-        if (finalUrl.startsWith("http://") && !allowCleartext) {
+        if (isHttp && !allowCleartext) {
             return Result.failure(CleartextNotAcknowledgedException(finalUrl))
         }
 
-        hostManager.currentBaseUrl = finalUrl
+        val previousTarget = hostManager.activeTarget
+        hostManager.setTarget(finalUrl, allowCleartext && isHttp)
 
-        return navidromeRepository.pingServer(user, pass).map {
-            navidromePrefs.saveCredentials(finalUrl, user, pass)
-        }
+        return navidromeRepository.pingServer(user, pass)
+            .onFailure {
+                if (previousTarget != null) {
+                    hostManager.setTarget(previousTarget.baseUrl, previousTarget.allowCleartext)
+                } else {
+                    hostManager.clearTarget()
+                }
+            }
+            .map {
+                navidromePrefs.saveCredentials(finalUrl, user, pass, allowCleartext = allowCleartext && isHttp)
+            }
     }
 
     /** Returns the unified library flow (local + remote tracks). */
@@ -104,8 +119,14 @@ class NetworkEngine @Inject constructor(
         val user = navidromePrefs.username.firstOrNull()
         val pass = navidromePrefs.password.firstOrNull()
         val url = navidromePrefs.serverUrl.firstOrNull()
+        val allowCleartext = navidromePrefs.allowCleartext.firstOrNull() ?: false
 
-        url?.let { hostManager.currentBaseUrl = it }
+        if (url != null && url.startsWith("http://", ignoreCase = true) && !allowCleartext) {
+            hostManager.clearTarget()
+            return audioRepository.getUnifiedTracks(null, null, null)
+        }
+
+        url?.let { hostManager.setTarget(it, allowCleartext) }
 
         return audioRepository.getUnifiedTracks(user, pass, url)
     }
@@ -118,9 +139,13 @@ class NetworkEngine @Inject constructor(
 
     /** Ensures URL has protocol prefix and trailing slash. */
     private fun String.ensureValidUrl(): String {
+        val trimmed = trim()
         val clean = when {
-            startsWith("http://") || startsWith("https://") -> this
-            else -> "https://$this"
+            trimmed.startsWith("http://", ignoreCase = true) ->
+                "http://${trimmed.substring(7)}"
+            trimmed.startsWith("https://", ignoreCase = true) ->
+                "https://${trimmed.substring(8)}"
+            else -> "https://$trimmed"
         }
         return if (clean.endsWith("/")) clean else "$clean/"
     }

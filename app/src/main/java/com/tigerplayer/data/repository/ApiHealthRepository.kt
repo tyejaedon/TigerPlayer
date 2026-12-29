@@ -5,6 +5,7 @@ import com.tigerplayer.data.local.NavidromePrefs
 import com.tigerplayer.data.model.ApiEndpointStatus
 import com.tigerplayer.data.model.ApiHealthState
 import com.tigerplayer.data.model.isConfiguredBuildKey
+import com.tigerplayer.di.SubsonicRetrofit
 import java.net.UnknownServiceException
 import java.util.concurrent.TimeUnit
 import javax.inject.Inject
@@ -45,21 +46,31 @@ class ApiHealthRepository internal constructor(
     baseClient: OkHttpClient,
     private val spotifyAuthManager: SpotifyAuthManager,
     private val navidromePrefs: NavidromePrefs,
-    private val apiConfigProvider: () -> ApiKeysConfig
+    private val apiConfigProvider: () -> ApiKeysConfig,
+    navidromeClient: OkHttpClient = baseClient
 ) {
     @Inject
     constructor(
         baseClient: OkHttpClient,
+        @SubsonicRetrofit navidromeClient: OkHttpClient,
         spotifyAuthManager: SpotifyAuthManager,
         navidromePrefs: NavidromePrefs
     ) : this(
         baseClient = baseClient,
         spotifyAuthManager = spotifyAuthManager,
         navidromePrefs = navidromePrefs,
-        apiConfigProvider = ::defaultApiKeysConfig
+        apiConfigProvider = ::defaultApiKeysConfig,
+        navidromeClient = navidromeClient
     )
 
     private val probeClient: OkHttpClient = baseClient.newBuilder()
+        .connectTimeout(4, TimeUnit.SECONDS)
+        .readTimeout(4, TimeUnit.SECONDS)
+        .callTimeout(5, TimeUnit.SECONDS)
+        .followRedirects(true)
+        .build()
+
+    private val navidromeProbeClient: OkHttpClient = navidromeClient.newBuilder()
         .connectTimeout(4, TimeUnit.SECONDS)
         .readTimeout(4, TimeUnit.SECONDS)
         .callTimeout(5, TimeUnit.SECONDS)
@@ -181,11 +192,19 @@ class ApiHealthRepository internal constructor(
                             if (base.isEmpty()) {
                                 return@async status.copy(healthState = ApiHealthState.UNCONFIGURED)
                             }
-                            if (base.toHttpUrlOrNull() == null) {
+                            val parsed = base.toHttpUrlOrNull()
+                            if (parsed == null) {
                                 return@async status.copy(
                                     healthState = ApiHealthState.DEGRADED,
                                     latencyMs = null,
                                     detail = "Invalid server URL (expected http:// or https://)"
+                                )
+                            }
+                            if (!parsed.isHttps && !navidromePrefs.allowCleartextSnapshot()) {
+                                return@async status.copy(
+                                    healthState = ApiHealthState.DEGRADED,
+                                    latencyMs = null,
+                                    detail = "Cleartext HTTP not consented — re-link server"
                                 )
                             }
                             "$base/rest/ping.view"
@@ -224,7 +243,8 @@ class ApiHealthRepository internal constructor(
                 .head()
                 .header("User-Agent", "TigerPlayer-HealthCheck")
                 .build()
-            probeClient.newCall(request).execute().use { response ->
+            val client = if (base.id == "navidrome") navidromeProbeClient else probeClient
+            client.newCall(request).execute().use { response ->
                 val elapsed = (System.currentTimeMillis() - startMs).coerceAtLeast(1L)
                 val code = response.code
                 val (httpState, label) = when (code) {

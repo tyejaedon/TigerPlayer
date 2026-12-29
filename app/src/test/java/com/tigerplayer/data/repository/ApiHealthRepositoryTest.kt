@@ -176,6 +176,7 @@ class ApiHealthRepositoryTest {
 
         val cleartextPrefs = mockk<NavidromePrefs>()
         every { cleartextPrefs.serverUrlSnapshot() } returns "http://192.168.1.10:4533"
+        every { cleartextPrefs.allowCleartextSnapshot() } returns true
         val cleartextClient = OkHttpClient.Builder()
             .addInterceptor(Interceptor { chain ->
                 if (chain.request().url.host == "192.168.1.10") {

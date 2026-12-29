@@ -2,12 +2,16 @@ package com.tigerplayer.di
 
 import com.google.gson.Gson
 import com.tigerplayer.BuildConfig
+import com.tigerplayer.data.local.NavidromePrefs
 import com.tigerplayer.data.remote.DeezerRateLimitInterceptor
 import com.tigerplayer.data.remote.api.*
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
 import dagger.hilt.components.SingletonComponent
+import java.net.UnknownServiceException
+import okhttp3.ConnectionSpec
+import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.Interceptor
 import okhttp3.OkHttpClient
@@ -33,7 +37,79 @@ import javax.inject.Singleton
 
 @Singleton
 class SubsonicHostManager @Inject constructor() {
-    var currentBaseUrl: String = "http://localhost/"
+    data class Target(val baseUrl: String, val allowCleartext: Boolean)
+
+    @Volatile
+    var activeTarget: Target? = null
+        private set
+
+    var currentBaseUrl: String
+        get() = activeTarget?.baseUrl ?: "http://localhost/"
+        set(value) {
+            activeTarget = Target(baseUrl = value, allowCleartext = false)
+        }
+
+    fun setTarget(baseUrl: String, allowCleartext: Boolean) {
+        activeTarget = Target(
+            baseUrl = baseUrl,
+            allowCleartext = allowCleartext && baseUrl.startsWith("http://", ignoreCase = true)
+        )
+    }
+
+    fun clearTarget() {
+        activeTarget = null
+    }
+}
+
+class HttpsOnlyInterceptor : Interceptor {
+    override fun intercept(chain: Interceptor.Chain): Response {
+        val url = chain.request().url
+        if (!url.isHttps) {
+            throw UnknownServiceException("Cleartext HTTP is not permitted for ${url.host}")
+        }
+        return chain.proceed(chain.request())
+    }
+}
+
+/**
+ * Enforces HTTPS everywhere except the exact host:port explicitly consented by the user
+ * for self-hosted Navidrome (issue #549). Must be installed as both an application
+ * interceptor (after [DynamicUrlInterceptor]) and a network interceptor so redirects
+ * cannot downgrade to an unconsented cleartext host.
+ */
+class ConsentedNavidromeCleartextInterceptor(
+    private val navidromePrefs: NavidromePrefs,
+    private val hostManager: SubsonicHostManager
+) : Interceptor {
+    override fun intercept(chain: Interceptor.Chain): Response {
+        val url = chain.request().url
+        if (!url.isHttps && !isConsentedHttpTarget(url)) {
+            throw UnknownServiceException(
+                "Cleartext HTTP is not permitted for ${url.host}:${url.port} without Navidrome consent"
+            )
+        }
+        return chain.proceed(chain.request())
+    }
+
+    private fun isConsentedHttpTarget(url: HttpUrl): Boolean {
+        val active = hostManager.activeTarget
+        if (active != null && active.allowCleartext) {
+            val activeUrl = active.baseUrl.toHttpUrlOrNull()
+            if (activeUrl != null && !activeUrl.isHttps && matchesHostAndPort(activeUrl, url)) {
+                return true
+            }
+        }
+        if (navidromePrefs.allowCleartextSnapshot()) {
+            val savedUrl = navidromePrefs.serverUrlSnapshot()?.toHttpUrlOrNull()
+            if (savedUrl != null && !savedUrl.isHttps && matchesHostAndPort(savedUrl, url)) {
+                return true
+            }
+        }
+        return false
+    }
+
+    private fun matchesHostAndPort(consented: HttpUrl, request: HttpUrl): Boolean =
+        consented.host.equals(request.host, ignoreCase = true) && consented.port == request.port
 }
 
 class DynamicUrlInterceptor(private val hostManager: SubsonicHostManager) : Interceptor {
@@ -72,18 +148,37 @@ object NetworkModule {
 
     @Provides
     @Singleton
-    fun provideBaseClient(): OkHttpClient = OkHttpClient.Builder()
-        .connectTimeout(15, TimeUnit.SECONDS)
-        .readTimeout(15, TimeUnit.SECONDS)
-        .build()
+    fun provideBaseClient(): OkHttpClient {
+        val httpsOnly = HttpsOnlyInterceptor()
+        return OkHttpClient.Builder()
+            .connectTimeout(15, TimeUnit.SECONDS)
+            .readTimeout(15, TimeUnit.SECONDS)
+            .connectionSpecs(listOf(ConnectionSpec.MODERN_TLS, ConnectionSpec.COMPATIBLE_TLS))
+            .addInterceptor(httpsOnly)
+            .addNetworkInterceptor(httpsOnly)
+            .build()
+    }
 
     @Provides
     @Singleton
     @SubsonicRetrofit
-    fun provideSubsonicClient(base: OkHttpClient, host: SubsonicHostManager): OkHttpClient {
-        return base.newBuilder()
+    fun provideSubsonicClient(
+        host: SubsonicHostManager,
+        navidromePrefs: NavidromePrefs
+    ): OkHttpClient {
+        val cleartextGate = ConsentedNavidromeCleartextInterceptor(navidromePrefs, host)
+        return OkHttpClient.Builder()
             .addInterceptor(DynamicUrlInterceptor(host))
-            // THE FORTIFICATION: Extend timeouts just for the self-hosted archive
+            .addInterceptor(cleartextGate)
+            .addNetworkInterceptor(cleartextGate)
+            .connectionSpecs(
+                listOf(
+                    ConnectionSpec.MODERN_TLS,
+                    ConnectionSpec.COMPATIBLE_TLS,
+                    ConnectionSpec.CLEARTEXT
+                )
+            )
+            // Extended timeouts for self-hosted Navidrome servers
             .connectTimeout(30, TimeUnit.SECONDS)
             .readTimeout(30, TimeUnit.SECONDS)
             .retryOnConnectionFailure(true)
@@ -128,9 +223,10 @@ object NetworkModule {
 
     @Provides
     @Singleton
-    fun provideWeatherApi(): WeatherApiService {
+    fun provideWeatherApi(client: OkHttpClient): WeatherApiService {
         return Retrofit.Builder()
             .baseUrl("https://api.open-meteo.com/")
+            .client(client)
             .addConverterFactory(GsonConverterFactory.create())
             .build()
             .create(WeatherApiService::class.java)
