@@ -156,7 +156,7 @@ fun BinauralCrossfeedPanel(
                 style = MaterialTheme.typography.labelSmall,
                 fontWeight = FontWeight.Black,
                 letterSpacing = 1.5.sp,
-                color = Color.White.copy(alpha = 0.6f)
+                color = MaterialTheme.colorScheme.onSurfaceVariant
             )
             if (currentPreset != CrossfeedPreset.OFF && isBuiltInSpeakerOutput) {
                 Text(
@@ -247,7 +247,7 @@ fun StudioFaderStrip(
             .then(if (modifier == Modifier) Modifier.width(62.dp) else Modifier)
             .fillMaxHeight()
             .glassEffect(RoundedCornerShape(12.dp))
-            .border(if (isSelected) 1.5.dp else 0.5.dp, if (isSelected) TigerCyberCyan else Color.White.copy(alpha = 0.1f), RoundedCornerShape(12.dp))
+            .border(if (isSelected) 1.5.dp else 0.5.dp, if (isSelected) TigerCyberCyan else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f), RoundedCornerShape(12.dp))
             .clickable(onClick = onSelected)
     ) {
         Column(
@@ -269,7 +269,7 @@ fun StudioFaderStrip(
                     text = String.format(Locale.US, "%+.1f", band.gainDb),
                     style = MaterialTheme.typography.bodySmall,
                     fontWeight = FontWeight.Black,
-                    color = if (band.gainDb != 0f) Color.White else Color.White.copy(alpha = 0.5f),
+                    color = if (band.gainDb != 0f) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
                     fontSize = 11.sp
                 )
             }
@@ -285,9 +285,9 @@ fun StudioFaderStrip(
                     onClick = { onGainChanged((band.gainDb + 0.5f).coerceIn(-15f, 15f)) },
                     modifier = Modifier
                         .size(26.dp)
-                        .background(Color.White.copy(alpha = 0.08f), CircleShape)
+                        .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f), CircleShape)
                 ) {
-                    Icon(Icons.Default.Add, contentDescription = "Boost", tint = Color.White, modifier = Modifier.size(12.dp))
+                    Icon(Icons.Default.Add, contentDescription = "Boost", tint = MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(12.dp))
                 }
 
                 val verticalBias = (-band.gainDb / 15f).coerceIn(-1f, 1f)
@@ -317,7 +317,7 @@ fun StudioFaderStrip(
                             .fillMaxHeight(0.9f)
                             .width(6.dp)
                             .background(
-                                color = if (band.gainDb != 0f) band.color.copy(alpha = 0.15f) else Color.White.copy(alpha = 0.05f),
+                                color = if (band.gainDb != 0f) band.color.copy(alpha = 0.15f) else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f),
                                 shape = RoundedCornerShape(3.dp)
                             )
                     ) {
@@ -327,7 +327,7 @@ fun StudioFaderStrip(
                                 .width(2.dp)
                                 .align(Alignment.Center)
                                 .background(
-                                    color = if (band.gainDb != 0f) band.color.copy(alpha = 0.4f) else Color.White.copy(alpha = 0.15f),
+                                    color = if (band.gainDb != 0f) band.color.copy(alpha = 0.4f) else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.18f),
                                     shape = RoundedCornerShape(1.dp)
                                 )
                         )
@@ -337,7 +337,7 @@ fun StudioFaderStrip(
                         modifier = Modifier
                             .width(16.dp)
                             .height(2.dp)
-                            .background(Color.White.copy(alpha = 0.5f))
+                            .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f))
                     )
 
                     Box(
@@ -345,10 +345,10 @@ fun StudioFaderStrip(
                             .align(BiasAlignment(0f, verticalBias))
                             .size(18.dp)
                             .background(
-                                color = if (!band.isEnabled) Color.Gray else if (band.gainDb != 0f) band.color else Color.White,
+                                color = if (!band.isEnabled) Color.Gray else if (band.gainDb != 0f) band.color else MaterialTheme.colorScheme.onSurface,
                                 shape = CircleShape
                             )
-                            .border(2.dp, Color.Black.copy(alpha = 0.8f), CircleShape)
+                            .border(2.dp, MaterialTheme.colorScheme.background.copy(alpha = 0.8f), CircleShape)
                     )
                 }
 
@@ -356,9 +356,9 @@ fun StudioFaderStrip(
                     onClick = { onGainChanged((band.gainDb - 0.5f).coerceIn(-15f, 15f)) },
                     modifier = Modifier
                         .size(26.dp)
-                        .background(Color.White.copy(alpha = 0.08f), CircleShape)
+                        .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f), CircleShape)
                 ) {
-                    Icon(Icons.Default.Remove, contentDescription = "Cut", tint = Color.White, modifier = Modifier.size(12.dp))
+                    Icon(Icons.Default.Remove, contentDescription = "Cut", tint = MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(12.dp))
                 }
             }
 
@@ -943,7 +943,7 @@ fun EngineSourceToggle(
             .fillMaxWidth()
             .glassEffect(RoundedCornerShape(8.dp))
             .background(if (isActive) TigerCyberCyan.copy(alpha = 0.15f) else Color.Transparent)
-            .border(1.dp, if (isActive) TigerCyberCyan.copy(alpha = 0.5f) else Color.White.copy(alpha = 0.05f), RoundedCornerShape(8.dp))
+            .border(1.dp, if (isActive) TigerCyberCyan.copy(alpha = 0.5f) else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f), RoundedCornerShape(8.dp))
             .clickable(onClick = onToggle)
             .padding(horizontal = 12.dp, vertical = 10.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
@@ -961,7 +961,7 @@ fun EngineSourceToggle(
                 text = title,
                 style = MaterialTheme.typography.labelSmall,
                 fontWeight = FontWeight.Bold,
-                color = if (isActive) TigerCyberCyan else Color.White.copy(alpha = 0.6f),
+                color = if (isActive) TigerCyberCyan else MaterialTheme.colorScheme.onSurfaceVariant,
                 letterSpacing = 1.sp
             )
         }

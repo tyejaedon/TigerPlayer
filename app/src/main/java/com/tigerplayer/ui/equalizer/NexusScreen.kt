@@ -97,41 +97,43 @@ fun AuralNexusScreen(
     val audioFrame by viewModel.audioReactiveFrame.collectAsStateWithLifecycle()
     val presets = remember { com.tigerplayer.data.local.CoverScreenEqPreset.entries.map { it.displayName } }
 
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(NexusBg)
-    ) {
-        NebulaBackground(
-            points = uiState.frequencyResponseCurve,
-            audioFrame = audioFrame,
-            modifier = Modifier.fillMaxSize()
-        )
-
-        Column(Modifier.fillMaxSize().statusBarsPadding()) {
-            Header(
-                currentMood = uiState.currentMood,
-                onSwitchToStudio = { isStudioMode = true },
-                onClose = onClose
-            )
-
-            NexusSpatialCanvas(
-                nodes = uiState.nodes,
-                curveBuffer = uiState.frequencyResponseCurve,
+    com.tigerplayer.ui.theme.TigerDarkColorOverlay {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(NexusBg)
+        ) {
+            NebulaBackground(
+                points = uiState.frequencyResponseCurve,
                 audioFrame = audioFrame,
-                modifier = Modifier.weight(1f),
-                onNodeDragged = viewModel::moveNode
+                modifier = Modifier.fillMaxSize()
             )
 
-            Text(
-                text = "ACOUSTIC ALIGNMENTS",
-                style = MaterialTheme.typography.labelSmall,
-                color = NeonWhite.copy(alpha = 0.56f),
-                fontWeight = FontWeight.Black,
-                letterSpacing = 2.sp,
-                modifier = Modifier.padding(start = 24.dp, top = 24.dp, bottom = 8.dp)
-            )
-            NexusMoodPresetSelector(presets, uiState.currentMood, viewModel::setMoodPreset)
+            Column(Modifier.fillMaxSize().statusBarsPadding()) {
+                Header(
+                    currentMood = uiState.currentMood,
+                    onSwitchToStudio = { isStudioMode = true },
+                    onClose = onClose
+                )
+
+                NexusSpatialCanvas(
+                    nodes = uiState.nodes,
+                    curveBuffer = uiState.frequencyResponseCurve,
+                    audioFrame = audioFrame,
+                    modifier = Modifier.weight(1f),
+                    onNodeDragged = viewModel::moveNode
+                )
+
+                Text(
+                    text = "ACOUSTIC ALIGNMENTS",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = NeonWhite.copy(alpha = 0.56f),
+                    fontWeight = FontWeight.Black,
+                    letterSpacing = 2.sp,
+                    modifier = Modifier.padding(start = 24.dp, top = 24.dp, bottom = 8.dp)
+                )
+                NexusMoodPresetSelector(presets, uiState.currentMood, viewModel::setMoodPreset)
+            }
         }
     }
 }
@@ -236,6 +238,7 @@ internal fun NexusSpatialCanvas(
         val heightPx = constraints.maxHeight.toFloat()
         val cx = widthPx * 0.5f
         val cy = heightPx * 0.5f
+        val nodeCutoutColor = MaterialTheme.colorScheme.background
 
         Canvas(Modifier.fillMaxSize()) {
             val dashEffect = PathEffect.dashPathEffect(floatArrayOf(14f, 12f), 0f)
@@ -384,7 +387,7 @@ internal fun NexusSpatialCanvas(
                             radius = size.width * (0.45f + glowIntensity * 0.5f)
                         )
                         drawCircle(color = node.color, radius = 12.dp.toPx())
-                        drawCircle(color = NexusBg, radius = 6.dp.toPx())
+                        drawCircle(color = nodeCutoutColor, radius = 6.dp.toPx())
                     }
 
                     Text(

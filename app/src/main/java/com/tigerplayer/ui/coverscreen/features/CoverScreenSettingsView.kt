@@ -490,7 +490,7 @@ fun CoverScreenSettingsView(
                                             .background(swatch)
                                             .border(
                                                 width = if (isSelected) 2.5.dp else 1.dp,
-                                                color = if (isSelected) Color.White else Color.White.copy(alpha = 0.25f),
+                                                color = if (isSelected) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.25f),
                                                 shape = CircleShape
                                             )
                                             .then(if (isSelected) Modifier.tigerGlow(swatch) else Modifier)

@@ -937,7 +937,7 @@ private fun MainAppStudioEqualizerLayout(
                             onOpenAutoEq()
                         }
                     }
-                    .padding(horizontal = 10.dp, vertical = 6.dp)
+                    .padding(horizontal = 10.dp)
             ) {
                 Row(
                     modifier = Modifier.fillMaxSize(),
@@ -983,8 +983,8 @@ private fun MainAppStudioEqualizerLayout(
                         IconButton(
                             onClick = viewModel::removeAutoEqProfile,
                             modifier = Modifier
-                                .defaultMinSize(minWidth = 40.dp, minHeight = 40.dp)
-                                .size(40.dp)
+                                .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
+                                .size(48.dp)
                                 .testTag("MainEqRemoveAutoEqButton")
                         ) {
                             Icon(

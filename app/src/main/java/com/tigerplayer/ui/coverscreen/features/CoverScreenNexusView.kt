@@ -47,96 +47,98 @@ fun CoverScreenNexusView(
 
     val state by viewModel.uiState.collectAsStateWithLifecycle()
 
-    Box(
-        modifier = modifier
-            .fillMaxSize()
-            .background(Color.Black)
-            .clickable(onClick = onClose)
-            .testTag("CoverScreenNexusView")
-    ) {
-        Surface(
-            modifier = Modifier
-                .align(Alignment.BottomCenter)
-                .fillMaxWidth()
-                .padding(8.dp)
-                .pointerInput(Unit) { detectTapGestures(onTap = {}) }
-                .glassEffect(RoundedCornerShape(24.dp)),
-            color = Color(0xFF17181D).copy(alpha = 0.8f),
-            shape = RoundedCornerShape(24.dp),
-            contentColor = Color.White
+    com.tigerplayer.ui.theme.TigerDarkColorOverlay {
+        Box(
+            modifier = modifier
+                .fillMaxSize()
+                .background(Color.Black)
+                .clickable(onClick = onClose)
+                .testTag("CoverScreenNexusView")
         ) {
-            Column(
+            Surface(
                 modifier = Modifier
+                    .align(Alignment.BottomCenter)
                     .fillMaxWidth()
-                    .verticalScroll(rememberScrollState())
-                    .padding(16.dp),
-                horizontalAlignment = Alignment.CenterHorizontally
+                    .padding(8.dp)
+                    .pointerInput(Unit) { detectTapGestures(onTap = {}) }
+                    .glassEffect(RoundedCornerShape(24.dp)),
+                color = Color(0xFF17181D).copy(alpha = 0.8f),
+                shape = RoundedCornerShape(24.dp),
+                contentColor = Color.White
             ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Text(
-                        text = "Nexus Spatial EQ",
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold,
-                        color = TigerCyberCyan
-                    )
-
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        TextButton(
-                            onClick = { isHubMode = true },
-                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)
-                        ) {
-                            Text(
-                                text = "PEQ HUB →",
-                                style = MaterialTheme.typography.labelSmall,
-                                fontWeight = FontWeight.Bold,
-                                color = com.tigerplayer.ui.theme.TigerNeonOrange
-                            )
-                        }
-
-                        IconButton(onClick = onClose, modifier = Modifier.size(36.dp)) {
-                            Icon(Icons.Filled.Close, contentDescription = "Close EQ", tint = Color.White)
-                        }
-                    }
-                }
-
-                Spacer(modifier = Modifier.height(10.dp))
-
-                com.tigerplayer.ui.equalizer.DspSignalChainPill(state = state)
-
-                Spacer(modifier = Modifier.height(10.dp))
-
-                TwoWayEngineSourceSwitcher(
-                    activeSource = state.activeEngineSource,
-                    onSelectSource = viewModel::setActiveEngineSource,
-                    allowToggleOff = true,
-                    onToggleOff = { viewModel.setActiveEngineSource(EqualizerEngineSource.PARAMETRIC_BANDS) }
-                )
-
-                Spacer(modifier = Modifier.height(10.dp))
-
-                // Reactive 2D Spatial Canvas with Magnification Lens
-                NexusSpatialCanvas(
-                    nodes = state.spatialNodes,
-                    curvePoints = state.frequencyCurvePoints,
-                    audioFrame = state.audioReactiveFrame,
+                Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(220.dp),
-                    onNodeDragged = viewModel::moveSpatialNode
-                )
+                        .verticalScroll(rememberScrollState())
+                        .padding(16.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text(
+                            text = "Nexus Spatial EQ",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = TigerCyberCyan
+                        )
 
-                Spacer(modifier = Modifier.height(12.dp))
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            TextButton(
+                                onClick = { isHubMode = true },
+                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)
+                            ) {
+                                Text(
+                                    text = "PEQ HUB →",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = FontWeight.Bold,
+                                    color = com.tigerplayer.ui.theme.TigerNeonOrange
+                                )
+                            }
 
-                // Interactive Mood Selector
-                NexusMoodPresetSelector(
-                    presets = com.tigerplayer.data.local.CoverScreenEqPreset.entries.map { it.displayName },
-                    selected = state.spatialMood,
-                    onSelectMood = viewModel::setSpatialMoodPreset
-                )
+                            IconButton(onClick = onClose, modifier = Modifier.size(36.dp)) {
+                                Icon(Icons.Filled.Close, contentDescription = "Close EQ", tint = Color.White)
+                            }
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.height(10.dp))
+
+                    com.tigerplayer.ui.equalizer.DspSignalChainPill(state = state)
+
+                    Spacer(modifier = Modifier.height(10.dp))
+
+                    TwoWayEngineSourceSwitcher(
+                        activeSource = state.activeEngineSource,
+                        onSelectSource = viewModel::setActiveEngineSource,
+                        allowToggleOff = true,
+                        onToggleOff = { viewModel.setActiveEngineSource(EqualizerEngineSource.PARAMETRIC_BANDS) }
+                    )
+
+                    Spacer(modifier = Modifier.height(10.dp))
+
+                    // Reactive 2D Spatial Canvas with Magnification Lens
+                    NexusSpatialCanvas(
+                        nodes = state.spatialNodes,
+                        curvePoints = state.frequencyCurvePoints,
+                        audioFrame = state.audioReactiveFrame,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(220.dp),
+                        onNodeDragged = viewModel::moveSpatialNode
+                    )
+
+                    Spacer(modifier = Modifier.height(12.dp))
+
+                    // Interactive Mood Selector
+                    NexusMoodPresetSelector(
+                        presets = com.tigerplayer.data.local.CoverScreenEqPreset.entries.map { it.displayName },
+                        selected = state.spatialMood,
+                        onSelectMood = viewModel::setSpatialMoodPreset
+                    )
+                }
             }
         }
     }

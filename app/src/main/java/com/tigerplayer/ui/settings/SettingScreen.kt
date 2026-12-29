@@ -1212,7 +1212,9 @@ private fun ApiHealthSection(viewModel: SettingsViewModel, accent: Color) {
                             style = MaterialTheme.typography.labelSmall,
                             color = badgeColor,
                             fontWeight = FontWeight.Black,
-                            fontSize = 10.sp
+                            fontSize = 10.sp,
+                            maxLines = 1,
+                            softWrap = false
                         )
                     }
                 }
