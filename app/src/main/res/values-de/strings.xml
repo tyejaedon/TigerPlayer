@@ -116,7 +116,7 @@
     <string name="api_health_state_unreachable">Offline</string>
     <string name="api_health_section_title">APIs &amp; Status</string>
     <string name="api_health_header">API-STATUS &amp; ERREICHBARKEIT</string>
-    <string name="api_health_summary">%1$d / %2$d konfiguriert • Schlüssel nie angezeigt</string>
+    <string name="api_health_summary">%1$d / %2$d konfiguriert • Schlüssel verborgen</string>
     <string name="api_health_check">PRÜFEN</string>
     <string name="api_health_checking">PRÜFE…</string>
 
@@ -130,7 +130,7 @@
     <string name="storage_cat_lyrics">Synchronisierte Texte (~gesch.)</string>
     <string name="storage_cat_artists">Künstlerbiografien (~gesch.)</string>
     <string name="storage_cat_waveforms">Wellenform-Spitzen (~gesch.)</string>
-    <string name="storage_cat_database_main">Room-Datenbank (Haupt)</string>
+    <string name="storage_cat_database_main">Room-Datenbank (Basis)</string>
     <string name="storage_cat_database_journal">DB-Journal (WAL / SHM)</string>
     <string name="storage_cat_app_files">App-Dateien &amp; DataStore</string>
     <string name="storage_cat_shared_prefs">Einstellungen &amp; Schlüssel</string>
@@ -141,8 +141,26 @@
     <string name="storage_purge_all_disk">ALLE TEMP-ARCHIVE LÖSCHEN (%1$s)</string>
     <string name="storage_purge_all_with_est">ALLE TEMP-ARCHIVE LÖSCHEN (%1$s + ~%2$s gesch. DB)</string>
     <string name="storage_purge_dialog_title">TEMP-ARCHIVE LÖSCHEN?</string>
+    <string name="storage_purge_dialog_body">Dadurch werden %1$s Festplattencache durch Löschen von Covern, HTTP- &amp; Temp-Cache, externem Cache, heruntergeladenen Texten, Künstler-Metadaten und Wellenformen freigegeben.\n\nDeine Wiedergabelisten, dein Verlauf und deine Einstellungen werden NICHT gelöscht.</string>
+    <string name="storage_purge_dialog_body_with_est">Dadurch werden %1$s Festplattencache plus ~%2$s gesch. in der DB durch Löschen von Covern, HTTP- &amp; Temp-Cache, externem Cache, heruntergeladenen Texten, Künstler-Metadaten und Wellenformen freigegeben.\n\nDeine Wiedergabelisten, dein Verlauf und deine Einstellungen werden NICHT gelöscht.</string>
     <string name="storage_purge_dialog_confirm">ARCHIVE LÖSCHEN</string>
     <string name="storage_purge_dialog_cancel">ABBRECHEN</string>
+    <string name="storage_subtitle_cached_files">%1$s • %2$d Cache-Dateien</string>
+    <string name="storage_subtitle_files">%1$s • %2$d Dateien</string>
+    <string name="storage_subtitle_db_rows">%1$s • %2$d DB-Einträge</string>
+    <string name="storage_subtitle_rows">%1$s • %2$d Einträge</string>
+    <string name="storage_subtitle_playlists_full">%1$s • Playlists, Mediathek &amp; Verlauf</string>
+    <string name="storage_subtitle_playlists_compact">%1$s • Playlists &amp; Verlauf</string>
+    <string name="storage_subtitle_wal">%1$s • Write-Ahead-Log</string>
+    <string name="storage_legend_artwork">Cover</string>
+    <string name="storage_legend_temp_cache">Temp-Cache</string>
+    <string name="storage_legend_external">Extern</string>
+    <string name="storage_legend_database">Datenbank</string>
+    <string name="storage_legend_journal">Journal</string>
+    <string name="storage_legend_files_prefs">Dateien &amp; Einst.</string>
+    <string name="action_cancel">ABBRECHEN</string>
+    <string name="action_close">Schließen</string>
+    <string name="action_done">Fertig</string>
 
     <!-- Settings & Cover Flow -->
     <string name="settings_album_cover_flow_title">Album Cover Flow</string>
@@ -157,15 +175,16 @@
     <string name="eq_preamp_label">VORVERSTÄRKER</string>
     <string name="eq_tune_bands_button">FREQUENZBÄNDER ANPASSEN</string>
     <string name="eq_precision_tuning_title">PRÄZISIONS-TUNING</string>
+    <string name="eq_mode_bands_subtitle">MODUS: %1$s • %2$d BÄNDER</string>
     <string name="eq_precision_faders_label">PRÄZISIONSREGLER (SEITLICH SCROLLBAR)</string>
-    <string name="eq_reset_flat">Linear</string>
+    <string name="eq_reset_flat">Auf Linear zurücksetzen</string>
     <string name="eq_flat">Linear</string>
-    <string name="eq_flat_reset">Linear / Reset</string>
+    <string name="eq_flat_reset">Linear / Zurücksetzen</string>
     <string name="eq_done_tuning">Fertig</string>
     <string name="eq_restore">Wiederherstellen</string>
     <string name="eq_disable_autoeq">AutoEq aus</string>
     <string name="eq_match">Anpassen</string>
-    <string name="eq_auto_match">AUTO-MATCH</string>
+    <string name="eq_auto_match">AUTO-ANPASSUNG</string>
     <string name="eq_on">AN</string>
     <string name="eq_byp">BYP</string>
 </resources>

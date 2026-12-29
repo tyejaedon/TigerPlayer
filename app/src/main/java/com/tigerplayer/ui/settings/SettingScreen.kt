@@ -306,7 +306,7 @@ fun SettingsScreen(
                 )
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.25f))
                 ListItem(
-                    headlineContent = { Text(androidx.compose.ui.res.stringResource(com.tigerplayer.R.string.settings_album_cover_flow_title).uppercase(java.util.Locale.ROOT), fontWeight = FontWeight.Bold) },
+                    headlineContent = { Text(androidx.compose.ui.res.stringResource(com.tigerplayer.R.string.settings_album_cover_flow_title).uppercase(androidx.compose.ui.platform.LocalConfiguration.current.locales[0]), fontWeight = FontWeight.Bold) },
                     supportingContent = { Text(androidx.compose.ui.res.stringResource(com.tigerplayer.R.string.settings_album_cover_flow_desc)) },
                     leadingContent = { Icon(Icons.Rounded.ViewCarousel, null, tint = accent) },
                     trailingContent = {
@@ -963,7 +963,7 @@ private fun ConnectedAccountsSection(viewModel: SettingsViewModel, accent: Color
             },
             dismissButton = {
                 TextButton(onClick = { pendingLogout = null }) {
-                    Text(androidx.compose.ui.res.stringResource(com.tigerplayer.R.string.storage_purge_dialog_cancel))
+                    Text(androidx.compose.ui.res.stringResource(com.tigerplayer.R.string.action_cancel))
                 }
             }
         )
@@ -1208,7 +1208,7 @@ private fun ApiHealthSection(viewModel: SettingsViewModel, accent: Color) {
                             .padding(horizontal = 8.dp, vertical = 4.dp)
                     ) {
                         Text(
-                            text = androidx.compose.ui.res.stringResource(api.healthState.labelRes).uppercase(java.util.Locale.ROOT),
+                            text = androidx.compose.ui.res.stringResource(api.healthState.labelRes).uppercase(androidx.compose.ui.platform.LocalConfiguration.current.locales[0]),
                             style = MaterialTheme.typography.labelSmall,
                             color = badgeColor,
                             fontWeight = FontWeight.Black,
@@ -1284,7 +1284,7 @@ private fun StorageSection(viewModel: SettingsViewModel, accent: Color) {
             // Category Breakdown Items
             StorageCategoryRow(
                 title = androidx.compose.ui.res.stringResource(com.tigerplayer.R.string.storage_cat_artwork),
-                subtitle = "${breakdown.artwork.formattedSize} • ${breakdown.artwork.itemCount ?: 0} cached files",
+                subtitle = androidx.compose.ui.res.stringResource(com.tigerplayer.R.string.storage_subtitle_cached_files, breakdown.artwork.formattedSize, breakdown.artwork.itemCount ?: 0),
                 color = TigerCyberCyan,
                 onClear = if (breakdown.artwork.sizeBytes > 0) {
                     { viewModel.clearArtworkCache() }
@@ -1295,7 +1295,7 @@ private fun StorageSection(viewModel: SettingsViewModel, accent: Color) {
 
             StorageCategoryRow(
                 title = androidx.compose.ui.res.stringResource(com.tigerplayer.R.string.storage_cat_other_cache),
-                subtitle = "${breakdown.otherCache.formattedSize} • ${breakdown.otherCache.itemCount ?: 0} files",
+                subtitle = androidx.compose.ui.res.stringResource(com.tigerplayer.R.string.storage_subtitle_files, breakdown.otherCache.formattedSize, breakdown.otherCache.itemCount ?: 0),
                 color = TigerCyberCyan.copy(alpha = 0.72f),
                 onClear = if (breakdown.otherCache.sizeBytes > 0) {
                     { viewModel.clearOtherCache() }
@@ -1306,7 +1306,7 @@ private fun StorageSection(viewModel: SettingsViewModel, accent: Color) {
 
             StorageCategoryRow(
                 title = androidx.compose.ui.res.stringResource(com.tigerplayer.R.string.storage_cat_external_cache),
-                subtitle = "${breakdown.externalCache.formattedSize} • ${breakdown.externalCache.itemCount ?: 0} files",
+                subtitle = androidx.compose.ui.res.stringResource(com.tigerplayer.R.string.storage_subtitle_files, breakdown.externalCache.formattedSize, breakdown.externalCache.itemCount ?: 0),
                 color = TigerCyberCyan.copy(alpha = 0.52f),
                 onClear = if (breakdown.externalCache.sizeBytes > 0) {
                     { viewModel.clearExternalCache() }
@@ -1317,7 +1317,7 @@ private fun StorageSection(viewModel: SettingsViewModel, accent: Color) {
 
             StorageCategoryRow(
                 title = androidx.compose.ui.res.stringResource(com.tigerplayer.R.string.storage_cat_lyrics),
-                subtitle = "${breakdown.lyrics.formattedSize} • ${breakdown.lyrics.itemCount ?: 0} DB rows",
+                subtitle = androidx.compose.ui.res.stringResource(com.tigerplayer.R.string.storage_subtitle_db_rows, breakdown.lyrics.formattedSize, breakdown.lyrics.itemCount ?: 0),
                 color = TigerNeonOrange,
                 onClear = if ((breakdown.lyrics.itemCount ?: 0) > 0) {
                     { viewModel.clearLyricsCache() }
@@ -1328,7 +1328,7 @@ private fun StorageSection(viewModel: SettingsViewModel, accent: Color) {
 
             StorageCategoryRow(
                 title = androidx.compose.ui.res.stringResource(com.tigerplayer.R.string.storage_cat_artists),
-                subtitle = "${breakdown.artists.formattedSize} • ${breakdown.artists.itemCount ?: 0} DB rows",
+                subtitle = androidx.compose.ui.res.stringResource(com.tigerplayer.R.string.storage_subtitle_db_rows, breakdown.artists.formattedSize, breakdown.artists.itemCount ?: 0),
                 color = TigerSpectralViolet,
                 onClear = if ((breakdown.artists.itemCount ?: 0) > 0) {
                     { viewModel.clearArtistCache() }
@@ -1339,7 +1339,7 @@ private fun StorageSection(viewModel: SettingsViewModel, accent: Color) {
 
             StorageCategoryRow(
                 title = androidx.compose.ui.res.stringResource(com.tigerplayer.R.string.storage_cat_waveforms),
-                subtitle = "${breakdown.waveforms.formattedSize} • ${breakdown.waveforms.itemCount ?: 0} DB rows",
+                subtitle = androidx.compose.ui.res.stringResource(com.tigerplayer.R.string.storage_subtitle_db_rows, breakdown.waveforms.formattedSize, breakdown.waveforms.itemCount ?: 0),
                 color = TigerToxicLime,
                 onClear = if ((breakdown.waveforms.itemCount ?: 0) > 0) {
                     { viewModel.clearWaveformCache() }
@@ -1350,7 +1350,7 @@ private fun StorageSection(viewModel: SettingsViewModel, accent: Color) {
 
             StorageCategoryRow(
                 title = androidx.compose.ui.res.stringResource(com.tigerplayer.R.string.storage_cat_database_main),
-                subtitle = "${breakdown.databaseMain.formattedSize} • Playlists, library & history",
+                subtitle = androidx.compose.ui.res.stringResource(com.tigerplayer.R.string.storage_subtitle_playlists_full, breakdown.databaseMain.formattedSize),
                 color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f),
                 onClear = null,
                 isProtected = true
@@ -1360,7 +1360,7 @@ private fun StorageSection(viewModel: SettingsViewModel, accent: Color) {
 
             StorageCategoryRow(
                 title = androidx.compose.ui.res.stringResource(com.tigerplayer.R.string.storage_cat_database_journal),
-                subtitle = "${breakdown.databaseJournal.formattedSize} • Write-ahead log",
+                subtitle = androidx.compose.ui.res.stringResource(com.tigerplayer.R.string.storage_subtitle_wal, breakdown.databaseJournal.formattedSize),
                 color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.42f),
                 onClear = null,
                 isProtected = true
@@ -1370,7 +1370,7 @@ private fun StorageSection(viewModel: SettingsViewModel, accent: Color) {
 
             StorageCategoryRow(
                 title = androidx.compose.ui.res.stringResource(com.tigerplayer.R.string.storage_cat_app_files),
-                subtitle = "${breakdown.appFiles.formattedSize} • ${breakdown.appFiles.itemCount ?: 0} files",
+                subtitle = androidx.compose.ui.res.stringResource(com.tigerplayer.R.string.storage_subtitle_files, breakdown.appFiles.formattedSize, breakdown.appFiles.itemCount ?: 0),
                 color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.30f),
                 onClear = null,
                 isProtected = true
@@ -1380,7 +1380,7 @@ private fun StorageSection(viewModel: SettingsViewModel, accent: Color) {
 
             StorageCategoryRow(
                 title = androidx.compose.ui.res.stringResource(com.tigerplayer.R.string.storage_cat_shared_prefs),
-                subtitle = "${breakdown.sharedPrefs.formattedSize} • ${breakdown.sharedPrefs.itemCount ?: 0} files",
+                subtitle = androidx.compose.ui.res.stringResource(com.tigerplayer.R.string.storage_subtitle_files, breakdown.sharedPrefs.formattedSize, breakdown.sharedPrefs.itemCount ?: 0),
                 color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.30f),
                 onClear = null,
                 isProtected = true
@@ -1427,11 +1427,19 @@ private fun StorageSection(viewModel: SettingsViewModel, accent: Color) {
                 )
             },
             text = {
-                val dbEstimateNote = if (breakdown.estimatedPurgeableDbBytes > 0L) {
-                    " plus ~${breakdown.formattedEstimatedDbSize} est. inside DB"
-                } else ""
                 Text(
-                    text = "This will free ${breakdown.formattedPurgeableDiskSize} of disk cache$dbEstimateNote by purging album artwork, HTTP & temp cache, external cache, downloaded lyrics, artist metadata, and waveform analysis peaks.\n\nYour playlists, play history, and preferences will NOT be deleted.",
+                    text = if (breakdown.estimatedPurgeableDbBytes > 0L) {
+                        androidx.compose.ui.res.stringResource(
+                            com.tigerplayer.R.string.storage_purge_dialog_body_with_est,
+                            breakdown.formattedPurgeableDiskSize,
+                            breakdown.formattedEstimatedDbSize
+                        )
+                    } else {
+                        androidx.compose.ui.res.stringResource(
+                            com.tigerplayer.R.string.storage_purge_dialog_body,
+                            breakdown.formattedPurgeableDiskSize
+                        )
+                    },
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -1537,12 +1545,12 @@ internal fun StorageBreakdownBar(
                 .horizontalScroll(rememberScrollState()),
             horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            StorageLegendItem(color = TigerCyberCyan, label = "Artwork")
-            StorageLegendItem(color = TigerCyberCyan.copy(alpha = 0.72f), label = "Temp Cache")
-            StorageLegendItem(color = TigerCyberCyan.copy(alpha = 0.52f), label = "External")
-            StorageLegendItem(color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f), label = "Database")
-            StorageLegendItem(color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.42f), label = "Journal")
-            StorageLegendItem(color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.30f), label = "Files & Prefs")
+            StorageLegendItem(color = TigerCyberCyan, label = androidx.compose.ui.res.stringResource(com.tigerplayer.R.string.storage_legend_artwork))
+            StorageLegendItem(color = TigerCyberCyan.copy(alpha = 0.72f), label = androidx.compose.ui.res.stringResource(com.tigerplayer.R.string.storage_legend_temp_cache))
+            StorageLegendItem(color = TigerCyberCyan.copy(alpha = 0.52f), label = androidx.compose.ui.res.stringResource(com.tigerplayer.R.string.storage_legend_external))
+            StorageLegendItem(color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f), label = androidx.compose.ui.res.stringResource(com.tigerplayer.R.string.storage_legend_database))
+            StorageLegendItem(color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.42f), label = androidx.compose.ui.res.stringResource(com.tigerplayer.R.string.storage_legend_journal))
+            StorageLegendItem(color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.30f), label = androidx.compose.ui.res.stringResource(com.tigerplayer.R.string.storage_legend_files_prefs))
         }
     }
 }
@@ -1658,7 +1666,7 @@ private fun MatrixSection(
                 Icon(icon, null, tint = accent, modifier = Modifier.size(18.dp))
                 Spacer(modifier = Modifier.width(12.dp))
                 Text(
-                    text = title.uppercase(java.util.Locale.ROOT),
+                    text = title.uppercase(androidx.compose.ui.platform.LocalConfiguration.current.locales[0]),
                     style = MaterialTheme.typography.labelLarge,
                     color = accent,
                     fontWeight = FontWeight.Black,

@@ -7,7 +7,7 @@ import java.util.Locale
 /**
  * Categorization of storage consumers within TigerPlayer.
  */
-enum class StorageCategory(val displayName: String, @param:StringRes val displayNameRes: Int) {
+enum class StorageCategory(val displayName: String, @param:StringRes @get:StringRes val displayNameRes: Int) {
     ARTWORK("Artwork & Images", R.string.storage_cat_artwork),
     OTHER_CACHE("HTTP & Temp Cache", R.string.storage_cat_other_cache),
     EXTERNAL_CACHE("External Cache", R.string.storage_cat_external_cache),

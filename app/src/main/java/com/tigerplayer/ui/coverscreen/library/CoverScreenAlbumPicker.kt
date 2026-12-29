@@ -683,7 +683,7 @@ private fun CoverScreenAlbumCarousel(
                         color = Color.White
                     )
                     Text(
-                        text = album.artistId.uppercase(java.util.Locale.ROOT),
+                        text = album.artistId.uppercase(androidx.compose.ui.platform.LocalConfiguration.current.locales[0]),
                         style = MaterialTheme.typography.labelSmall,
                         fontWeight = FontWeight.Bold,
                         color = animatedAccent.copy(alpha = 0.92f),
@@ -1023,7 +1023,7 @@ internal fun CoverScreenAlbumCard(
 
         // Artist ID / name in uppercase
         Text(
-            text = album.artistId.uppercase(java.util.Locale.ROOT),
+            text = album.artistId.uppercase(androidx.compose.ui.platform.LocalConfiguration.current.locales[0]),
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             fontWeight = FontWeight.Bold,

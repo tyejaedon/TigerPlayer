@@ -8,7 +8,7 @@ import java.util.Locale
  * Operational state for an integrated remote API endpoint.
  * Never holds or exposes secret API keys or OAuth tokens.
  */
-enum class ApiHealthState(val label: String, @param:StringRes val labelRes: Int) {
+enum class ApiHealthState(val label: String, @param:StringRes @get:StringRes val labelRes: Int) {
     UNKNOWN("Not Checked", R.string.api_health_state_unknown),
     CHECKING("Checking...", R.string.api_health_state_checking),
     HEALTHY("Online", R.string.api_health_state_healthy),

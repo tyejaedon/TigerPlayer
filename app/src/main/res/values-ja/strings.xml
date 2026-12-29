@@ -112,7 +112,7 @@
     <string name="api_health_state_unknown">未確認</string>
     <string name="api_health_state_checking">確認中…</string>
     <string name="api_health_state_healthy">オンライン</string>
-    <string name="api_health_state_degraded">低下</string>
+    <string name="api_health_state_degraded">不安定</string>
     <string name="api_health_state_unconfigured">キー未設定</string>
     <string name="api_health_state_unreachable">オフライン</string>
     <string name="api_health_section_title">API とステータス</string>
@@ -134,7 +134,7 @@
     <string name="storage_cat_database_main">Room データベース（本体）</string>
     <string name="storage_cat_database_journal">DB ジャーナル（WAL / SHM）</string>
     <string name="storage_cat_app_files">アプリファイルと DataStore</string>
-    <string name="storage_cat_shared_prefs">設定と安全なキー</string>
+    <string name="storage_cat_shared_prefs">設定と保護されたキー</string>
     <string name="storage_cat_database_internal">コアデータベースと設定</string>
     <string name="storage_clear">削除</string>
     <string name="storage_protected">保護中</string>
@@ -142,8 +142,26 @@
     <string name="storage_purge_all_disk">一時キャッシュをすべて削除 (%1$s)</string>
     <string name="storage_purge_all_with_est">一時キャッシュをすべて削除 (%1$s + 推定DB ~%2$s)</string>
     <string name="storage_purge_dialog_title">一時キャッシュを削除しますか？</string>
+    <string name="storage_purge_dialog_body">アートワーク、HTTP・一時キャッシュ、外部キャッシュ、歌詞、アーティスト情報、波形データを削除してディスクキャッシュ %1$s を解放します。\n\nプレイリスト、再生履歴、設定は削除されません。</string>
+    <string name="storage_purge_dialog_body_with_est">アートワーク、HTTP・一時キャッシュ、外部キャッシュ、歌詞、アーティスト情報、波形データを削除してディスクキャッシュ %1$s（＋DB内推定 ~%2$s）を解放します。\n\nプレイリスト、再生履歴、設定は削除されません。</string>
     <string name="storage_purge_dialog_confirm">削除</string>
     <string name="storage_purge_dialog_cancel">キャンセル</string>
+    <string name="storage_subtitle_cached_files">%1$s • %2$d 件のキャッシュ</string>
+    <string name="storage_subtitle_files">%1$s • %2$d ファイル</string>
+    <string name="storage_subtitle_db_rows">%1$s • %2$d 件のDB行</string>
+    <string name="storage_subtitle_rows">%1$s • %2$d 行</string>
+    <string name="storage_subtitle_playlists_full">%1$s • プレイリスト・ライブラリ・履歴</string>
+    <string name="storage_subtitle_playlists_compact">%1$s • プレイリスト・履歴</string>
+    <string name="storage_subtitle_wal">%1$s • 先書きログ (WAL)</string>
+    <string name="storage_legend_artwork">アートワーク</string>
+    <string name="storage_legend_temp_cache">一時キャッシュ</string>
+    <string name="storage_legend_external">外部</string>
+    <string name="storage_legend_database">データベース</string>
+    <string name="storage_legend_journal">ジャーナル</string>
+    <string name="storage_legend_files_prefs">ファイル・設定</string>
+    <string name="action_cancel">キャンセル</string>
+    <string name="action_close">閉じる</string>
+    <string name="action_done">完了</string>
 
     <!-- Settings & Cover Flow -->
     <string name="settings_album_cover_flow_title">アルバム Cover Flow</string>
@@ -158,6 +176,7 @@
     <string name="eq_preamp_label">プリアンプ</string>
     <string name="eq_tune_bands_button">周波数帯域を調整</string>
     <string name="eq_precision_tuning_title">精密チューニング</string>
+    <string name="eq_mode_bands_subtitle">モード: %1$s • %2$d バンド</string>
     <string name="eq_precision_faders_label">精密フェーダー（横スクロール）</string>
     <string name="eq_reset_flat">フラットに戻す</string>
     <string name="eq_flat">フラット</string>
@@ -165,7 +184,7 @@
     <string name="eq_done_tuning">完了</string>
     <string name="eq_restore">復元</string>
     <string name="eq_disable_autoeq">AutoEq オフ</string>
-    <string name="eq_match">自動一致</string>
+    <string name="eq_match">調整</string>
     <string name="eq_auto_match">自動一致</string>
     <string name="eq_on">ON</string>
     <string name="eq_byp">BYP</string>

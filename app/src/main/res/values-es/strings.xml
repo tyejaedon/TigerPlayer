@@ -142,8 +142,26 @@
     <string name="storage_purge_all_disk">VACIAR ARCHIVOS TEMPORALES (%1$s)</string>
     <string name="storage_purge_all_with_est">VACIAR ARCHIVOS TEMPORALES (%1$s + ~%2$s est. BD)</string>
     <string name="storage_purge_dialog_title">¿VACIAR ARCHIVOS TEMPORALES?</string>
+    <string name="storage_purge_dialog_body">Esto liberará %1$s de caché en disco al borrar carátulas, caché HTTP y temporal, caché externa, letras descargadas, metadatos de artistas y picos de onda.\n\nTus listas, historial y preferencias NO se eliminarán.</string>
+    <string name="storage_purge_dialog_body_with_est">Esto liberará %1$s de caché en disco más ~%2$s est. en BD al borrar carátulas, caché HTTP y temporal, caché externa, letras descargadas, metadatos de artistas y picos de onda.\n\nTus listas, historial y preferencias NO se eliminarán.</string>
     <string name="storage_purge_dialog_confirm">VACIAR</string>
     <string name="storage_purge_dialog_cancel">CANCELAR</string>
+    <string name="storage_subtitle_cached_files">%1$s • %2$d archivos en caché</string>
+    <string name="storage_subtitle_files">%1$s • %2$d archivos</string>
+    <string name="storage_subtitle_db_rows">%1$s • %2$d filas de BD</string>
+    <string name="storage_subtitle_rows">%1$s • %2$d filas</string>
+    <string name="storage_subtitle_playlists_full">%1$s • Listas, biblioteca e historial</string>
+    <string name="storage_subtitle_playlists_compact">%1$s • Listas e historial</string>
+    <string name="storage_subtitle_wal">%1$s • Registro de escritura (WAL)</string>
+    <string name="storage_legend_artwork">Carátulas</string>
+    <string name="storage_legend_temp_cache">Caché temp.</string>
+    <string name="storage_legend_external">Externa</string>
+    <string name="storage_legend_database">Base de datos</string>
+    <string name="storage_legend_journal">Diario</string>
+    <string name="storage_legend_files_prefs">Archivos y pref.</string>
+    <string name="action_cancel">CANCELAR</string>
+    <string name="action_close">Cerrar</string>
+    <string name="action_done">Listo</string>
 
     <!-- Settings & Cover Flow -->
     <string name="settings_album_cover_flow_title">Album Cover Flow</string>
@@ -158,10 +176,11 @@
     <string name="eq_preamp_label">PREAMPLIFICADOR</string>
     <string name="eq_tune_bands_button">AJUSTAR BANDAS DE FRECUENCIA</string>
     <string name="eq_precision_tuning_title">AJUSTE DE PRECISIÓN</string>
+    <string name="eq_mode_bands_subtitle">MODO: %1$s • %2$d BANDAS</string>
     <string name="eq_precision_faders_label">CONTROLES DE PRECISIÓN (DESLIZABLES)</string>
     <string name="eq_reset_flat">Plano</string>
     <string name="eq_flat">Plano</string>
-    <string name="eq_flat_reset">Plano / Reset</string>
+    <string name="eq_flat_reset">Plano / Restablecer</string>
     <string name="eq_done_tuning">Listo</string>
     <string name="eq_restore">Restaurar</string>
     <string name="eq_disable_autoeq">Desactivar AutoEq</string>

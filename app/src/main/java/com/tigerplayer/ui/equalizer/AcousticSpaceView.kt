@@ -78,7 +78,7 @@ fun AcousticSpaceView(
                     ) {
                         Icon(
                             imageVector = Icons.Default.Close,
-                            contentDescription = "Close",
+                            contentDescription = androidx.compose.ui.res.stringResource(com.tigerplayer.R.string.action_close),
                             tint = MaterialTheme.colorScheme.onSurface,
                             modifier = Modifier.size(20.dp)
                         )

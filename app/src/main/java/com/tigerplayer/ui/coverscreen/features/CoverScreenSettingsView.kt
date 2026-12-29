@@ -194,18 +194,26 @@ fun CoverScreenSettingsView(
             onDismissRequest = { showPurgeAllDialog = false },
             title = {
                 Text(
-                    text = "PURGE TEMPORARY ARCHIVES?",
+                    text = androidx.compose.ui.res.stringResource(com.tigerplayer.R.string.storage_purge_dialog_title),
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Black,
                     letterSpacing = 1.sp
                 )
             },
             text = {
-                val dbEstimateNote = if (storageBreakdown.estimatedPurgeableDbBytes > 0L) {
-                    " plus ~${storageBreakdown.formattedEstimatedDbSize} est. inside DB"
-                } else ""
                 Text(
-                    text = "This will free ${storageBreakdown.formattedPurgeableDiskSize} of disk cache$dbEstimateNote by purging album artwork, HTTP & temp cache, external cache, downloaded lyrics, artist metadata, and waveform analysis peaks.\n\nYour playlists, play history, and preferences will NOT be deleted.",
+                    text = if (storageBreakdown.estimatedPurgeableDbBytes > 0L) {
+                        androidx.compose.ui.res.stringResource(
+                            com.tigerplayer.R.string.storage_purge_dialog_body_with_est,
+                            storageBreakdown.formattedPurgeableDiskSize,
+                            storageBreakdown.formattedEstimatedDbSize
+                        )
+                    } else {
+                        androidx.compose.ui.res.stringResource(
+                            com.tigerplayer.R.string.storage_purge_dialog_body,
+                            storageBreakdown.formattedPurgeableDiskSize
+                        )
+                    },
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -219,12 +227,18 @@ fun CoverScreenSettingsView(
                     },
                     colors = ButtonDefaults.buttonColors(containerColor = TigerNeonRed)
                 ) {
-                    Text("PURGE ARCHIVES", fontWeight = FontWeight.Bold)
+                    Text(
+                        androidx.compose.ui.res.stringResource(com.tigerplayer.R.string.storage_purge_dialog_confirm),
+                        fontWeight = FontWeight.Bold
+                    )
                 }
             },
             dismissButton = {
                 TextButton(onClick = { showPurgeAllDialog = false }) {
-                    Text("CANCEL", fontWeight = FontWeight.Bold)
+                    Text(
+                        androidx.compose.ui.res.stringResource(com.tigerplayer.R.string.storage_purge_dialog_cancel),
+                        fontWeight = FontWeight.Bold
+                    )
                 }
             }
         )
@@ -1627,7 +1641,7 @@ fun CoverScreenSettingsView(
                                             .padding(horizontal = 7.dp, vertical = 3.dp)
                                     ) {
                                         Text(
-                                            text = androidx.compose.ui.res.stringResource(api.healthState.labelRes).uppercase(java.util.Locale.ROOT),
+                                            text = androidx.compose.ui.res.stringResource(api.healthState.labelRes).uppercase(androidx.compose.ui.platform.LocalConfiguration.current.locales[0]),
                                             color = badgeColor,
                                             fontSize = 9.sp,
                                             fontWeight = FontWeight.Black,
@@ -1692,7 +1706,7 @@ fun CoverScreenSettingsView(
 
                             CoverStorageCategoryRow(
                                 title = androidx.compose.ui.res.stringResource(com.tigerplayer.R.string.storage_cat_artwork),
-                                subtitle = "${storageBreakdown.artwork.formattedSize} • ${storageBreakdown.artwork.itemCount ?: 0} files",
+                                subtitle = androidx.compose.ui.res.stringResource(com.tigerplayer.R.string.storage_subtitle_files, storageBreakdown.artwork.formattedSize, storageBreakdown.artwork.itemCount ?: 0),
                                 color = TigerCyberCyan,
                                 onClear = if (storageBreakdown.artwork.sizeBytes > 0) {
                                     { viewModel.clearArtworkCache() }
@@ -1700,7 +1714,7 @@ fun CoverScreenSettingsView(
                             )
                             CoverStorageCategoryRow(
                                 title = androidx.compose.ui.res.stringResource(com.tigerplayer.R.string.storage_cat_other_cache),
-                                subtitle = "${storageBreakdown.otherCache.formattedSize} • ${storageBreakdown.otherCache.itemCount ?: 0} files",
+                                subtitle = androidx.compose.ui.res.stringResource(com.tigerplayer.R.string.storage_subtitle_files, storageBreakdown.otherCache.formattedSize, storageBreakdown.otherCache.itemCount ?: 0),
                                 color = TigerCyberCyan.copy(alpha = 0.72f),
                                 onClear = if (storageBreakdown.otherCache.sizeBytes > 0) {
                                     { viewModel.clearOtherCache() }
@@ -1708,7 +1722,7 @@ fun CoverScreenSettingsView(
                             )
                             CoverStorageCategoryRow(
                                 title = androidx.compose.ui.res.stringResource(com.tigerplayer.R.string.storage_cat_external_cache),
-                                subtitle = "${storageBreakdown.externalCache.formattedSize} • ${storageBreakdown.externalCache.itemCount ?: 0} files",
+                                subtitle = androidx.compose.ui.res.stringResource(com.tigerplayer.R.string.storage_subtitle_files, storageBreakdown.externalCache.formattedSize, storageBreakdown.externalCache.itemCount ?: 0),
                                 color = TigerCyberCyan.copy(alpha = 0.52f),
                                 onClear = if (storageBreakdown.externalCache.sizeBytes > 0) {
                                     { viewModel.clearExternalCache() }
@@ -1716,7 +1730,7 @@ fun CoverScreenSettingsView(
                             )
                             CoverStorageCategoryRow(
                                 title = androidx.compose.ui.res.stringResource(com.tigerplayer.R.string.storage_cat_lyrics),
-                                subtitle = "${storageBreakdown.lyrics.formattedSize} • ${storageBreakdown.lyrics.itemCount ?: 0} rows",
+                                subtitle = androidx.compose.ui.res.stringResource(com.tigerplayer.R.string.storage_subtitle_rows, storageBreakdown.lyrics.formattedSize, storageBreakdown.lyrics.itemCount ?: 0),
                                 color = TigerNeonOrange,
                                 onClear = if ((storageBreakdown.lyrics.itemCount ?: 0) > 0) {
                                     { viewModel.clearLyricsCache() }
@@ -1724,7 +1738,7 @@ fun CoverScreenSettingsView(
                             )
                             CoverStorageCategoryRow(
                                 title = androidx.compose.ui.res.stringResource(com.tigerplayer.R.string.storage_cat_artists),
-                                subtitle = "${storageBreakdown.artists.formattedSize} • ${storageBreakdown.artists.itemCount ?: 0} rows",
+                                subtitle = androidx.compose.ui.res.stringResource(com.tigerplayer.R.string.storage_subtitle_rows, storageBreakdown.artists.formattedSize, storageBreakdown.artists.itemCount ?: 0),
                                 color = TigerSpectralViolet,
                                 onClear = if ((storageBreakdown.artists.itemCount ?: 0) > 0) {
                                     { viewModel.clearArtistCache() }
@@ -1732,7 +1746,7 @@ fun CoverScreenSettingsView(
                             )
                             CoverStorageCategoryRow(
                                 title = androidx.compose.ui.res.stringResource(com.tigerplayer.R.string.storage_cat_waveforms),
-                                subtitle = "${storageBreakdown.waveforms.formattedSize} • ${storageBreakdown.waveforms.itemCount ?: 0} rows",
+                                subtitle = androidx.compose.ui.res.stringResource(com.tigerplayer.R.string.storage_subtitle_rows, storageBreakdown.waveforms.formattedSize, storageBreakdown.waveforms.itemCount ?: 0),
                                 color = TigerToxicLime,
                                 onClear = if ((storageBreakdown.waveforms.itemCount ?: 0) > 0) {
                                     { viewModel.clearWaveformCache() }
@@ -1740,28 +1754,28 @@ fun CoverScreenSettingsView(
                             )
                             CoverStorageCategoryRow(
                                 title = androidx.compose.ui.res.stringResource(com.tigerplayer.R.string.storage_cat_database_main),
-                                subtitle = "${storageBreakdown.databaseMain.formattedSize} • Playlists & history",
+                                subtitle = androidx.compose.ui.res.stringResource(com.tigerplayer.R.string.storage_subtitle_playlists_compact, storageBreakdown.databaseMain.formattedSize),
                                 color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f),
                                 onClear = null,
                                 isProtected = true
                             )
                             CoverStorageCategoryRow(
                                 title = androidx.compose.ui.res.stringResource(com.tigerplayer.R.string.storage_cat_database_journal),
-                                subtitle = "${storageBreakdown.databaseJournal.formattedSize} • Write-ahead log",
+                                subtitle = androidx.compose.ui.res.stringResource(com.tigerplayer.R.string.storage_subtitle_wal, storageBreakdown.databaseJournal.formattedSize),
                                 color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.42f),
                                 onClear = null,
                                 isProtected = true
                             )
                             CoverStorageCategoryRow(
                                 title = androidx.compose.ui.res.stringResource(com.tigerplayer.R.string.storage_cat_app_files),
-                                subtitle = "${storageBreakdown.appFiles.formattedSize} • ${storageBreakdown.appFiles.itemCount ?: 0} files",
+                                subtitle = androidx.compose.ui.res.stringResource(com.tigerplayer.R.string.storage_subtitle_files, storageBreakdown.appFiles.formattedSize, storageBreakdown.appFiles.itemCount ?: 0),
                                 color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.30f),
                                 onClear = null,
                                 isProtected = true
                             )
                             CoverStorageCategoryRow(
                                 title = androidx.compose.ui.res.stringResource(com.tigerplayer.R.string.storage_cat_shared_prefs),
-                                subtitle = "${storageBreakdown.sharedPrefs.formattedSize} • ${storageBreakdown.sharedPrefs.itemCount ?: 0} files",
+                                subtitle = androidx.compose.ui.res.stringResource(com.tigerplayer.R.string.storage_subtitle_files, storageBreakdown.sharedPrefs.formattedSize, storageBreakdown.sharedPrefs.itemCount ?: 0),
                                 color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.30f),
                                 onClear = null,
                                 isProtected = true
@@ -2043,7 +2057,7 @@ private fun CoverSettingsCard(
                 )
                 Spacer(modifier = Modifier.width(8.dp))
                 Text(
-                    text = title.uppercase(java.util.Locale.ROOT),
+                    text = title.uppercase(androidx.compose.ui.platform.LocalConfiguration.current.locales[0]),
                     style = MaterialTheme.typography.labelMedium,
                     fontWeight = FontWeight.Black,
                     letterSpacing = 1.sp,

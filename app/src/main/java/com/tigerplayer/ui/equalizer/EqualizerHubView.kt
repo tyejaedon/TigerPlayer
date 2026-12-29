@@ -1344,7 +1344,11 @@ private fun FrequencyBandsTuningOverlay(
                                 letterSpacing = 1.sp
                             )
                             Text(
-                                text = "MODE: ${state.bandMode.title} • ${state.bands.size} BANDS",
+                                text = androidx.compose.ui.res.stringResource(
+                                    com.tigerplayer.R.string.eq_mode_bands_subtitle,
+                                    state.bandMode.title,
+                                    state.bands.size
+                                ),
                                 style = MaterialTheme.typography.labelSmall,
                                 color = TigerCyberCyan,
                                 fontWeight = FontWeight.Bold
@@ -1362,7 +1366,7 @@ private fun FrequencyBandsTuningOverlay(
                     ) {
                         Icon(
                             imageVector = Icons.Default.Close,
-                            contentDescription = "Done",
+                            contentDescription = androidx.compose.ui.res.stringResource(com.tigerplayer.R.string.action_done),
                             tint = MaterialTheme.colorScheme.onSurface,
                             modifier = Modifier.size(20.dp)
                         )
