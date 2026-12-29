@@ -52,16 +52,25 @@ class NetworkEngine @Inject constructor(
         navidromePrefs.password,
         navidromePrefs.allowCleartext
     ) { url, user, pass, allowCleartext ->
-        if (!url.isNullOrBlank() && !user.isNullOrBlank() && !pass.isNullOrBlank()) {
-            val finalUrl = url.ensureValidUrl()
-            if (finalUrl.startsWith("http://", ignoreCase = true) && !allowCleartext) {
+        connectionMutex.withLock {
+            val currentCreds = navidromePrefs.credentialsSnapshot()
+            val effectiveUrl = currentCreds.serverUrl ?: url
+            val effectiveUser = currentCreds.username ?: user
+            val effectivePass = currentCreds.password ?: pass
+            val effectiveAllowCleartext = if (currentCreds.serverUrl != null) currentCreds.allowCleartext else allowCleartext
+
+            if (!effectiveUrl.isNullOrBlank() && !effectiveUser.isNullOrBlank() && !effectivePass.isNullOrBlank()) {
+                val finalUrl = effectiveUrl.ensureValidUrl()
+                if (finalUrl.startsWith("http://", ignoreCase = true) && !effectiveAllowCleartext) {
+                    hostManager.clearTarget()
+                    return@withLock false
+                }
+                hostManager.setTarget(finalUrl, effectiveAllowCleartext)
+                navidromeRepository.pingServer(effectiveUser, effectivePass).isSuccess
+            } else {
                 hostManager.clearTarget()
-                return@combine false
+                false
             }
-            hostManager.setTarget(finalUrl, allowCleartext)
-            navidromeRepository.pingServer(user, pass).isSuccess
-        } else {
-            false
         }
     }
 
@@ -143,25 +152,29 @@ class NetworkEngine @Inject constructor(
     suspend fun disconnectNavidrome() = connectionMutex.withLock {
         hostManager.clearTarget()
         _remoteTracks.value = emptyList()
-        navidromePrefs.clearCredentials()
+        try {
+            navidromePrefs.clearCredentials()
+        } finally {
+            hostManager.clearTarget()
+        }
     }
 
     /** Returns the unified library flow (local + remote tracks). */
-    suspend fun getUnifiedLibraryFlow(): Flow<List<AudioTrack>> {
+    suspend fun getUnifiedLibraryFlow(): Flow<List<AudioTrack>> = connectionMutex.withLock {
         val creds = navidromePrefs.credentialsSnapshot()
         val url = creds.serverUrl
         if (url.isNullOrBlank()) {
             hostManager.clearTarget()
-            return audioRepository.getUnifiedTracks(null, null, null)
+            return@withLock audioRepository.getUnifiedTracks(null, null, null)
         }
         if (url.startsWith("http://", ignoreCase = true) && !creds.allowCleartext) {
             hostManager.clearTarget()
-            return audioRepository.getUnifiedTracks(null, null, null)
+            return@withLock audioRepository.getUnifiedTracks(null, null, null)
         }
 
         hostManager.setTarget(url, creds.allowCleartext)
 
-        return audioRepository.getUnifiedTracks(creds.username, creds.password, url)
+        audioRepository.getUnifiedTracks(creds.username, creds.password, url)
     }
 
     /** Acknowledges successful Spotify authentication. */

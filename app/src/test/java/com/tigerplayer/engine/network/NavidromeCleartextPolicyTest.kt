@@ -298,4 +298,116 @@ class NavidromeCleartextPolicyTest {
             ds.close()
         }
     }
+
+    @Test
+    @androidx.media3.common.util.UnstableApi
+    fun `ConsentedOkHttpDataSource handles zero-length 200-skip early-EOF 404 and 416`() = runTest {
+        var requestsSent = 0
+        val payload = "0123456789".toByteArray()
+        val client = OkHttpClient.Builder()
+            .addInterceptor(Interceptor { chain ->
+                requestsSent++
+                val req = chain.request()
+                when (req.url.encodedPath) {
+                    "/skip" -> Response.Builder()
+                        .request(req).protocol(Protocol.HTTP_1_1).code(200).message("OK")
+                        .body(payload.toResponseBody("application/octet-stream".toMediaType()))
+                        .build()
+                    "/short" -> Response.Builder()
+                        .request(req).protocol(Protocol.HTTP_1_1).code(206).message("Partial")
+                        .body("abc".toResponseBody("application/octet-stream".toMediaType()))
+                        .build()
+                    "/missing" -> Response.Builder()
+                        .request(req).protocol(Protocol.HTTP_1_1).code(404).message("Not Found")
+                        .body("".toResponseBody("text/plain".toMediaType()))
+                        .build()
+                    "/eof" -> Response.Builder()
+                        .request(req).protocol(Protocol.HTTP_1_1).code(416).message("Range Not Satisfiable")
+                        .header("Content-Range", "bytes */10")
+                        .body("".toResponseBody("text/plain".toMediaType()))
+                        .build()
+                    else -> okResponse(req)
+                }
+            })
+            .build()
+
+        val ds = ConsentedOkHttpDataSource(client)
+
+        // 1. buildRangeHeader rejects zero-length/unset and guards Long overflow
+        assertNull(ConsentedOkHttpDataSource.buildRangeHeader(0L, 0L))
+        assertNull(ConsentedOkHttpDataSource.buildRangeHeader(0L, androidx.media3.common.C.LENGTH_UNSET.toLong()))
+        assertEquals("bytes=5-8", ConsentedOkHttpDataSource.buildRangeHeader(5L, 4L))
+        assertEquals("bytes=10-${Long.MAX_VALUE}", ConsentedOkHttpDataSource.buildRangeHeader(10L, Long.MAX_VALUE))
+        assertNull(ConsentedOkHttpDataSource.buildRangeHeader(4L, 0L))
+        assertEquals(0, requestsSent)
+
+        // 2. HTTP 200 OK with position > 0 skips leading bytes
+        val skippedRemaining = ds.open(DataSpec.Builder().setUri("https://media.example/skip").setPosition(4L).build())
+        assertEquals(6L, skippedRemaining)
+        val skippedBuf = ByteArray(10)
+        val skippedRead = ds.read(skippedBuf, 0, skippedBuf.size)
+        assertEquals(6, skippedRead)
+        assertEquals("456789", String(skippedBuf, 0, skippedRead))
+        assertEquals(androidx.media3.common.C.RESULT_END_OF_INPUT, ds.read(skippedBuf, 0, 1))
+        ds.close()
+
+        // 3. Server Content-Length shorter than requested DataSpec.length terminates cleanly
+        val shortRemaining = ds.open(
+            DataSpec.Builder().setUri("https://media.example/short").setLength(50L).build()
+        )
+        assertEquals(3L, shortRemaining)
+        val shortBuf = ByteArray(10)
+        assertEquals(3, ds.read(shortBuf, 0, shortBuf.size))
+        assertEquals("abc", String(shortBuf, 0, 3))
+        assertEquals(androidx.media3.common.C.RESULT_END_OF_INPUT, ds.read(shortBuf, 0, 1))
+        ds.close()
+
+        // 4. 404 throws HttpDataSource.InvalidResponseCodeException
+        try {
+            ds.open(DataSpec(Uri.parse("https://media.example/missing")))
+            fail("Expected InvalidResponseCodeException for HTTP 404")
+        } catch (e: androidx.media3.datasource.HttpDataSource.InvalidResponseCodeException) {
+            assertEquals(404, e.responseCode)
+        } finally {
+            ds.close()
+        }
+
+        // 5. 416 at exact document EOF returns 0L
+        val eofLen = ds.open(
+            DataSpec.Builder().setUri("https://media.example/eof").setPosition(10L).build()
+        )
+        assertEquals(0L, eofLen)
+        ds.close()
+    }
+
+    @Test
+    fun `connectToNavidrome restores previous target on ping failure and cancellation`() = runTest {
+        val prefs = newPrefs(testScheduler)
+        val hostManager = SubsonicHostManager()
+        hostManager.setTarget("https://existing.example/", allowCleartext = false)
+        val navidromeRepo = mockk<NavidromeRepository>()
+        coEvery { navidromeRepo.pingServer(any(), any()) } returns Result.failure(java.io.IOException("down"))
+        val engine = NetworkEngine(
+            navidromePrefs = prefs,
+            hostManager = hostManager,
+            navidromeRepository = navidromeRepo,
+            audioRepository = mockk<AudioRepository>(relaxed = true),
+            authManager = mockk<SpotifyAuthManager>(relaxed = true)
+        )
+
+        val failed = engine.connectToNavidrome("http://bad.lan:4533", "u", "p", allowCleartext = true)
+        assertTrue(failed.isFailure)
+        assertEquals("https://existing.example/", hostManager.activeTarget?.baseUrl)
+        assertFalse(hostManager.activeTarget?.allowCleartext == true)
+
+        coEvery { navidromeRepo.pingServer(any(), any()) } throws kotlinx.coroutines.CancellationException("cancelled")
+        try {
+            engine.connectToNavidrome("http://cancel.lan:4533", "u", "p", allowCleartext = true)
+            fail("Expected CancellationException to propagate")
+        } catch (_: kotlinx.coroutines.CancellationException) {
+            // Expected
+        }
+        assertEquals("https://existing.example/", hostManager.activeTarget?.baseUrl)
+        assertFalse(hostManager.activeTarget?.allowCleartext == true)
+    }
 }
