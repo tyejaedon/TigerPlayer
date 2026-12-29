@@ -28,6 +28,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
+import kotlin.random.Random
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Search
@@ -446,11 +447,7 @@ fun CoverScreenLibraryMenu(
                     onGoToAlbum = goToAlbum,
                     onPlayAll = playerViewModel::playAll,
                     onShufflePlay = { tracksToPlay ->
-                        if (tracksToPlay.isNotEmpty()) {
-                            val shuffled = tracksToPlay.shuffled()
-                            playerViewModel.playTrack(shuffled.first())
-                            shuffled.drop(1).forEach(playerViewModel::addToQueue)
-                        }
+                        shufflePlayCollection(tracksToPlay, playerViewModel::playAll)
                     },
                     onRenamePlaylist = { newName ->
                         playerViewModel.renamePlaylist(playlist.id, newName)
@@ -531,11 +528,7 @@ fun CoverScreenLibraryMenu(
                         }
                     },
                     onShufflePlay = { tracksToPlay ->
-                        if (tracksToPlay.isNotEmpty()) {
-                            val shuffled = tracksToPlay.shuffled()
-                            playerViewModel.playTrack(shuffled.first())
-                            shuffled.drop(1).forEach(playerViewModel::addToQueue)
-                        }
+                        shufflePlayCollection(tracksToPlay, playerViewModel::playAll)
                     }
                 )
             } else {
@@ -800,11 +793,7 @@ fun CoverScreenLibraryMenu(
                                             }
                                         },
                                         onShufflePlay = { tracksToPlay ->
-                                            if (tracksToPlay.isNotEmpty()) {
-                                                val shuffled = tracksToPlay.shuffled()
-                                                playerViewModel.playTrack(shuffled.first())
-                                                shuffled.drop(1).forEach(playerViewModel::addToQueue)
-                                            }
+                                            shufflePlayCollection(tracksToPlay, playerViewModel::playAll)
                                         }
                                     )
                                 }
@@ -978,4 +967,13 @@ fun CoverScreenLibraryMenu(
             }
         }
     }
+}
+
+internal fun shufflePlayCollection(
+    tracks: List<AudioTrack>,
+    onPlayAll: (List<AudioTrack>) -> Unit,
+    random: Random = Random.Default
+) {
+    if (tracks.isEmpty()) return
+    onPlayAll(tracks.shuffled(random))
 }
