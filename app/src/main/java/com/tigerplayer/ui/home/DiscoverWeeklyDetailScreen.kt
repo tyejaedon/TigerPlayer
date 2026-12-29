@@ -488,7 +488,7 @@ private fun playCurationAt(viewModel: PlayerViewModel, tracks: List<AudioTrack>,
     if (target.id.startsWith("spotify:")) {
         viewModel.playTrack(target)
     } else {
-        viewModel.setPlaylistAndPlay(tracks, safeIndex)
+        viewModel.playAll(tracks, safeIndex)
     }
 }
 
@@ -497,7 +497,7 @@ private fun playCurationShuffled(viewModel: PlayerViewModel, tracks: List<AudioT
     if (tracks.first().id.startsWith("spotify:")) {
         viewModel.playTrack(tracks.shuffled().first())
     } else {
-        viewModel.setPlaylistAndPlay(tracks.shuffled(), 0)
+        viewModel.playAll(tracks.shuffled())
     }
 }
 

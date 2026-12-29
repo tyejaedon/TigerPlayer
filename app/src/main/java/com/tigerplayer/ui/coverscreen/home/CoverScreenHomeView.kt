@@ -193,7 +193,7 @@ fun CoverScreenHomeView(
                         if (daylistTracks.first().id.startsWith("spotify:")) {
                             playerViewModel.playTrack(daylistTracks.first())
                         } else {
-                            playerViewModel.setPlaylistAndPlay(daylistTracks, 0)
+                            playerViewModel.playAll(daylistTracks)
                         }
                         internalDaylistOpen = false
                     }
@@ -204,7 +204,7 @@ fun CoverScreenHomeView(
                         if (shuffled.first().id.startsWith("spotify:")) {
                             playerViewModel.playTrack(shuffled.first())
                         } else {
-                            playerViewModel.setPlaylistAndPlay(shuffled, 0)
+                            playerViewModel.playAll(shuffled)
                         }
                         internalDaylistOpen = false
                     }
@@ -235,7 +235,7 @@ fun CoverScreenHomeView(
                         if (discoveryWeeklyTracks.first().id.startsWith("spotify:")) {
                             playerViewModel.playTrack(discoveryWeeklyTracks.first())
                         } else {
-                            playerViewModel.setPlaylistAndPlay(discoveryWeeklyTracks, 0)
+                            playerViewModel.playAll(discoveryWeeklyTracks)
                         }
                         internalDiscoveryOpen = false
                     }
@@ -246,7 +246,7 @@ fun CoverScreenHomeView(
                         if (shuffled.first().id.startsWith("spotify:")) {
                             playerViewModel.playTrack(shuffled.first())
                         } else {
-                            playerViewModel.setPlaylistAndPlay(shuffled, 0)
+                            playerViewModel.playAll(shuffled)
                         }
                         internalDiscoveryOpen = false
                     }

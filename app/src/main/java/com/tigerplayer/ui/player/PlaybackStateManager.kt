@@ -427,8 +427,9 @@ class PlaybackStateManager(
                             val highResUri = metadataEngine.resolveTrackArtwork(track)
                             if (highResUri != null) {
                                 _playbackState.update { state ->
-                                    if (state.currentTrack?.id == track.id) {
-                                        state.copy(currentTrack = track.copy(artworkUri = highResUri))
+                                    val active = state.currentTrack
+                                    if (active != null && active.id == track.id) {
+                                        state.copy(currentTrack = active.copy(artworkUri = highResUri))
                                     } else state
                                 }
                             }
@@ -480,10 +481,12 @@ class PlaybackStateManager(
         playbackEngine.disableShuffleAndRepeat()
     }
 
-    fun playAll(tracks: List<AudioTrack>) {
+    fun playAll(tracks: List<AudioTrack>) = playAll(tracks, 0)
+
+    fun playAll(tracks: List<AudioTrack>, startIndex: Int) {
         if (tracks.isEmpty()) return
         disableShuffleAndRepeat()
-        setPlaylistAndPlay(tracks, 0)
+        setPlaylistAndPlay(tracks, startIndex.coerceIn(0, tracks.lastIndex))
     }
 
     fun skipToNext() {
@@ -662,6 +665,17 @@ class PlaybackStateManager(
     fun updateCurrentTrack(track: AudioTrack) {
         if (_playbackState.value.currentTrack?.id == track.id) {
             _playbackState.update { it.copy(currentTrack = track) }
+        }
+    }
+
+    fun updateCurrentTrackLikeStatus(trackId: String, isLiked: Boolean) {
+        _playbackState.update { state ->
+            val active = state.currentTrack
+            if (active != null && active.id == trackId && active.isLiked != isLiked) {
+                state.copy(currentTrack = active.copy(isLiked = isLiked))
+            } else {
+                state
+            }
         }
     }
 }

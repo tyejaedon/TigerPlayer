@@ -381,6 +381,11 @@ class PlayerViewModel @Inject constructor(
         playbackStateManager.playAll(tracks)
     }
 
+    fun playAll(tracks: List<AudioTrack>, startIndex: Int) {
+        if (tracks.isEmpty()) return
+        playbackStateManager.playAll(tracks, startIndex)
+    }
+
     fun skipToNext() {
         playbackStateManager.skipToNext()
     }
@@ -671,32 +676,50 @@ class PlayerViewModel @Inject constructor(
         }
     }
 
+    private val likeToggleFence = LikeToggleFence()
+
+    private fun updateCurrentTrackLikeInUi(trackId: String, isLiked: Boolean) {
+        if (_uiState.value.currentTrack?.id == trackId) {
+            _uiState.update { state ->
+                val active = state.currentTrack
+                if (active != null && active.id == trackId) {
+                    state.copy(currentTrack = active.copy(isLiked = isLiked))
+                } else {
+                    state
+                }
+            }
+        }
+        playbackStateManager.updateCurrentTrackLikeStatus(trackId, isLiked)
+    }
+
     fun toggleTrackLikeStatus(track: AudioTrack) {
         val authoritativeTrack = _uiState.value.currentTrack?.takeIf { it.id == track.id } ?: track
+        val ticket = likeToggleFence.begin(authoritativeTrack.id, authoritativeTrack.isLiked)
         val optimisticLiked = !authoritativeTrack.isLiked
-        val optimisticTrack = authoritativeTrack.copy(isLiked = optimisticLiked)
 
-        if (_uiState.value.currentTrack?.id == authoritativeTrack.id) {
-            _uiState.update { it.copy(currentTrack = optimisticTrack) }
-        }
-        playbackStateManager.updateCurrentTrack(optimisticTrack)
+        updateCurrentTrackLikeInUi(authoritativeTrack.id, optimisticLiked)
 
         viewModelScope.launch {
             try {
                 val persistedLiked = libraryEngine.toggleTrackLikeStatus(authoritativeTrack)
-                val persistedTrack = authoritativeTrack.copy(isLiked = persistedLiked)
-
-                if (_uiState.value.currentTrack?.id == authoritativeTrack.id) {
-                    _uiState.update { it.copy(currentTrack = persistedTrack) }
-                }
-                playbackStateManager.updateCurrentTrack(persistedTrack)
+                val completion = likeToggleFence.completeSuccess(
+                    trackId = authoritativeTrack.id,
+                    generation = ticket.generation,
+                    persistedLiked = persistedLiked
+                )
+                if (!completion.isLatest) return@launch
+                updateCurrentTrackLikeInUi(authoritativeTrack.id, persistedLiked)
             } catch (ce: CancellationException) {
+                likeToggleFence.cancel(authoritativeTrack.id, ticket.generation)
                 throw ce
             } catch (e: Exception) {
-                if (_uiState.value.currentTrack?.id == authoritativeTrack.id) {
-                    _uiState.update { it.copy(currentTrack = authoritativeTrack) }
+                val completion = likeToggleFence.completeFailure(
+                    trackId = authoritativeTrack.id,
+                    generation = ticket.generation
+                )
+                if (completion.isLatest) {
+                    updateCurrentTrackLikeInUi(authoritativeTrack.id, completion.rollbackLiked)
                 }
-                playbackStateManager.updateCurrentTrack(authoritativeTrack)
                 runCatching { Log.e("PlayerViewModel", "Failed to toggle track like status", e) }
             }
         }

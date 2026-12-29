@@ -309,28 +309,35 @@ class LibraryEngine @Inject constructor(
      * and marks it as liked in persistent storage.
      */
     suspend fun likeTrack(track: AudioTrack): Boolean {
-        ensureLikedPlaylistExists()
-        audioRepository.addTrackToPlaylist(LIKED_SONGS_ID, track.id)
-        audioRepository.updateTrackLikeStatus(track.id, true)
-        return true
-    }
-
-    /** Toggles the liked status of an audio track, updating the liked songs playlist. */
-    suspend fun toggleTrackLikeStatus(track: AudioTrack): Boolean {
-        val newState = !track.isLiked
-        if (newState) {
+        return audioRepository.likeTrackAtomic(trackId = track.id) {
             ensureLikedPlaylistExists()
             audioRepository.addTrackToPlaylist(LIKED_SONGS_ID, track.id)
-        } else {
-            audioRepository.removeTrackFromPlaylist(LIKED_SONGS_ID, track.id)
         }
-        audioRepository.updateTrackLikeStatus(track.id, newState)
-        return newState
+    }
+
+    /** Toggles the liked status of an audio track atomically, updating the liked songs playlist. */
+    suspend fun toggleTrackLikeStatus(track: AudioTrack): Boolean {
+        return audioRepository.toggleTrackLikeAtomic(
+            trackId = track.id,
+            fallbackIsLiked = track.isLiked
+        ) { newState ->
+            if (newState) {
+                ensureLikedPlaylistExists()
+                audioRepository.addTrackToPlaylist(LIKED_SONGS_ID, track.id)
+            } else {
+                audioRepository.removeTrackFromPlaylist(LIKED_SONGS_ID, track.id)
+            }
+        }
     }
 
     /** Observes reactive liked state changes for a specific track ID from persistent storage. */
     fun observeTrackLikeStatus(trackId: String): Flow<Boolean?> {
         return audioRepository.observeTrackLikeStatus(trackId)
+    }
+
+    /** Reads the latest persisted liked state for a track ID, or null if not cached. */
+    suspend fun getTrackLikeStatus(trackId: String): Boolean? {
+        return audioRepository.getTrackLikeStatus(trackId)
     }
 
     /** Returns a flow tracking local audio media store scan progress. */

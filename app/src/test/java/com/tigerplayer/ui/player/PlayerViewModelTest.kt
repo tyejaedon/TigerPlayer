@@ -331,14 +331,17 @@ class PlayerViewModelTest {
 
     @Test
     fun `toggleTrackLikeStatus rolls back optimistic update when libraryEngine throws`() = runTest(dispatcher) {
-        val initialTrack = mockk<AudioTrack>(relaxed = true) {
-            every { id } returns "track_toggle_err"
-            every { isLiked } returns false
-            every { copy(isLiked = true) } returns mockk {
-                every { id } returns "track_toggle_err"
-                every { isLiked } returns true
-            }
-        }
+        val initialTrack = AudioTrack(
+            id = "track_toggle_err",
+            title = "Err Track",
+            artist = "Artist",
+            album = "Album",
+            uri = mockk(relaxed = true),
+            artworkUri = mockk(relaxed = true),
+            durationMs = 120_000L,
+            mimeType = "audio/mpeg",
+            isLiked = false
+        )
         val stateFlow = MutableStateFlow(PlaybackState(currentTrack = initialTrack))
         every { playbackStateManager.playbackState } returns stateFlow
         coEvery { libraryEngine.toggleTrackLikeStatus(initialTrack) } throws RuntimeException("DB write failed")
@@ -350,7 +353,103 @@ class PlayerViewModelTest {
         advanceUntilIdle()
 
         assertEquals(false, viewModel.uiState.value.currentTrack?.isLiked)
-        verify(atLeast = 1) { playbackStateManager.updateCurrentTrack(initialTrack) }
+        verify(exactly = 1) { playbackStateManager.updateCurrentTrackLikeStatus("track_toggle_err", false) }
+    }
+
+    @Test
+    fun `double failure on rapid toggleTrackLikeStatus rolls back to real persisted state`() = runTest(dispatcher) {
+        val unliked = AudioTrack(
+            id = "track_race",
+            title = "Race",
+            artist = "Artist",
+            album = "Album",
+            uri = mockk(relaxed = true),
+            artworkUri = mockk(relaxed = true),
+            durationMs = 120_000L,
+            mimeType = "audio/mpeg",
+            isLiked = false
+        )
+        val stateFlow = MutableStateFlow(PlaybackState(currentTrack = unliked))
+        val likeUpdates = mutableListOf<Boolean>()
+        every { playbackStateManager.playbackState } returns stateFlow
+        every { playbackStateManager.updateCurrentTrackLikeStatus("track_race", capture(likeUpdates)) } answers { }
+
+        val firstGate = kotlinx.coroutines.CompletableDeferred<Boolean>()
+        val secondGate = kotlinx.coroutines.CompletableDeferred<Boolean>()
+        var callCount = 0
+        coEvery { libraryEngine.toggleTrackLikeStatus(any()) } coAnswers {
+            callCount++
+            if (callCount == 1) firstGate.await() else secondGate.await()
+        }
+
+        val viewModel = viewModel()
+        advanceUntilIdle()
+
+        viewModel.toggleTrackLikeStatus(unliked)
+        assertEquals(true, viewModel.uiState.value.currentTrack?.isLiked)
+
+        viewModel.toggleTrackLikeStatus(unliked)
+        assertEquals(false, viewModel.uiState.value.currentTrack?.isLiked)
+
+        firstGate.completeExceptionally(RuntimeException("first failure"))
+        runCurrent()
+        assertEquals(false, viewModel.uiState.value.currentTrack?.isLiked)
+
+        secondGate.completeExceptionally(RuntimeException("second failure"))
+        advanceUntilIdle()
+        assertEquals(false, viewModel.uiState.value.currentTrack?.isLiked)
+        assertEquals(listOf(true, false, false), likeUpdates)
+    }
+
+    @Test
+    fun `failed older toggleTrackLikeStatus does not roll back newer toggle and preserves fresh artworkUri`() = runTest(dispatcher) {
+        val unliked = AudioTrack(
+            id = "track_race",
+            title = "Race",
+            artist = "Artist",
+            album = "Album",
+            uri = mockk(relaxed = true),
+            artworkUri = mockk(relaxed = true),
+            durationMs = 120_000L,
+            mimeType = "audio/mpeg",
+            isLiked = false
+        )
+        val freshArtwork = mockk<android.net.Uri>(relaxed = true)
+        val stateFlow = MutableStateFlow(PlaybackState(currentTrack = unliked))
+        val likeUpdates = mutableListOf<Boolean>()
+        every { playbackStateManager.playbackState } returns stateFlow
+        every { playbackStateManager.updateCurrentTrackLikeStatus("track_race", capture(likeUpdates)) } answers { }
+
+        val firstGate = kotlinx.coroutines.CompletableDeferred<Boolean>()
+        val secondGate = kotlinx.coroutines.CompletableDeferred<Boolean>()
+        var callCount = 0
+        coEvery { libraryEngine.toggleTrackLikeStatus(any()) } coAnswers {
+            callCount++
+            if (callCount == 1) firstGate.await() else secondGate.await()
+        }
+
+        val viewModel = viewModel()
+        advanceUntilIdle()
+
+        viewModel.toggleTrackLikeStatus(unliked)
+        assertEquals(true, viewModel.uiState.value.currentTrack?.isLiked)
+
+        viewModel.toggleTrackLikeStatus(unliked)
+        assertEquals(false, viewModel.uiState.value.currentTrack?.isLiked)
+
+        // Simulate async high-res artwork update completing while toggles are in flight.
+        stateFlow.value = PlaybackState(currentTrack = unliked.copy(artworkUri = freshArtwork, isLiked = false))
+        runCurrent()
+
+        firstGate.completeExceptionally(RuntimeException("stale failure"))
+        runCurrent()
+        assertEquals(false, viewModel.uiState.value.currentTrack?.isLiked)
+
+        secondGate.complete(false)
+        advanceUntilIdle()
+        assertEquals(false, viewModel.uiState.value.currentTrack?.isLiked)
+        assertEquals(freshArtwork, viewModel.uiState.value.currentTrack?.artworkUri)
+        assertEquals(listOf(true, false, false), likeUpdates)
     }
 
     @Test

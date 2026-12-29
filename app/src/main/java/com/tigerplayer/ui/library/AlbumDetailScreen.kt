@@ -487,7 +487,7 @@ fun AlbumDetailsScreen(
             onPlayClick = { viewModel.playAll(albumTracks) },
             onShuffleClick = {
                 if (albumTracks.isNotEmpty()) {
-                    viewModel.setPlaylistAndPlay(albumTracks.shuffled(), 0)
+                    viewModel.playAll(albumTracks.shuffled())
                 }
             },
             onPlayNextAlbum = if (albumTracks.isNotEmpty()) {

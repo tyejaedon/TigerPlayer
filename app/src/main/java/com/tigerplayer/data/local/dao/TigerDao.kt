@@ -435,6 +435,9 @@ abstract class TigerDao {
     @Query("SELECT isLiked FROM cached_tracks WHERE id = :trackId LIMIT 1")
     abstract fun observeTrackLikeStatus(trackId: String): Flow<Boolean?>
 
+    @Query("SELECT isLiked FROM cached_tracks WHERE id = :trackId LIMIT 1")
+    abstract suspend fun getTrackLikeStatus(trackId: String): Boolean?
+
     @Query("UPDATE cached_tracks SET artworkUriString = :newUri, artworkLookupFailedAt = 0, artworkLookupAttempts = 0 WHERE id = :trackId")
     abstract suspend fun updateTrackArtworkUri(trackId: String, newUri: String): Int
 

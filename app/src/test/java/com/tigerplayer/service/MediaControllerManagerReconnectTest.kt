@@ -602,4 +602,32 @@ class MediaControllerManagerReconnectTest {
         assertEquals(listOf("replacement-1"), itemsSlot.captured.map { it.mediaId })
         verify(exactly = 0) { controller.addMediaItems(any(), any()) }
     }
+
+    @Test
+    fun `disconnected setShuffleModeEnabled and setRepeatMode coalesce to latest and survive setPlaylistAndPlay`() = runTest(testDispatcher) {
+        val replacementTrack = sampleTrack("play-all-1")
+        val controller = mockConnectedController(itemCount = 0, playing = false).apply {
+            every { shuffleModeEnabled } returns true
+            every { repeatMode } returns Player.REPEAT_MODE_ALL
+        }
+
+        manager.setShuffleModeEnabled(true)
+        manager.setShuffleModeEnabled(false)
+        manager.setRepeatMode(Player.REPEAT_MODE_ONE)
+        manager.setRepeatMode(Player.REPEAT_MODE_OFF)
+        manager.setPlaylistAndPlay(listOf(replacementTrack), startIndex = 0)
+        manager.awaitSetPlaylistJobForTest()
+        testScheduler.advanceUntilIdle()
+
+        manager.onControllerConnected(controller)
+        testScheduler.advanceUntilIdle()
+
+        io.mockk.verifyOrder {
+            controller.shuffleModeEnabled = false
+            controller.repeatMode = Player.REPEAT_MODE_OFF
+            controller.setMediaItems(any<List<MediaItem>>(), 0, C.TIME_UNSET)
+        }
+        verify(exactly = 0) { controller.shuffleModeEnabled = true }
+        verify(exactly = 0) { controller.repeatMode = Player.REPEAT_MODE_ONE }
+    }
 }

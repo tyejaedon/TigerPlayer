@@ -814,7 +814,7 @@ fun AlbumsTab(viewModel: PlayerViewModel, onNavigateToAlbum: (String) -> Unit) {
                 onPlay = {
                     val tracks = resolveSelectedTracks()
                     if (tracks.isNotEmpty()) {
-                        viewModel.setPlaylistAndPlay(tracks, 0)
+                        viewModel.playAll(tracks)
                         selectedAlbumKeys = emptyList()
                     }
                 },
