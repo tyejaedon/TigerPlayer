@@ -161,7 +161,6 @@
     <string name="storage_legend_files_prefs">Archivos y pref.</string>
     <string name="action_cancel">CANCELAR</string>
     <string name="action_close">Cerrar</string>
-    <string name="action_done">Listo</string>
 
     <!-- Settings & Cover Flow -->
     <string name="settings_album_cover_flow_title">Album Cover Flow</string>
@@ -169,6 +168,9 @@
 
     <!-- Equalizer & Spatial -->
     <string name="eq_peq_hub_title">PEQ HUB</string>
+    <string name="eq_target_label">DESTINO: %1$s ➔</string>
+    <string name="eq_profile_label">PERFIL: %1$s</string>
+    <string name="eq_speaker_wired">ALTAVOZ / CABLE</string>
     <string name="eq_studio_title">ECUALIZADOR DE ESTUDIO</string>
     <string name="eq_acoustic_space_title">ESPACIO ACÚSTICO</string>
     <string name="eq_spatial_nexus_title">NEXUS ESPACIAL</string>
@@ -178,7 +180,7 @@
     <string name="eq_precision_tuning_title">AJUSTE DE PRECISIÓN</string>
     <string name="eq_mode_bands_subtitle">MODO: %1$s • %2$d BANDAS</string>
     <string name="eq_precision_faders_label">CONTROLES DE PRECISIÓN (DESLIZABLES)</string>
-    <string name="eq_reset_flat">Plano</string>
+    <string name="eq_reset_flat">Restablecer a plano</string>
     <string name="eq_flat">Plano</string>
     <string name="eq_flat_reset">Plano / Restablecer</string>
     <string name="eq_done_tuning">Listo</string>

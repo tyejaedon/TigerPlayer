@@ -4,8 +4,9 @@ All notable changes to TigerPlayer are documented in this file.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versioning follows the
 `versionName` in `app/build.gradle.kts` with a unified monotonic `versionCode` scheme (see issues
-#45, #470, and #551: `2.9.1` maps to `2090199`, `2.2.0-beta.24..98` map to `2090200 + betaNum`,
-and `2.9.2+` shifts the patch slot by `+1` so `2.9.2` resolves to `2090390`).
+#45, #470, and #551: `2.9.1` → `2090199`, `2.2.0-beta.20..23` → `2020011 + betaNum`,
+`2.2.0-beta.24..98` → `2090200 + betaNum`, `2.2.0` → `2090299`, and `2.9.x` with `patch >= 2` shifts
+the patch slot by `+1` so `2.9.2` resolves to `2090390`).
 
 For prose-style release summaries at major milestones, see `docs/Release-Notes-*.md`. This file is
 the terse, per-change log — add an entry here in the same PR as the change, under `[Unreleased]`.
@@ -86,7 +87,7 @@ the terse, per-change log — add an entry here in the same PR as the change, un
 - **MediaControllerManager Disconnect/Reconnect Action Replay & State Preservation**: moved connection retry state to instance-scoped synchronized fields, reset the retry budget on disconnect and foreground resume, routed playback/queue mutations through `withActiveController` to queue and replay actions after reconnection, guarded `restorePlaybackState` against overwriting an active or populated `MediaController`, and added unit tests in `MediaControllerManagerReconnectTest`. (closes #458, #459)
 - **MediaControllerManager Lifecycle Re-Binding & Backoff Retry**: implemented service lifecycle re-binding with backoff retry logic. (closes #455, #456)
 - **Waveform Extraction & UI Sensor Rates**: optimized waveform extraction and sensor polling rates during playback. (closes #441)
-- **Main-Thread Dispatch, Lookup Complexity & StrictMode Startup**: offloaded queue serialization, library/stats aggregation, and palette extraction off the main thread; replaced quadratic `List.find` lookups with `tracksById` maps and moved `savePosition` writes into `managerScope`; deferred `SharedPreferences` and `BluetoothManager` initialization and wrapped Media3 metadata reads to eliminate startup `StrictMode` `DiskReadViolation`s. (#438, #439, #440)
+- **Main-Thread Dispatch, Lookup Complexity & StrictMode Startup**: offloaded queue serialization, library/stats aggregation, and palette extraction off the main thread; replaced quadratic `List.find` lookups with `tracksById` maps and moved `savePosition` writes into `managerScope`; deferred `SharedPreferences` and `BluetoothManager` initialization and wrapped Media3 metadata reads to eliminate startup `StrictMode` `DiskReadViolation`s. (#437, #438, #439, #440)
 - **Monotonic Beta VersionCode Floor & Release Tag Targeting**: shifted `2.2.0-beta.20+` version codes by `+11` (`2020011 + betaNum`) in `.github/workflows/beta-release.yml` and `app/build.gradle.kts` so `v2.2.0-beta.20` (`2020031`) cleanly supersedes `v2.1.9` (`2020030`) while remaining strictly below `v2.2.0` (`2020099`); passed `--target "${GITHUB_SHA}"` when creating beta pre-releases, added the `LASTFM_API_SECRET` placeholder, and appended `[Unreleased]` changelog highlights to published beta release notes. (closes #451, #452)
 
 ### Changed

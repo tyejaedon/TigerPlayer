@@ -161,7 +161,6 @@
     <string name="storage_legend_files_prefs">ファイル・設定</string>
     <string name="action_cancel">キャンセル</string>
     <string name="action_close">閉じる</string>
-    <string name="action_done">完了</string>
 
     <!-- Settings & Cover Flow -->
     <string name="settings_album_cover_flow_title">アルバム Cover Flow</string>
@@ -169,6 +168,9 @@
 
     <!-- Equalizer & Spatial -->
     <string name="eq_peq_hub_title">PEQ ハブ</string>
+    <string name="eq_target_label">出力先: %1$s ➔</string>
+    <string name="eq_profile_label">プロファイル: %1$s</string>
+    <string name="eq_speaker_wired">スピーカー / 有線</string>
     <string name="eq_studio_title">スタジオイコライザー</string>
     <string name="eq_acoustic_space_title">音響空間</string>
     <string name="eq_spatial_nexus_title">空間ネクサス</string>

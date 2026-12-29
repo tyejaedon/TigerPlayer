@@ -198,7 +198,12 @@ private fun CoverScreenEqualizerLayout(
                     contentAlignment = Alignment.CenterStart
                 ) {
                     Text(
-                        text = "TARGET: ${state.connectedDeviceName.ifBlank { "SPEAKER / WIRED" }.uppercase(Locale.US)} ➔",
+                        text = androidx.compose.ui.res.stringResource(
+                            com.tigerplayer.R.string.eq_target_label,
+                            state.connectedDeviceName
+                                .ifBlank { androidx.compose.ui.res.stringResource(com.tigerplayer.R.string.eq_speaker_wired) }
+                                .uppercase(androidx.compose.ui.platform.LocalConfiguration.current.locales[0])
+                        ),
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.78f),
                         fontSize = 10.sp,
@@ -836,7 +841,12 @@ private fun MainAppStudioEqualizerLayout(
                     )
                 }
                 Text(
-                    text = "TARGET: ${state.connectedDeviceName.ifBlank { "SPEAKER / WIRED" }.uppercase(Locale.US)} ➔",
+                    text = androidx.compose.ui.res.stringResource(
+                        com.tigerplayer.R.string.eq_target_label,
+                        state.connectedDeviceName
+                            .ifBlank { androidx.compose.ui.res.stringResource(com.tigerplayer.R.string.eq_speaker_wired) }
+                            .uppercase(androidx.compose.ui.platform.LocalConfiguration.current.locales[0])
+                    ),
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     letterSpacing = 0.8.sp,
@@ -1108,7 +1118,10 @@ private fun MainAppStudioEqualizerLayout(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = "PROFILE: ${state.activePresetName.uppercase(Locale.US)}",
+                        text = androidx.compose.ui.res.stringResource(
+                            com.tigerplayer.R.string.eq_profile_label,
+                            state.activePresetName.uppercase(androidx.compose.ui.platform.LocalConfiguration.current.locales[0])
+                        ),
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1,
@@ -1366,7 +1379,7 @@ private fun FrequencyBandsTuningOverlay(
                     ) {
                         Icon(
                             imageVector = Icons.Default.Close,
-                            contentDescription = androidx.compose.ui.res.stringResource(com.tigerplayer.R.string.action_done),
+                            contentDescription = androidx.compose.ui.res.stringResource(com.tigerplayer.R.string.coverscreen_action_done),
                             tint = MaterialTheme.colorScheme.onSurface,
                             modifier = Modifier.size(20.dp)
                         )
