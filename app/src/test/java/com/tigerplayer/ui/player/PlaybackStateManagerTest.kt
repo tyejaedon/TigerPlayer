@@ -328,6 +328,35 @@ class PlaybackStateManagerTest {
     }
 
     @Test
+    fun `updateCurrentTrackLikeStatus updates matching track without clobbering artworkUri`() = runTest(dispatcher) {
+        val artUri = mockk<android.net.Uri>(relaxed = true)
+        val initialTrack = AudioTrack(
+            id = "track-like-only",
+            title = "Song",
+            artist = "Artist",
+            album = "Album",
+            uri = mockk(relaxed = true),
+            artworkUri = artUri,
+            durationMs = 180_000L,
+            mimeType = "audio/mpeg",
+            isLiked = false
+        )
+        every { playbackEngine.getQueueSnapshotFlow() } returns MutableStateFlow(
+            MediaControllerManager.QueueSnapshot(tracks = listOf(initialTrack), currentIndex = 0)
+        )
+
+        val manager = createManager()
+        advanceUntilIdle()
+
+        manager.updateCurrentTrackLikeStatus("other-track", true)
+        assertEquals(false, manager.playbackState.value.currentTrack?.isLiked)
+
+        manager.updateCurrentTrackLikeStatus("track-like-only", true)
+        assertEquals(true, manager.playbackState.value.currentTrack?.isLiked)
+        assertEquals(artUri, manager.playbackState.value.currentTrack?.artworkUri)
+    }
+
+    @Test
     fun `notification like button uses distinct filled and outline icons and labels`() {
         val (likedIcon, likedLabel) = com.tigerplayer.service.AudioPlayerService.resolveLikeButtonSpec(true)
         val (unlikedIcon, unlikedLabel) = com.tigerplayer.service.AudioPlayerService.resolveLikeButtonSpec(false)

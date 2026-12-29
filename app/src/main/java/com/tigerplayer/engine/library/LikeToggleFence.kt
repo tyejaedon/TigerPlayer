@@ -1,20 +1,20 @@
 package com.tigerplayer.engine
 
-import java.util.concurrent.ConcurrentHashMap
-
 /**
  * Coordinates overlapping optimistic like-toggle operations per track ID:
- * - Tracks a monotonic generation counter so stale completions/errors never overwrite newer toggles.
- * - Remembers the last confirmed persisted value while toggles are in flight so double-failure
- *   rolls back to the real persisted state instead of an earlier optimistic guess.
- * - Tracks in-flight count so service observers do not flicker mid-flight and map entries are
- *   pruned once all in-flight operations for a track settle.
+ * - Tracks monotonic generation tickets in [Entry.activeGenerations] so duplicate/stale
+ *   completions, failures, or cancellations are safe no-ops and never corrupt newer toggles.
+ * - Remembers the last confirmed persisted value gated by generation order while toggles are
+ *   in flight so double-failure or out-of-order completion rolls back to the real persisted state.
+ * - Tracks active in-flight tickets so service observers do not flicker mid-flight and map
+ *   entries are cleanly pruned once all active tickets for a track settle.
  */
 class LikeToggleFence {
     private class Entry(
         var generation: Long = 0L,
-        var inFlightCount: Int = 0,
-        var lastConfirmedLiked: Boolean
+        var lastConfirmedGeneration: Long = 0L,
+        var lastConfirmedLiked: Boolean,
+        val activeGenerations: MutableSet<Long> = mutableSetOf()
     )
 
     data class Ticket(val generation: Long)
@@ -25,54 +25,76 @@ class LikeToggleFence {
         val rollbackLiked: Boolean
     )
 
-    private val entries = ConcurrentHashMap<String, Entry>()
+    private val entries = HashMap<String, Entry>()
+    private var globalGeneration = 0L
 
     fun begin(trackId: String, currentPersistedGuess: Boolean): Ticket = synchronized(entries) {
         val entry = entries.getOrPut(trackId) { Entry(lastConfirmedLiked = currentPersistedGuess) }
-        entry.generation += 1L
-        entry.inFlightCount += 1
-        Ticket(generation = entry.generation)
+        globalGeneration += 1L
+        val gen = globalGeneration
+        entry.generation = gen
+        entry.activeGenerations.add(gen)
+        Ticket(generation = gen)
     }
 
     fun isInFlight(trackId: String): Boolean = synchronized(entries) {
-        (entries[trackId]?.inFlightCount ?: 0) > 0
+        entries[trackId]?.activeGenerations?.isNotEmpty() == true
     }
 
     fun completeSuccess(trackId: String, generation: Long, persistedLiked: Boolean): Completion =
         synchronized(entries) {
             val entry = entries[trackId]
                 ?: return Completion(isLatest = false, hasInFlight = false, rollbackLiked = persistedLiked)
-            entry.lastConfirmedLiked = persistedLiked
+            if (!entry.activeGenerations.remove(generation)) {
+                return Completion(
+                    isLatest = false,
+                    hasInFlight = entry.activeGenerations.isNotEmpty(),
+                    rollbackLiked = entry.lastConfirmedLiked
+                )
+            }
+            if (generation >= entry.lastConfirmedGeneration) {
+                entry.lastConfirmedGeneration = generation
+                entry.lastConfirmedLiked = persistedLiked
+            }
             val isLatest = entry.generation == generation
-            entry.inFlightCount = (entry.inFlightCount - 1).coerceAtLeast(0)
-            val hasInFlight = entry.inFlightCount > 0
+            val hasInFlight = entry.activeGenerations.isNotEmpty()
+            val resolved = entry.lastConfirmedLiked
             if (!hasInFlight) {
                 entries.remove(trackId)
             }
-            Completion(isLatest = isLatest, hasInFlight = hasInFlight, rollbackLiked = persistedLiked)
+            Completion(isLatest = isLatest, hasInFlight = hasInFlight, rollbackLiked = resolved)
         }
 
     fun completeFailure(trackId: String, generation: Long): Completion =
         synchronized(entries) {
             val entry = entries[trackId]
                 ?: return Completion(isLatest = false, hasInFlight = false, rollbackLiked = false)
+            if (!entry.activeGenerations.remove(generation)) {
+                return Completion(
+                    isLatest = false,
+                    hasInFlight = entry.activeGenerations.isNotEmpty(),
+                    rollbackLiked = entry.lastConfirmedLiked
+                )
+            }
             val isLatest = entry.generation == generation
             val rollback = entry.lastConfirmedLiked
-            entry.inFlightCount = (entry.inFlightCount - 1).coerceAtLeast(0)
-            val hasInFlight = entry.inFlightCount > 0
+            val hasInFlight = entry.activeGenerations.isNotEmpty()
             if (!hasInFlight) {
                 entries.remove(trackId)
             }
             Completion(isLatest = isLatest, hasInFlight = hasInFlight, rollbackLiked = rollback)
         }
 
-    fun cancel(trackId: String, generation: Long) {
-        synchronized(entries) {
-            val entry = entries[trackId] ?: return
-            entry.inFlightCount = (entry.inFlightCount - 1).coerceAtLeast(0)
-            if (entry.inFlightCount == 0) {
-                entries.remove(trackId)
-            }
+    /** Returns `true` if no active tickets remain in flight for [trackId] after cancelling [generation]. */
+    fun cancel(trackId: String, generation: Long): Boolean = synchronized(entries) {
+        val entry = entries[trackId] ?: return true
+        if (!entry.activeGenerations.remove(generation)) {
+            return entry.activeGenerations.isEmpty()
         }
+        val isEmpty = entry.activeGenerations.isEmpty()
+        if (isEmpty) {
+            entries.remove(trackId)
+        }
+        isEmpty
     }
 }

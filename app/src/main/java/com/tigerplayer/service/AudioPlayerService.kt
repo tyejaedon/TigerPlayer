@@ -130,7 +130,22 @@ class AudioPlayerService : MediaLibraryService() {
 
     private var currentTrackLiked = false
     private var currentLikeObserverJob: Job? = null
+    private var latestObservedLikeTrackId: String? = null
+    private var latestObservedTrackLiked: Boolean? = null
     private val likeToggleFence = LikeToggleFence()
+
+    private fun reconcileLikeStatusOnSettle(trackId: String, fallbackLiked: Boolean) {
+        if (player.currentMediaItem?.mediaId != trackId) return
+        val resolved = if (latestObservedLikeTrackId == trackId) {
+            latestObservedTrackLiked ?: fallbackLiked
+        } else {
+            fallbackLiked
+        }
+        if (currentTrackLiked != resolved) {
+            currentTrackLiked = resolved
+            invalidateCustomLayout()
+        }
+    }
 
     private var isBitPerfectMode = false // Initial state to ensure first call triggers
     private var lastReplayGainMode = ReplayGainMode.OFF
@@ -1291,6 +1306,8 @@ class AudioPlayerService : MediaLibraryService() {
         }
 
         val initialLiked = mediaItem.mediaMetadata.extras?.getBoolean(MediaItemConverter.META_IS_LIKED, false) ?: false
+        latestObservedLikeTrackId = trackId
+        latestObservedTrackLiked = initialLiked
         if (currentTrackLiked != initialLiked) {
             currentTrackLiked = initialLiked
             invalidateCustomLayout()
@@ -1298,11 +1315,13 @@ class AudioPlayerService : MediaLibraryService() {
 
         currentLikeObserverJob = serviceScope.launch {
             libraryEngine.observeTrackLikeStatus(trackId)
-                .distinctUntilChanged()
                 .collect { persistedLiked ->
-                    if (likeToggleFence.isInFlight(trackId)) return@collect
                     val resolved = persistedLiked ?: initialLiked
-                    if (player.currentMediaItem?.mediaId == trackId && currentTrackLiked != resolved) {
+                    if (player.currentMediaItem?.mediaId != trackId) return@collect
+                    latestObservedLikeTrackId = trackId
+                    latestObservedTrackLiked = resolved
+                    if (likeToggleFence.isInFlight(trackId)) return@collect
+                    if (currentTrackLiked != resolved) {
                         currentTrackLiked = resolved
                         invalidateCustomLayout()
                     }
@@ -1511,7 +1530,9 @@ class AudioPlayerService : MediaLibraryService() {
                                 generation = ticket.generation,
                                 persistedLiked = persistedLiked
                             )
-                            if (completion.isLatest &&
+                            if (!completion.hasInFlight) {
+                                reconcileLikeStatusOnSettle(track.id, completion.rollbackLiked)
+                            } else if (completion.isLatest &&
                                 player.currentMediaItem?.mediaId == track.id
                             ) {
                                 currentTrackLiked = persistedLiked
@@ -1519,7 +1540,10 @@ class AudioPlayerService : MediaLibraryService() {
                             }
                             future.set(SessionResult(SessionResult.RESULT_SUCCESS))
                         } catch (ce: CancellationException) {
-                            likeToggleFence.cancel(track.id, ticket.generation)
+                            val settled = likeToggleFence.cancel(track.id, ticket.generation)
+                            if (settled) {
+                                reconcileLikeStatusOnSettle(track.id, currentTrackLiked)
+                            }
                             future.cancel(false)
                             throw ce
                         } catch (e: Exception) {
@@ -1528,7 +1552,9 @@ class AudioPlayerService : MediaLibraryService() {
                                 trackId = track.id,
                                 generation = ticket.generation
                             )
-                            if (completion.isLatest &&
+                            if (!completion.hasInFlight) {
+                                reconcileLikeStatusOnSettle(track.id, completion.rollbackLiked)
+                            } else if (completion.isLatest &&
                                 player.currentMediaItem?.mediaId == track.id
                             ) {
                                 currentTrackLiked = completion.rollbackLiked
