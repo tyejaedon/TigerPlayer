@@ -107,4 +107,66 @@
     <string name="widget_idle_artist">タップして TigerPlayer を開く</string>
     <string name="widget_daylist_title">Day List</string>
     <string name="widget_heavy_rotation_subtitle">Heavy Rotation</string>
+
+    <!-- API Health & Storage -->
+    <string name="api_health_state_unknown">未確認</string>
+    <string name="api_health_state_checking">確認中…</string>
+    <string name="api_health_state_healthy">オンライン</string>
+    <string name="api_health_state_degraded">低下</string>
+    <string name="api_health_state_unconfigured">キー未設定</string>
+    <string name="api_health_state_unreachable">オフライン</string>
+    <string name="api_health_section_title">API とステータス</string>
+    <string name="api_health_header">API 状態と接続性</string>
+    <string name="api_health_summary">%1$d / %2$d 設定済み • キーは非表示</string>
+    <string name="api_health_check">確認</string>
+    <string name="api_health_checking">確認中…</string>
+
+    <string name="storage_section_title">ストレージとキャッシュ</string>
+    <string name="storage_total_header">アプリの合計ストレージ</string>
+    <string name="storage_temp_cache">一時キャッシュ: %1$s</string>
+    <string name="storage_refresh_cd">ストレージを更新</string>
+    <string name="storage_cat_artwork">アートワークとサムネイル</string>
+    <string name="storage_cat_other_cache">HTTP と一時キャッシュ</string>
+    <string name="storage_cat_external_cache">外部キャッシュ</string>
+    <string name="storage_cat_lyrics">同期歌詞（推定）</string>
+    <string name="storage_cat_artists">アーティスト情報（推定）</string>
+    <string name="storage_cat_waveforms">波形データ（推定）</string>
+    <string name="storage_cat_database_main">Room データベース（本体）</string>
+    <string name="storage_cat_database_journal">DB ジャーナル（WAL / SHM）</string>
+    <string name="storage_cat_app_files">アプリファイルと DataStore</string>
+    <string name="storage_cat_shared_prefs">設定と安全なキー</string>
+    <string name="storage_cat_database_internal">コアデータベースと設定</string>
+    <string name="storage_clear">削除</string>
+    <string name="storage_protected">保護中</string>
+    <string name="storage_empty">空</string>
+    <string name="storage_purge_all_disk">一時キャッシュをすべて削除 (%1$s)</string>
+    <string name="storage_purge_all_with_est">一時キャッシュをすべて削除 (%1$s + 推定DB ~%2$s)</string>
+    <string name="storage_purge_dialog_title">一時キャッシュを削除しますか？</string>
+    <string name="storage_purge_dialog_confirm">削除</string>
+    <string name="storage_purge_dialog_cancel">キャンセル</string>
+
+    <!-- Settings & Cover Flow -->
+    <string name="settings_album_cover_flow_title">アルバム Cover Flow</string>
+    <string name="settings_album_cover_flow_desc">カバー画面のアルバムをグリッドではなく3Dカルーセルで表示</string>
+
+    <!-- Equalizer & Spatial -->
+    <string name="eq_peq_hub_title">PEQ ハブ</string>
+    <string name="eq_studio_title">スタジオイコライザー</string>
+    <string name="eq_acoustic_space_title">音響空間</string>
+    <string name="eq_spatial_nexus_title">空間ネクサス</string>
+    <string name="eq_alignments_label">アライメント</string>
+    <string name="eq_preamp_label">プリアンプ</string>
+    <string name="eq_tune_bands_button">周波数帯域を調整</string>
+    <string name="eq_precision_tuning_title">精密チューニング</string>
+    <string name="eq_precision_faders_label">精密フェーダー（横スクロール）</string>
+    <string name="eq_reset_flat">フラットに戻す</string>
+    <string name="eq_flat">フラット</string>
+    <string name="eq_flat_reset">フラット / リセット</string>
+    <string name="eq_done_tuning">完了</string>
+    <string name="eq_restore">復元</string>
+    <string name="eq_disable_autoeq">AutoEq オフ</string>
+    <string name="eq_match">自動一致</string>
+    <string name="eq_auto_match">自動一致</string>
+    <string name="eq_on">ON</string>
+    <string name="eq_byp">BYP</string>
 </resources>

@@ -1,22 +1,24 @@
 package com.tigerplayer.data.model
 
+import androidx.annotation.StringRes
+import com.tigerplayer.R
 import java.util.Locale
 
 /**
  * Categorization of storage consumers within TigerPlayer.
  */
-enum class StorageCategory(val displayName: String) {
-    ARTWORK("Artwork & Images"),
-    OTHER_CACHE("HTTP & Temp Cache"),
-    EXTERNAL_CACHE("External Cache"),
-    LYRICS("Synchronized Lyrics"),
-    ARTISTS("Artist Metadata"),
-    WAVEFORMS("Audio Waveforms"),
-    DATABASE_MAIN("Room Database"),
-    DATABASE_JOURNAL("DB Journal (WAL/SHM)"),
-    APP_FILES("App Files & DataStore"),
-    SHARED_PREFS("Preferences & Secure Keys"),
-    DATABASE_INTERNAL("Core Database & Settings")
+enum class StorageCategory(val displayName: String, @param:StringRes val displayNameRes: Int) {
+    ARTWORK("Artwork & Images", R.string.storage_cat_artwork),
+    OTHER_CACHE("HTTP & Temp Cache", R.string.storage_cat_other_cache),
+    EXTERNAL_CACHE("External Cache", R.string.storage_cat_external_cache),
+    LYRICS("Synchronized Lyrics", R.string.storage_cat_lyrics),
+    ARTISTS("Artist Metadata", R.string.storage_cat_artists),
+    WAVEFORMS("Audio Waveforms", R.string.storage_cat_waveforms),
+    DATABASE_MAIN("Room Database", R.string.storage_cat_database_main),
+    DATABASE_JOURNAL("DB Journal (WAL/SHM)", R.string.storage_cat_database_journal),
+    APP_FILES("App Files & DataStore", R.string.storage_cat_app_files),
+    SHARED_PREFS("Preferences & Secure Keys", R.string.storage_cat_shared_prefs),
+    DATABASE_INTERNAL("Core Database & Settings", R.string.storage_cat_database_internal)
 }
 
 /**

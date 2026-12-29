@@ -172,7 +172,7 @@ private fun CoverScreenEqualizerLayout(
                     )
                     Spacer(modifier = Modifier.width(6.dp))
                     Text(
-                        text = "PEQ HUB",
+                        text = androidx.compose.ui.res.stringResource(com.tigerplayer.R.string.eq_peq_hub_title),
                         style = MaterialTheme.typography.titleSmall,
                         fontWeight = FontWeight.Black,
                         color = MaterialTheme.colorScheme.onSurface,
@@ -482,7 +482,7 @@ private fun CoverScreenEqualizerLayout(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
-                text = "PREAMP",
+                text = androidx.compose.ui.res.stringResource(com.tigerplayer.R.string.eq_preamp_label),
                 style = MaterialTheme.typography.labelSmall,
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -605,7 +605,7 @@ private fun CoverScreenEqualizerLayout(
                             contentAlignment = Alignment.Center
                         ) {
                             Text(
-                                text = if (band.isEnabled) "ON" else "BYP",
+                                text = androidx.compose.ui.res.stringResource(if (band.isEnabled) com.tigerplayer.R.string.eq_on else com.tigerplayer.R.string.eq_byp),
                                 color = if (band.isEnabled) EmeraldNeon else Color.Gray,
                                 fontSize = 10.sp,
                                 fontWeight = FontWeight.Bold
@@ -654,7 +654,7 @@ private fun CoverScreenEqualizerLayout(
                 )
                 Spacer(modifier = Modifier.width(8.dp))
                 Text(
-                    text = "TUNE FREQUENCY BANDS",
+                    text = androidx.compose.ui.res.stringResource(com.tigerplayer.R.string.eq_tune_bands_button),
                     style = MaterialTheme.typography.labelSmall,
                     fontWeight = FontWeight.Black,
                     color = MaterialTheme.colorScheme.onSurface,
@@ -706,7 +706,7 @@ private fun CoverScreenEqualizerLayout(
                         modifier = Modifier.size(14.dp)
                     )
                     Spacer(modifier = Modifier.width(6.dp))
-                    Text("Restore", color = Color.Black, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                    Text(androidx.compose.ui.res.stringResource(com.tigerplayer.R.string.eq_restore), color = Color.Black, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                 }
             }
 
@@ -726,7 +726,7 @@ private fun CoverScreenEqualizerLayout(
                         modifier = Modifier.size(14.dp)
                     )
                     Spacer(modifier = Modifier.width(4.dp))
-                    Text("Disable AutoEq", color = TigerNeonOrange, fontSize = 11.sp)
+                    Text(androidx.compose.ui.res.stringResource(com.tigerplayer.R.string.eq_disable_autoeq), color = TigerNeonOrange, fontSize = 11.sp)
                 }
             }
 
@@ -744,7 +744,7 @@ private fun CoverScreenEqualizerLayout(
                         modifier = Modifier.size(14.dp)
                     )
                     Spacer(modifier = Modifier.width(4.dp))
-                    Text("Match", color = TigerCyberCyan, fontSize = 11.sp)
+                    Text(androidx.compose.ui.res.stringResource(com.tigerplayer.R.string.eq_match), color = TigerCyberCyan, fontSize = 11.sp)
                 }
             }
 
@@ -763,7 +763,7 @@ private fun CoverScreenEqualizerLayout(
                     modifier = Modifier.size(14.dp)
                 )
                 Spacer(modifier = Modifier.width(4.dp))
-                Text("Flat", color = MaterialTheme.colorScheme.onSurface, fontSize = 11.sp)
+                Text(androidx.compose.ui.res.stringResource(com.tigerplayer.R.string.eq_flat), color = MaterialTheme.colorScheme.onSurface, fontSize = 11.sp)
             }
 
             EqualizerPresets.ALL_PRESETS.forEach { presetName ->
@@ -828,7 +828,7 @@ private fun MainAppStudioEqualizerLayout(
                     )
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(
-                        text = "STUDIO EQUALIZER",
+                        text = androidx.compose.ui.res.stringResource(com.tigerplayer.R.string.eq_studio_title),
                         style = MaterialTheme.typography.titleLarge,
                         fontWeight = FontWeight.Black,
                         color = MaterialTheme.colorScheme.onSurface,
@@ -850,7 +850,7 @@ private fun MainAppStudioEqualizerLayout(
                 if (state.connectedDeviceName.isNotBlank()) {
                     Spacer(modifier = Modifier.height(2.dp))
                     Text(
-                        text = "AUTO-MATCH",
+                        text = androidx.compose.ui.res.stringResource(com.tigerplayer.R.string.eq_auto_match),
                         style = MaterialTheme.typography.labelSmall,
                         fontWeight = FontWeight.Bold,
                         color = TigerCyberCyan,
@@ -1139,7 +1139,7 @@ private fun MainAppStudioEqualizerLayout(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
-                text = "PREAMP",
+                text = androidx.compose.ui.res.stringResource(com.tigerplayer.R.string.eq_preamp_label),
                 style = MaterialTheme.typography.labelSmall,
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -1205,7 +1205,7 @@ private fun MainAppStudioEqualizerLayout(
                 )
                 Spacer(modifier = Modifier.width(10.dp))
                 Text(
-                    text = "TUNE FREQUENCY BANDS",
+                    text = androidx.compose.ui.res.stringResource(com.tigerplayer.R.string.eq_tune_bands_button),
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.Black,
                     color = MaterialTheme.colorScheme.onSurface,
@@ -1238,7 +1238,7 @@ private fun MainAppStudioEqualizerLayout(
                             modifier = Modifier.size(12.dp)
                         )
                         Spacer(modifier = Modifier.width(4.dp))
-                        Text("Disable AutoEq", fontSize = 11.sp, color = TigerNeonOrange)
+                        Text(androidx.compose.ui.res.stringResource(com.tigerplayer.R.string.eq_disable_autoeq), fontSize = 11.sp, color = TigerNeonOrange)
                     }
                 }
             }
@@ -1249,7 +1249,7 @@ private fun MainAppStudioEqualizerLayout(
                     modifier = Modifier.height(40.dp),
                     contentPadding = PaddingValues(horizontal = 10.dp, vertical = 2.dp)
                 ) {
-                    Text("Flat / Reset", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurface)
+                    Text(androidx.compose.ui.res.stringResource(com.tigerplayer.R.string.eq_flat_reset), fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurface)
                 }
             }
 
@@ -1337,7 +1337,7 @@ private fun FrequencyBandsTuningOverlay(
                         Spacer(modifier = Modifier.width(12.dp))
                         Column {
                             Text(
-                                text = "FREQUENCY BAND PRECISION TUNING",
+                                text = androidx.compose.ui.res.stringResource(com.tigerplayer.R.string.eq_precision_tuning_title),
                                 style = MaterialTheme.typography.titleMedium,
                                 fontWeight = FontWeight.Black,
                                 color = MaterialTheme.colorScheme.onSurface,
@@ -1402,7 +1402,7 @@ private fun FrequencyBandsTuningOverlay(
 
                 // Precision Faders Header
                 Text(
-                    text = "PRECISION FADERS (SIDE-SCROLLABLE)",
+                    text = androidx.compose.ui.res.stringResource(com.tigerplayer.R.string.eq_precision_faders_label),
                     style = MaterialTheme.typography.labelSmall,
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -1447,7 +1447,7 @@ private fun FrequencyBandsTuningOverlay(
                         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
                         shape = RoundedCornerShape(12.dp)
                     ) {
-                        Text("Reset Flat", color = MaterialTheme.colorScheme.onSurface, fontSize = 12.sp)
+                        Text(androidx.compose.ui.res.stringResource(com.tigerplayer.R.string.eq_reset_flat), color = MaterialTheme.colorScheme.onSurface, fontSize = 12.sp)
                     }
 
                     Button(
@@ -1455,7 +1455,7 @@ private fun FrequencyBandsTuningOverlay(
                         colors = ButtonDefaults.buttonColors(containerColor = TigerNeonOrange),
                         shape = RoundedCornerShape(12.dp)
                     ) {
-                        Text("Done Tuning", color = Color.Black, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                        Text(androidx.compose.ui.res.stringResource(com.tigerplayer.R.string.eq_done_tuning), color = Color.Black, fontWeight = FontWeight.Bold, fontSize = 12.sp)
                     }
                 }
             }

@@ -62,7 +62,7 @@ fun AcousticSpaceView(
                     )
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(
-                        text = "ACOUSTIC SPACE",
+                        text = androidx.compose.ui.res.stringResource(com.tigerplayer.R.string.eq_acoustic_space_title),
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Black,
                         color = MaterialTheme.colorScheme.onSurface,

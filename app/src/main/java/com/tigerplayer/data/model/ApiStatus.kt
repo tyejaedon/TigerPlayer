@@ -1,16 +1,20 @@
 package com.tigerplayer.data.model
 
+import androidx.annotation.StringRes
+import com.tigerplayer.R
+import java.util.Locale
+
 /**
  * Operational state for an integrated remote API endpoint.
  * Never holds or exposes secret API keys or OAuth tokens.
  */
-enum class ApiHealthState(val label: String) {
-    UNKNOWN("Not Checked"),
-    CHECKING("Checking..."),
-    HEALTHY("Online"),
-    DEGRADED("Degraded"),
-    UNCONFIGURED("Key Missing"),
-    UNREACHABLE("Offline")
+enum class ApiHealthState(val label: String, @param:StringRes val labelRes: Int) {
+    UNKNOWN("Not Checked", R.string.api_health_state_unknown),
+    CHECKING("Checking...", R.string.api_health_state_checking),
+    HEALTHY("Online", R.string.api_health_state_healthy),
+    DEGRADED("Degraded", R.string.api_health_state_degraded),
+    UNCONFIGURED("Key Missing", R.string.api_health_state_unconfigured),
+    UNREACHABLE("Offline", R.string.api_health_state_unreachable)
 }
 
 /**
@@ -35,7 +39,7 @@ data class ApiEndpointStatus(
 fun isConfiguredBuildKey(rawValue: String?): Boolean {
     val trimmed = rawValue?.trim().orEmpty()
     if (trimmed.isEmpty()) return false
-    val upper = trimmed.uppercase()
+    val upper = trimmed.uppercase(Locale.ROOT)
     if (upper.startsWith("MISSING") || upper == "PLACEHOLDER" || upper == "YOUR_KEY_HERE" || upper == "NULL") {
         return false
     }

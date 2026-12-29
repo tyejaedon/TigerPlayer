@@ -107,4 +107,66 @@
     <string name="widget_idle_artist">Toca para abrir TigerPlayer</string>
     <string name="widget_daylist_title">Day List</string>
     <string name="widget_heavy_rotation_subtitle">Heavy Rotation</string>
+
+    <!-- API Health & Storage -->
+    <string name="api_health_state_unknown">Sin comprobar</string>
+    <string name="api_health_state_checking">Comprobando…</string>
+    <string name="api_health_state_healthy">En línea</string>
+    <string name="api_health_state_degraded">Degradado</string>
+    <string name="api_health_state_unconfigured">Falta clave</string>
+    <string name="api_health_state_unreachable">Sin conexión</string>
+    <string name="api_health_section_title">APIs y estado</string>
+    <string name="api_health_header">ESTADO Y ACCESO DE API</string>
+    <string name="api_health_summary">%1$d / %2$d configuradas • claves ocultas</string>
+    <string name="api_health_check">PROBAR</string>
+    <string name="api_health_checking">PROBANDO…</string>
+
+    <string name="storage_section_title">Almacenamiento y caché</string>
+    <string name="storage_total_header">ALMACENAMIENTO TOTAL DE LA APP</string>
+    <string name="storage_temp_cache">Caché temporal: %1$s</string>
+    <string name="storage_refresh_cd">Actualizar almacenamiento</string>
+    <string name="storage_cat_artwork">Carátulas y miniaturas</string>
+    <string name="storage_cat_other_cache">Caché HTTP y temporal</string>
+    <string name="storage_cat_external_cache">Caché externa</string>
+    <string name="storage_cat_lyrics">Letras sincronizadas (~est.)</string>
+    <string name="storage_cat_artists">Biografías de artistas (~est.)</string>
+    <string name="storage_cat_waveforms">Picos de onda (~est.)</string>
+    <string name="storage_cat_database_main">Base de datos Room (Principal)</string>
+    <string name="storage_cat_database_journal">Diario de BD (WAL / SHM)</string>
+    <string name="storage_cat_app_files">Archivos y DataStore</string>
+    <string name="storage_cat_shared_prefs">Preferencias y claves</string>
+    <string name="storage_cat_database_internal">Base de datos central y ajustes</string>
+    <string name="storage_clear">BORRAR</string>
+    <string name="storage_protected">PROTEGIDO</string>
+    <string name="storage_empty">VACÍO</string>
+    <string name="storage_purge_all_disk">VACIAR ARCHIVOS TEMPORALES (%1$s)</string>
+    <string name="storage_purge_all_with_est">VACIAR ARCHIVOS TEMPORALES (%1$s + ~%2$s est. BD)</string>
+    <string name="storage_purge_dialog_title">¿VACIAR ARCHIVOS TEMPORALES?</string>
+    <string name="storage_purge_dialog_confirm">VACIAR</string>
+    <string name="storage_purge_dialog_cancel">CANCELAR</string>
+
+    <!-- Settings & Cover Flow -->
+    <string name="settings_album_cover_flow_title">Album Cover Flow</string>
+    <string name="settings_album_cover_flow_desc">Carrusel 3D estilo iPod en lugar de cuadrícula en pantalla externa</string>
+
+    <!-- Equalizer & Spatial -->
+    <string name="eq_peq_hub_title">PEQ HUB</string>
+    <string name="eq_studio_title">ECUALIZADOR DE ESTUDIO</string>
+    <string name="eq_acoustic_space_title">ESPACIO ACÚSTICO</string>
+    <string name="eq_spatial_nexus_title">NEXUS ESPACIAL</string>
+    <string name="eq_alignments_label">ALINEACIONES</string>
+    <string name="eq_preamp_label">PREAMPLIFICADOR</string>
+    <string name="eq_tune_bands_button">AJUSTAR BANDAS DE FRECUENCIA</string>
+    <string name="eq_precision_tuning_title">AJUSTE DE PRECISIÓN</string>
+    <string name="eq_precision_faders_label">CONTROLES DE PRECISIÓN (DESLIZABLES)</string>
+    <string name="eq_reset_flat">Plano</string>
+    <string name="eq_flat">Plano</string>
+    <string name="eq_flat_reset">Plano / Reset</string>
+    <string name="eq_done_tuning">Listo</string>
+    <string name="eq_restore">Restaurar</string>
+    <string name="eq_disable_autoeq">Desactivar AutoEq</string>
+    <string name="eq_match">Ajustar</string>
+    <string name="eq_auto_match">AUTO-AJUSTE</string>
+    <string name="eq_on">ON</string>
+    <string name="eq_byp">BYP</string>
 </resources>

@@ -65,7 +65,7 @@ fun SpatialNexusView(
                     )
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(
-                        text = "SPATIAL NEXUS",
+                        text = androidx.compose.ui.res.stringResource(com.tigerplayer.R.string.eq_spatial_nexus_title),
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Black,
                         color = MaterialTheme.colorScheme.onSurface,
@@ -111,7 +111,7 @@ fun SpatialNexusView(
 
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
-                    text = "ALIGNMENTS",
+                    text = androidx.compose.ui.res.stringResource(com.tigerplayer.R.string.eq_alignments_label),
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     fontWeight = FontWeight.Black,
