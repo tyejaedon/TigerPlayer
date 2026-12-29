@@ -14,6 +14,7 @@ import coil.Coil
 import coil.annotation.ExperimentalCoilApi
 import coil.memory.MemoryCache
 import java.io.File
+import com.tigerplayer.data.local.TigerDatabase
 import com.tigerplayer.data.local.dao.PlaylistDao
 import com.tigerplayer.data.local.dao.TigerDao
 import com.tigerplayer.data.local.dao.TrackStats
@@ -52,6 +53,7 @@ class AudioRepository @Inject constructor(
     private val localAudioDataSource: LocalAudioDataSource,
     private val playlistDao: PlaylistDao,
     private val tigerDao: TigerDao,
+    private val tigerDatabase: TigerDatabase,
     private val navidromeRepository: NavidromeRepository,
     private val statsEpoch: StatsEpoch,
     private val musicFolderRepository: MusicFolderRepository,
@@ -394,8 +396,25 @@ class AudioRepository @Inject constructor(
     }
 
     /**
+     * Marks a track liked inside the same mutex and Room transaction used by
+     * [toggleTrackLikeAtomic] so playlist cross-ref and `isLiked` cannot diverge.
+     */
+    suspend fun likeTrackAtomic(
+        trackId: String,
+        onLiked: suspend () -> Unit
+    ): Boolean = withContext(ioDispatcher) {
+        likeToggleMutex.withLock {
+            tigerDatabase.runInTransaction {
+                onLiked()
+                tigerDao.updateTrackLikeStatus(trackId, true)
+                true
+            }
+        }
+    }
+
+    /**
      * Serializes read-flip-write across UI ViewModels and AudioPlayerService CUSTOM_COMMAND_LIKE
-     * so rapid or concurrent toggles always flip the latest persisted Room state.
+     * inside a Room transaction so playlist cross-ref and `cached_tracks.isLiked` stay atomic.
      */
     suspend fun toggleTrackLikeAtomic(
         trackId: String,
@@ -403,11 +422,13 @@ class AudioRepository @Inject constructor(
         onLikedChanged: suspend (Boolean) -> Unit
     ): Boolean = withContext(ioDispatcher) {
         likeToggleMutex.withLock {
-            val current = tigerDao.getTrackLikeStatus(trackId) ?: fallbackIsLiked
-            val next = !current
-            onLikedChanged(next)
-            tigerDao.updateTrackLikeStatus(trackId, next)
-            next
+            tigerDatabase.runInTransaction {
+                val current = tigerDao.getTrackLikeStatus(trackId) ?: fallbackIsLiked
+                val next = !current
+                onLikedChanged(next)
+                tigerDao.updateTrackLikeStatus(trackId, next)
+                next
+            }
         }
     }
 

@@ -481,11 +481,7 @@ class PlaybackStateManager(
         playbackEngine.disableShuffleAndRepeat()
     }
 
-    fun playAll(tracks: List<AudioTrack>) {
-        if (tracks.isEmpty()) return
-        disableShuffleAndRepeat()
-        setPlaylistAndPlay(tracks, 0)
-    }
+    fun playAll(tracks: List<AudioTrack>) = playAll(tracks, 0)
 
     fun playAll(tracks: List<AudioTrack>, startIndex: Int) {
         if (tracks.isEmpty()) return
@@ -669,6 +665,17 @@ class PlaybackStateManager(
     fun updateCurrentTrack(track: AudioTrack) {
         if (_playbackState.value.currentTrack?.id == track.id) {
             _playbackState.update { it.copy(currentTrack = track) }
+        }
+    }
+
+    fun updateCurrentTrackLikeStatus(trackId: String, isLiked: Boolean) {
+        _playbackState.update { state ->
+            val active = state.currentTrack
+            if (active != null && active.id == trackId && active.isLiked != isLiked) {
+                state.copy(currentTrack = active.copy(isLiked = isLiked))
+            } else {
+                state
+            }
         }
     }
 }

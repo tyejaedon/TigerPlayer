@@ -25,6 +25,7 @@ import io.mockk.verify
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
@@ -158,6 +159,13 @@ class PlaybackStateManagerTest {
         manager.playAll(tracks, startIndex = 99)
         verify(exactly = 2) { playbackEngine.disableShuffleAndRepeat() }
         verify(exactly = 2) { playbackEngine.setPlaylistAndPlay(tracks, 2) }
+
+        manager.playAll(tracks, startIndex = -3)
+        verify(exactly = 3) { playbackEngine.disableShuffleAndRepeat() }
+        verify(exactly = 1) { playbackEngine.setPlaylistAndPlay(tracks, 0) }
+
+        manager.playAll(emptyList(), startIndex = 0)
+        verify(exactly = 3) { playbackEngine.disableShuffleAndRepeat() }
     }
 
     @Test
@@ -309,10 +317,10 @@ class PlaybackStateManagerTest {
         assertEquals(true, manager.playbackState.value.currentTrack?.isLiked)
 
         artworkGate.complete(highResUri)
-        val deadlineNs = System.nanoTime() + 1_000_000_000L
-        while (manager.playbackState.value.currentTrack?.artworkUri != highResUri && System.nanoTime() < deadlineNs) {
-            advanceUntilIdle()
-            kotlinx.coroutines.yield()
+        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+            kotlinx.coroutines.withTimeout(2_000L) {
+                manager.playbackState.first { it.currentTrack?.artworkUri == highResUri }
+            }
         }
 
         assertEquals(true, manager.playbackState.value.currentTrack?.isLiked)

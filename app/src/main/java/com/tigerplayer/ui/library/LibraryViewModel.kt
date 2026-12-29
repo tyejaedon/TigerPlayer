@@ -2,6 +2,7 @@ package com.tigerplayer.ui.library
 
 import android.content.Context
 import android.net.Uri
+import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.tigerplayer.data.model.AudioTrack
@@ -14,6 +15,7 @@ import com.tigerplayer.data.repository.AudioRepository
 import com.tigerplayer.data.source.LocalAudioDataSource
 import com.tigerplayer.engine.FolderTreeBuilder
 import com.tigerplayer.engine.LibraryEngine
+import com.tigerplayer.engine.LikeToggleFence
 import com.tigerplayer.engine.MetadataEngine
 import com.tigerplayer.engine.NetworkEngine
 import com.tigerplayer.ui.player.LibraryArtist
@@ -255,28 +257,37 @@ class LibraryViewModel @Inject constructor(
         }
     }
 
-    private val likeToggleGenerations = java.util.concurrent.ConcurrentHashMap<String, Long>()
+    private val likeToggleFence = LikeToggleFence()
 
     fun toggleTrackLikeStatus(track: AudioTrack) {
-        val generation = synchronized(likeToggleGenerations) {
-            val next = (likeToggleGenerations[track.id] ?: 0L) + 1L
-            likeToggleGenerations[track.id] = next
-            next
-        }
+        val currentIsLiked = _uiState.value.currentTrack?.takeIf { it.id == track.id }?.isLiked ?: track.isLiked
+        val ticket = likeToggleFence.begin(track.id, currentIsLiked)
         viewModelScope.launch {
             try {
                 val isLiked = libraryEngine.toggleTrackLikeStatus(track)
-                val isLatest = synchronized(likeToggleGenerations) {
-                    likeToggleGenerations[track.id] == generation
-                }
-                if (!isLatest) return@launch
-                val updatedTrack = track.copy(isLiked = isLiked)
+                val completion = likeToggleFence.completeSuccess(
+                    trackId = track.id,
+                    generation = ticket.generation,
+                    persistedLiked = isLiked
+                )
+                if (!completion.isLatest) return@launch
                 if (_uiState.value.currentTrack?.id == track.id) {
-                    _uiState.update { it.copy(currentTrack = updatedTrack) }
+                    _uiState.update { state ->
+                        val active = state.currentTrack
+                        if (active != null && active.id == track.id) {
+                            state.copy(currentTrack = active.copy(isLiked = isLiked))
+                        } else {
+                            state
+                        }
+                    }
                 }
-                playbackStateManager.updateCurrentTrack(updatedTrack)
+                playbackStateManager.updateCurrentTrackLikeStatus(track.id, isLiked)
             } catch (ce: kotlinx.coroutines.CancellationException) {
+                likeToggleFence.cancel(track.id, ticket.generation)
                 throw ce
+            } catch (e: Exception) {
+                likeToggleFence.completeFailure(track.id, ticket.generation)
+                runCatching { Log.e("LibraryViewModel", "Failed to toggle track like status", e) }
             }
         }
     }

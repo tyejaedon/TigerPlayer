@@ -69,6 +69,7 @@ import com.tigerplayer.engine.DirectOutputDecision
 import com.tigerplayer.engine.DirectOutputPolicy
 import com.tigerplayer.engine.DirectPcmEncoding
 import com.tigerplayer.engine.FilterType
+import com.tigerplayer.engine.LikeToggleFence
 import com.tigerplayer.engine.OffloadVolumePolicy
 import com.tigerplayer.utils.ReplayGainTagParser
 import com.google.common.util.concurrent.Futures
@@ -129,16 +130,7 @@ class AudioPlayerService : MediaLibraryService() {
 
     private var currentTrackLiked = false
     private var currentLikeObserverJob: Job? = null
-    private val likeCommandGenerations = java.util.concurrent.ConcurrentHashMap<String, Long>()
-
-    private fun nextLikeCommandGeneration(trackId: String): Long = synchronized(likeCommandGenerations) {
-        val next = (likeCommandGenerations[trackId] ?: 0L) + 1L
-        likeCommandGenerations[trackId] = next
-        next
-    }
-
-    private fun isLatestLikeCommandGeneration(trackId: String, generation: Long): Boolean =
-        synchronized(likeCommandGenerations) { likeCommandGenerations[trackId] == generation }
+    private val likeToggleFence = LikeToggleFence()
 
     private var isBitPerfectMode = false // Initial state to ensure first call triggers
     private var lastReplayGainMode = ReplayGainMode.OFF
@@ -1308,6 +1300,7 @@ class AudioPlayerService : MediaLibraryService() {
             libraryEngine.observeTrackLikeStatus(trackId)
                 .distinctUntilChanged()
                 .collect { persistedLiked ->
+                    if (likeToggleFence.isInFlight(trackId)) return@collect
                     val resolved = persistedLiked ?: initialLiked
                     if (player.currentMediaItem?.mediaId == trackId && currentTrackLiked != resolved) {
                         currentTrackLiked = resolved
@@ -1502,7 +1495,7 @@ class AudioPlayerService : MediaLibraryService() {
                         ?: return Futures.immediateFuture(SessionResult(SessionError.ERROR_BAD_VALUE))
                     val previousLiked = currentTrackLiked
                     val track = MediaItemConverter.toAudioTrack(currentItem).copy(isLiked = previousLiked)
-                    val generation = nextLikeCommandGeneration(track.id)
+                    val ticket = likeToggleFence.begin(track.id, previousLiked)
                     val optimisticLiked = !previousLiked
                     currentTrackLiked = optimisticLiked
                     invalidateCustomLayout()
@@ -1513,7 +1506,12 @@ class AudioPlayerService : MediaLibraryService() {
                             val persistedLiked = withContext(Dispatchers.IO) {
                                 libraryEngine.toggleTrackLikeStatus(track)
                             }
-                            if (isLatestLikeCommandGeneration(track.id, generation) &&
+                            val completion = likeToggleFence.completeSuccess(
+                                trackId = track.id,
+                                generation = ticket.generation,
+                                persistedLiked = persistedLiked
+                            )
+                            if (completion.isLatest &&
                                 player.currentMediaItem?.mediaId == track.id
                             ) {
                                 currentTrackLiked = persistedLiked
@@ -1521,14 +1519,19 @@ class AudioPlayerService : MediaLibraryService() {
                             }
                             future.set(SessionResult(SessionResult.RESULT_SUCCESS))
                         } catch (ce: CancellationException) {
+                            likeToggleFence.cancel(track.id, ticket.generation)
                             future.cancel(false)
                             throw ce
                         } catch (e: Exception) {
                             Log.e(TAG, "Failed to toggle like for active media item", e)
-                            if (isLatestLikeCommandGeneration(track.id, generation) &&
+                            val completion = likeToggleFence.completeFailure(
+                                trackId = track.id,
+                                generation = ticket.generation
+                            )
+                            if (completion.isLatest &&
                                 player.currentMediaItem?.mediaId == track.id
                             ) {
-                                currentTrackLiked = previousLiked
+                                currentTrackLiked = completion.rollbackLiked
                                 invalidateCustomLayout()
                             }
                             future.set(SessionResult(SessionError.ERROR_UNKNOWN))
