@@ -275,12 +275,12 @@ class StorageRepository @Inject constructor(
 
     private fun measureDirectory(dir: File?, excluded: File? = null): DirStats {
         if (dir == null || !dir.exists()) return DirStats(0L, 0)
-        val excludedCanonical = excluded?.absolutePath
+        val excludedPath = excluded?.absolutePath
         var bytes = 0L
         var fileCount = 0
         val files = dir.listFiles() ?: return DirStats(0L, 0)
         for (file in files) {
-            if (excludedCanonical != null && file.absolutePath == excludedCanonical) continue
+            if (excludedPath != null && file.absolutePath == excludedPath) continue
             if (file.isDirectory) {
                 val child = measureDirectory(file, excluded)
                 bytes += child.bytes
@@ -295,11 +295,11 @@ class StorageRepository @Inject constructor(
 
     private fun deleteDirectoryContents(dir: File?, excluded: File? = null): Boolean {
         if (dir == null || !dir.exists()) return false
-        val excludedCanonical = excluded?.absolutePath
+        val excludedPath = excluded?.absolutePath
         var success = true
         val files = dir.listFiles() ?: return false
         for (file in files) {
-            if (excludedCanonical != null && file.absolutePath == excludedCanonical) continue
+            if (excludedPath != null && file.absolutePath == excludedPath) continue
             val deleted = if (file.isDirectory) {
                 deleteDirectoryContents(file, excluded) && file.delete()
             } else {

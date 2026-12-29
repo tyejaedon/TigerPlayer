@@ -74,7 +74,11 @@ class StorageRepositoryTest {
 
         every { tigerDatabase.openHelper } returns openHelper
         every { openHelper.writableDatabase } returns writableDb
-        every { writableDb.query("PRAGMA wal_checkpoint(TRUNCATE)") } returns cursor
+        every { writableDb.query("PRAGMA wal_checkpoint(TRUNCATE)") } answers {
+            walFile.writeBytes(ByteArray(0))
+            shmFile.writeBytes(ByteArray(0))
+            cursor
+        }
         every { cursor.moveToFirst() } returns true
 
         storageRepository = StorageRepository(
@@ -189,12 +193,14 @@ class StorageRepositoryTest {
 
         val freed = storageRepository.clearAllTemporaryCaches()
 
-        assertEquals(3072L, freed)
+        assertEquals(3072L + 512L + 128L, freed)
         assertFalse(f1.exists())
         assertFalse(f2.exists())
         coVerify(exactly = 1) { lyricsRepository.clearLyricsCache() }
         coVerify(exactly = 1) { mediaDataRepository.clearArtistCache() }
         coVerify(exactly = 1) { tigerDao.clearWaveformCache() }
         verify(exactly = 1) { writableDb.query("PRAGMA wal_checkpoint(TRUNCATE)") }
+        verify(exactly = 1) { cursor.moveToFirst() }
+        verify(exactly = 1) { cursor.close() }
     }
 }

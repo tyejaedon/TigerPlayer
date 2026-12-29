@@ -1357,7 +1357,7 @@ private fun StorageSection(viewModel: SettingsViewModel, accent: Color) {
             StorageCategoryRow(
                 title = "App Files & DataStore",
                 subtitle = "${breakdown.appFiles.formattedSize} • ${breakdown.appFiles.itemCount ?: 0} files",
-                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.35f),
+                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.30f),
                 onClear = null,
                 isProtected = true
             )
@@ -1367,7 +1367,7 @@ private fun StorageSection(viewModel: SettingsViewModel, accent: Color) {
             StorageCategoryRow(
                 title = "Preferences & Secure Keys",
                 subtitle = "${breakdown.sharedPrefs.formattedSize} • ${breakdown.sharedPrefs.itemCount ?: 0} files",
-                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.25f),
+                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.30f),
                 onClear = null,
                 isProtected = true
             )
@@ -1475,7 +1475,7 @@ private fun StorageBreakdownBar(
                     modifier = Modifier
                         .fillMaxHeight()
                         .weight(otherCacheWeight)
-                        .background(TigerNeonOrange)
+                        .background(TigerCyberCyan.copy(alpha = 0.72f))
                 )
             }
             if (externalCacheWeight > 0.005f) {
@@ -1483,7 +1483,7 @@ private fun StorageBreakdownBar(
                     modifier = Modifier
                         .fillMaxHeight()
                         .weight(externalCacheWeight)
-                        .background(TigerSpectralViolet)
+                        .background(TigerCyberCyan.copy(alpha = 0.52f))
                 )
             }
             if (dbMainWeight > 0.005f) {
@@ -1491,7 +1491,7 @@ private fun StorageBreakdownBar(
                     modifier = Modifier
                         .fillMaxHeight()
                         .weight(dbMainWeight)
-                        .background(TigerToxicLime)
+                        .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f))
                 )
             }
             if (dbJournalWeight > 0.005f) {
@@ -1499,7 +1499,7 @@ private fun StorageBreakdownBar(
                     modifier = Modifier
                         .fillMaxHeight()
                         .weight(dbJournalWeight)
-                        .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.50f))
+                        .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.42f))
                 )
             }
             if (filesAndPrefsWeight > 0.005f) {
@@ -1514,7 +1514,7 @@ private fun StorageBreakdownBar(
 
         Spacer(modifier = Modifier.height(10.dp))
 
-        // Legend
+        // Legend (colors match physical disk category row dots; Orange/Violet/Lime remain exclusive to ~est. DB rows)
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -1522,10 +1522,10 @@ private fun StorageBreakdownBar(
             horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             StorageLegendItem(color = TigerCyberCyan, label = "Artwork")
-            StorageLegendItem(color = TigerNeonOrange, label = "Temp Cache")
-            StorageLegendItem(color = TigerSpectralViolet, label = "External")
-            StorageLegendItem(color = TigerToxicLime, label = "Database")
-            StorageLegendItem(color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.50f), label = "Journal")
+            StorageLegendItem(color = TigerCyberCyan.copy(alpha = 0.72f), label = "Temp Cache")
+            StorageLegendItem(color = TigerCyberCyan.copy(alpha = 0.52f), label = "External")
+            StorageLegendItem(color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f), label = "Database")
+            StorageLegendItem(color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.42f), label = "Journal")
             StorageLegendItem(color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.30f), label = "Files & Prefs")
         }
     }

@@ -1737,14 +1737,14 @@ fun CoverScreenSettingsView(
                             CoverStorageCategoryRow(
                                 title = "App Files & DataStore",
                                 subtitle = "${storageBreakdown.appFiles.formattedSize} • ${storageBreakdown.appFiles.itemCount ?: 0} files",
-                                color = Color.White.copy(alpha = 0.35f),
+                                color = Color.White.copy(alpha = 0.30f),
                                 onClear = null,
                                 isProtected = true
                             )
                             CoverStorageCategoryRow(
                                 title = "Preferences & Secure Keys",
                                 subtitle = "${storageBreakdown.sharedPrefs.formattedSize} • ${storageBreakdown.sharedPrefs.itemCount ?: 0} files",
-                                color = Color.White.copy(alpha = 0.25f),
+                                color = Color.White.copy(alpha = 0.30f),
                                 onClear = null,
                                 isProtected = true
                             )
