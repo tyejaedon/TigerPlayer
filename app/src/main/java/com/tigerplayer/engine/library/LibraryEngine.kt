@@ -389,6 +389,12 @@ class LibraryEngine @Inject constructor(
     suspend fun clearArtworkCache(): Long =
         storageRepository.clearArtworkCache()
 
+    suspend fun clearOtherCache(): Long =
+        storageRepository.clearOtherCache()
+
+    suspend fun clearExternalCache(): Long =
+        storageRepository.clearExternalCache()
+
     suspend fun clearLyricsCache() {
         storageRepository.clearLyricsCache()
     }

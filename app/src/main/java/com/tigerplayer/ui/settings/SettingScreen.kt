@@ -1283,7 +1283,9 @@ private fun StorageSection(viewModel: SettingsViewModel, accent: Color) {
                 title = "HTTP & Temp Cache",
                 subtitle = "${breakdown.otherCache.formattedSize} • ${breakdown.otherCache.itemCount ?: 0} files",
                 color = TigerCyberCyan.copy(alpha = 0.72f),
-                onClear = null
+                onClear = if (breakdown.otherCache.sizeBytes > 0) {
+                    { viewModel.clearOtherCache() }
+                } else null
             )
 
             HorizontalDivider(thickness = 0.5.dp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f))
@@ -1292,7 +1294,9 @@ private fun StorageSection(viewModel: SettingsViewModel, accent: Color) {
                 title = "External Cache",
                 subtitle = "${breakdown.externalCache.formattedSize} • ${breakdown.externalCache.itemCount ?: 0} files",
                 color = TigerCyberCyan.copy(alpha = 0.52f),
-                onClear = null
+                onClear = if (breakdown.externalCache.sizeBytes > 0) {
+                    { viewModel.clearExternalCache() }
+                } else null
             )
 
             HorizontalDivider(thickness = 0.5.dp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f))
@@ -1334,7 +1338,8 @@ private fun StorageSection(viewModel: SettingsViewModel, accent: Color) {
                 title = "Room Database (Main)",
                 subtitle = "${breakdown.databaseMain.formattedSize} • Playlists, library & history",
                 color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f),
-                onClear = null // Protected
+                onClear = null,
+                isProtected = true
             )
 
             HorizontalDivider(thickness = 0.5.dp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f))
@@ -1343,7 +1348,8 @@ private fun StorageSection(viewModel: SettingsViewModel, accent: Color) {
                 title = "DB Journal (WAL / SHM)",
                 subtitle = "${breakdown.databaseJournal.formattedSize} • Write-ahead log",
                 color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.42f),
-                onClear = null // Protected
+                onClear = null,
+                isProtected = true
             )
 
             HorizontalDivider(thickness = 0.5.dp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f))
@@ -1352,12 +1358,28 @@ private fun StorageSection(viewModel: SettingsViewModel, accent: Color) {
                 title = "App Files & DataStore",
                 subtitle = "${breakdown.appFiles.formattedSize} • ${breakdown.appFiles.itemCount ?: 0} files",
                 color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.35f),
-                onClear = null // Protected
+                onClear = null,
+                isProtected = true
+            )
+
+            HorizontalDivider(thickness = 0.5.dp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f))
+
+            StorageCategoryRow(
+                title = "Preferences & Secure Keys",
+                subtitle = "${breakdown.sharedPrefs.formattedSize} • ${breakdown.sharedPrefs.itemCount ?: 0} files",
+                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.25f),
+                onClear = null,
+                isProtected = true
             )
 
             Spacer(modifier = Modifier.height(4.dp))
 
             // Master Purge Button
+            val purgeButtonLabel = if (breakdown.estimatedPurgeableDbBytes > 0L) {
+                "PURGE ALL TEMPORARY ARCHIVES (${breakdown.formattedPurgeableDiskSize} + ~${breakdown.formattedEstimatedDbSize} est. DB)"
+            } else {
+                "PURGE ALL TEMPORARY ARCHIVES (${breakdown.formattedPurgeableDiskSize})"
+            }
             OutlinedButton(
                 onClick = { showPurgeAllDialog = true },
                 modifier = Modifier.fillMaxWidth(),
@@ -1365,12 +1387,12 @@ private fun StorageSection(viewModel: SettingsViewModel, accent: Color) {
                     contentColor = TigerNeonRed
                 ),
                 shape = RoundedCornerShape(12.dp),
-                enabled = breakdown.totalPurgeableBytes > 0
+                enabled = breakdown.hasPurgeableItems
             ) {
                 Icon(Icons.Rounded.DeleteSweep, contentDescription = null, modifier = Modifier.size(18.dp))
                 Spacer(modifier = Modifier.width(8.dp))
                 Text(
-                    text = "PURGE ALL TEMPORARY ARCHIVES (${breakdown.formattedPurgeableSize})",
+                    text = purgeButtonLabel,
                     fontWeight = FontWeight.Black,
                     letterSpacing = 0.5.sp
                 )
@@ -1389,8 +1411,11 @@ private fun StorageSection(viewModel: SettingsViewModel, accent: Color) {
                 )
             },
             text = {
+                val dbEstimateNote = if (breakdown.estimatedPurgeableDbBytes > 0L) {
+                    " plus ~${breakdown.formattedEstimatedDbSize} est. inside DB"
+                } else ""
                 Text(
-                    text = "This will free up approximately ${breakdown.formattedPurgeableSize} by purging album artwork, downloaded lyrics, artist metadata, and waveform analysis peaks.\n\nYour playlists, play history, and sound presets will NOT be deleted.",
+                    text = "This will free ${breakdown.formattedPurgeableDiskSize} of disk cache$dbEstimateNote by purging album artwork, HTTP & temp cache, external cache, downloaded lyrics, artist metadata, and waveform analysis peaks.\n\nYour playlists, play history, and preferences will NOT be deleted.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -1420,12 +1445,14 @@ private fun StorageBreakdownBar(
     breakdown: StorageBreakdown,
     modifier: Modifier = Modifier
 ) {
-    val total = breakdown.totalAppSizeBytes.coerceAtLeast(1L).toFloat()
+    // Plot only mutually exclusive physical disk categories so segment weights never exceed 1.0f.
+    val total = breakdown.totalMeasuredDiskBytes.coerceAtLeast(1L).toFloat()
     val artworkWeight = (breakdown.artwork.sizeBytes / total).coerceIn(0f, 1f)
-    val lyricsWeight = (breakdown.lyrics.sizeBytes / total).coerceIn(0f, 1f)
-    val artistsWeight = (breakdown.artists.sizeBytes / total).coerceIn(0f, 1f)
-    val waveformsWeight = (breakdown.waveforms.sizeBytes / total).coerceIn(0f, 1f)
-    val internalWeight = (breakdown.internalData.sizeBytes / total).coerceIn(0f, 1f)
+    val otherCacheWeight = (breakdown.otherCache.sizeBytes / total).coerceIn(0f, 1f)
+    val externalCacheWeight = (breakdown.externalCache.sizeBytes / total).coerceIn(0f, 1f)
+    val dbMainWeight = (breakdown.databaseMain.sizeBytes / total).coerceIn(0f, 1f)
+    val dbJournalWeight = (breakdown.databaseJournal.sizeBytes / total).coerceIn(0f, 1f)
+    val filesAndPrefsWeight = ((breakdown.appFiles.sizeBytes + breakdown.sharedPrefs.sizeBytes) / total).coerceIn(0f, 1f)
 
     Column(modifier = modifier.fillMaxWidth()) {
         Row(
@@ -1443,36 +1470,44 @@ private fun StorageBreakdownBar(
                         .background(TigerCyberCyan)
                 )
             }
-            if (lyricsWeight > 0.005f) {
+            if (otherCacheWeight > 0.005f) {
                 Box(
                     modifier = Modifier
                         .fillMaxHeight()
-                        .weight(lyricsWeight)
+                        .weight(otherCacheWeight)
                         .background(TigerNeonOrange)
                 )
             }
-            if (artistsWeight > 0.005f) {
+            if (externalCacheWeight > 0.005f) {
                 Box(
                     modifier = Modifier
                         .fillMaxHeight()
-                        .weight(artistsWeight)
+                        .weight(externalCacheWeight)
                         .background(TigerSpectralViolet)
                 )
             }
-            if (waveformsWeight > 0.005f) {
+            if (dbMainWeight > 0.005f) {
                 Box(
                     modifier = Modifier
                         .fillMaxHeight()
-                        .weight(waveformsWeight)
+                        .weight(dbMainWeight)
                         .background(TigerToxicLime)
                 )
             }
-            if (internalWeight > 0.005f) {
+            if (dbJournalWeight > 0.005f) {
                 Box(
                     modifier = Modifier
                         .fillMaxHeight()
-                        .weight(internalWeight)
-                        .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.35f))
+                        .weight(dbJournalWeight)
+                        .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.50f))
+                )
+            }
+            if (filesAndPrefsWeight > 0.005f) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxHeight()
+                        .weight(filesAndPrefsWeight)
+                        .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.30f))
                 )
             }
         }
@@ -1487,10 +1522,11 @@ private fun StorageBreakdownBar(
             horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             StorageLegendItem(color = TigerCyberCyan, label = "Artwork")
-            StorageLegendItem(color = TigerNeonOrange, label = "Lyrics")
-            StorageLegendItem(color = TigerSpectralViolet, label = "Artists")
-            StorageLegendItem(color = TigerToxicLime, label = "Waveforms")
-            StorageLegendItem(color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.35f), label = "Database")
+            StorageLegendItem(color = TigerNeonOrange, label = "Temp Cache")
+            StorageLegendItem(color = TigerSpectralViolet, label = "External")
+            StorageLegendItem(color = TigerToxicLime, label = "Database")
+            StorageLegendItem(color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.50f), label = "Journal")
+            StorageLegendItem(color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.30f), label = "Files & Prefs")
         }
     }
 }
@@ -1518,7 +1554,8 @@ private fun StorageCategoryRow(
     title: String,
     subtitle: String,
     color: Color,
-    onClear: (() -> Unit)?
+    onClear: (() -> Unit)?,
+    isProtected: Boolean = false
 ) {
     Row(
         modifier = Modifier.fillMaxWidth(),
@@ -1562,12 +1599,20 @@ private fun StorageCategoryRow(
                     color = MaterialTheme.colorScheme.error
                 )
             }
-        } else {
+        } else if (isProtected) {
             Text(
                 text = "PROTECTED",
                 style = MaterialTheme.typography.labelSmall,
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
+                modifier = Modifier.padding(horizontal = 8.dp)
+            )
+        } else {
+            Text(
+                text = "EMPTY",
+                style = MaterialTheme.typography.labelSmall,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f),
                 modifier = Modifier.padding(horizontal = 8.dp)
             )
         }

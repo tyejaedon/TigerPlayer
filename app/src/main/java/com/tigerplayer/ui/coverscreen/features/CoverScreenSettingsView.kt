@@ -200,8 +200,11 @@ fun CoverScreenSettingsView(
                 )
             },
             text = {
+                val dbEstimateNote = if (storageBreakdown.estimatedPurgeableDbBytes > 0L) {
+                    " plus ~${storageBreakdown.formattedEstimatedDbSize} est. inside DB"
+                } else ""
                 Text(
-                    text = "This will free up approximately ${storageBreakdown.formattedPurgeableSize} by purging album artwork, downloaded lyrics, artist metadata, and waveform analysis peaks.\n\nYour playlists, play history, and sound presets will NOT be deleted.",
+                    text = "This will free ${storageBreakdown.formattedPurgeableDiskSize} of disk cache$dbEstimateNote by purging album artwork, HTTP & temp cache, external cache, downloaded lyrics, artist metadata, and waveform analysis peaks.\n\nYour playlists, play history, and preferences will NOT be deleted.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -1681,13 +1684,17 @@ fun CoverScreenSettingsView(
                                 title = "HTTP & Temp Cache",
                                 subtitle = "${storageBreakdown.otherCache.formattedSize} • ${storageBreakdown.otherCache.itemCount ?: 0} files",
                                 color = TigerCyberCyan.copy(alpha = 0.72f),
-                                onClear = null
+                                onClear = if (storageBreakdown.otherCache.sizeBytes > 0) {
+                                    { viewModel.clearOtherCache() }
+                                } else null
                             )
                             CoverStorageCategoryRow(
                                 title = "External Cache",
                                 subtitle = "${storageBreakdown.externalCache.formattedSize} • ${storageBreakdown.externalCache.itemCount ?: 0} files",
                                 color = TigerCyberCyan.copy(alpha = 0.52f),
-                                onClear = null
+                                onClear = if (storageBreakdown.externalCache.sizeBytes > 0) {
+                                    { viewModel.clearExternalCache() }
+                                } else null
                             )
                             CoverStorageCategoryRow(
                                 title = "Synchronized Lyrics (~est.)",
@@ -1717,21 +1724,36 @@ fun CoverScreenSettingsView(
                                 title = "Room Database (Main)",
                                 subtitle = "${storageBreakdown.databaseMain.formattedSize} • Playlists & history",
                                 color = Color.White.copy(alpha = 0.55f),
-                                onClear = null
+                                onClear = null,
+                                isProtected = true
                             )
                             CoverStorageCategoryRow(
                                 title = "DB Journal (WAL/SHM)",
                                 subtitle = "${storageBreakdown.databaseJournal.formattedSize} • Write-ahead log",
                                 color = Color.White.copy(alpha = 0.42f),
-                                onClear = null
+                                onClear = null,
+                                isProtected = true
                             )
                             CoverStorageCategoryRow(
                                 title = "App Files & DataStore",
                                 subtitle = "${storageBreakdown.appFiles.formattedSize} • ${storageBreakdown.appFiles.itemCount ?: 0} files",
                                 color = Color.White.copy(alpha = 0.35f),
-                                onClear = null
+                                onClear = null,
+                                isProtected = true
+                            )
+                            CoverStorageCategoryRow(
+                                title = "Preferences & Secure Keys",
+                                subtitle = "${storageBreakdown.sharedPrefs.formattedSize} • ${storageBreakdown.sharedPrefs.itemCount ?: 0} files",
+                                color = Color.White.copy(alpha = 0.25f),
+                                onClear = null,
+                                isProtected = true
                             )
 
+                            val purgeLabel = if (storageBreakdown.estimatedPurgeableDbBytes > 0L) {
+                                "PURGE CACHES (${storageBreakdown.formattedPurgeableDiskSize} + ~${storageBreakdown.formattedEstimatedDbSize} est.)"
+                            } else {
+                                "PURGE CACHES (${storageBreakdown.formattedPurgeableDiskSize})"
+                            }
                             OutlinedButton(
                                 onClick = { showPurgeAllDialog = true },
                                 modifier = Modifier
@@ -1740,12 +1762,12 @@ fun CoverScreenSettingsView(
                                     .minimumInteractiveComponentSize(),
                                 colors = ButtonDefaults.outlinedButtonColors(contentColor = TigerNeonRed),
                                 shape = RoundedCornerShape(10.dp),
-                                enabled = storageBreakdown.totalPurgeableBytes > 0
+                                enabled = storageBreakdown.hasPurgeableItems
                             ) {
                                 Icon(Icons.Rounded.DeleteSweep, contentDescription = null, modifier = Modifier.size(16.dp))
                                 Spacer(modifier = Modifier.width(6.dp))
                                 Text(
-                                    text = "PURGE CACHES (${storageBreakdown.formattedPurgeableSize})",
+                                    text = purgeLabel,
                                     fontSize = 11.sp,
                                     fontWeight = FontWeight.Black
                                 )
@@ -2093,7 +2115,8 @@ private fun CoverStorageCategoryRow(
     title: String,
     subtitle: String,
     color: Color,
-    onClear: (() -> Unit)?
+    onClear: (() -> Unit)?,
+    isProtected: Boolean = false
 ) {
     Row(
         modifier = Modifier.fillMaxWidth(),
@@ -2133,6 +2156,22 @@ private fun CoverStorageCategoryRow(
                     color = MaterialTheme.colorScheme.error
                 )
             }
+        } else if (isProtected) {
+            Text(
+                text = "PROTECTED",
+                style = MaterialTheme.typography.labelSmall,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
+                modifier = Modifier.padding(horizontal = 8.dp)
+            )
+        } else {
+            Text(
+                text = "EMPTY",
+                style = MaterialTheme.typography.labelSmall,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f),
+                modifier = Modifier.padding(horizontal = 8.dp)
+            )
         }
     }
 }

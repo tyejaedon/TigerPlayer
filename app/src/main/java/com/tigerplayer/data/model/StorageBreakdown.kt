@@ -15,6 +15,7 @@ enum class StorageCategory(val displayName: String) {
     DATABASE_MAIN("Room Database"),
     DATABASE_JOURNAL("DB Journal (WAL/SHM)"),
     APP_FILES("App Files & DataStore"),
+    SHARED_PREFS("Preferences & Secure Keys"),
     DATABASE_INTERNAL("Core Database & Settings")
 }
 
@@ -34,6 +35,12 @@ data class StorageCategoryInfo(
 
 /**
  * Aggregate snapshot of TigerPlayer's on-disk storage utilization.
+ *
+ * Physical disk categories (`artwork`, `otherCache`, `externalCache`, `databaseMain`,
+ * `databaseJournal`, `appFiles`, `sharedPrefs`) are mutually exclusive and sum to
+ * [totalMeasuredDiskBytes]. Logical Room cache estimates (`lyrics`, `artists`, `waveforms`)
+ * reside inside [databaseMain] and are tracked separately via [estimatedPurgeableDbBytes]
+ * so purgeable totals can never exceed actual app storage on disk.
  */
 data class StorageBreakdown(
     val totalAppSizeBytes: Long = 0L,
@@ -59,6 +66,11 @@ data class StorageBreakdown(
         sizeBytes = 0L,
         isPurgeable = false
     ),
+    val sharedPrefs: StorageCategoryInfo = StorageCategoryInfo(
+        category = StorageCategory.SHARED_PREFS,
+        sizeBytes = 0L,
+        isPurgeable = false
+    ),
     val internalData: StorageCategoryInfo = StorageCategoryInfo(
         category = StorageCategory.DATABASE_INTERNAL,
         sizeBytes = 0L,
@@ -66,13 +78,23 @@ data class StorageBreakdown(
     ),
     val isCalculating: Boolean = false
 ) {
-    val totalPurgeableBytes: Long
-        get() = artwork.sizeBytes + otherCache.sizeBytes + externalCache.sizeBytes +
-            lyrics.sizeBytes + artists.sizeBytes + waveforms.sizeBytes
+    val totalPurgeableDiskBytes: Long
+        get() = artwork.sizeBytes + otherCache.sizeBytes + externalCache.sizeBytes
+
+    val estimatedPurgeableDbBytes: Long
+        get() = lyrics.sizeBytes + artists.sizeBytes + waveforms.sizeBytes
+
+    val hasPurgeableItems: Boolean
+        get() = totalPurgeableDiskBytes > 0L ||
+            (lyrics.itemCount ?: 0) > 0 ||
+            (artists.itemCount ?: 0) > 0 ||
+            (waveforms.itemCount ?: 0) > 0 ||
+            estimatedPurgeableDbBytes > 0L
 
     val totalMeasuredDiskBytes: Long
         get() = artwork.sizeBytes + otherCache.sizeBytes + externalCache.sizeBytes +
-            databaseMain.sizeBytes + databaseJournal.sizeBytes + appFiles.sizeBytes
+            databaseMain.sizeBytes + databaseJournal.sizeBytes + appFiles.sizeBytes +
+            sharedPrefs.sizeBytes
 
     val formattedTotalAppSize: String
         get() = totalAppSizeBytes.formatBytes()
@@ -80,8 +102,11 @@ data class StorageBreakdown(
     val formattedTotalCacheSize: String
         get() = totalCacheSizeBytes.formatBytes()
 
-    val formattedPurgeableSize: String
-        get() = totalPurgeableBytes.formatBytes()
+    val formattedPurgeableDiskSize: String
+        get() = totalPurgeableDiskBytes.formatBytes()
+
+    val formattedEstimatedDbSize: String
+        get() = estimatedPurgeableDbBytes.formatBytes()
 }
 
 /**
