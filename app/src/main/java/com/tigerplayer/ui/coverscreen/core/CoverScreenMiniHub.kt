@@ -463,6 +463,9 @@ fun CoverScreenMiniHub(
                             onCancelSleepTimer = { playerViewModel.cancelSleepTimer() },
                             onMediaCyclePositioned = { mediaCycleTouchBounds = it },
                             onSeek = { playerViewModel.seekTo(it) },
+                            manualOffsetMs = uiState.lyricsManualOffsetMs,
+                            onOffsetAdjust = { delta -> playerViewModel.adjustLyricsOffset(delta) },
+                            onOffsetReset = { playerViewModel.resetLyricsOffset() },
                             screenHeightDp = windowState.heightDp.dp
                         )
                         Spacer(modifier = Modifier.height(8.dp))
@@ -570,6 +573,9 @@ fun CoverScreenMiniHub(
                         onCancelSleepTimer = { playerViewModel.cancelSleepTimer() },
                         onMediaCyclePositioned = { mediaCycleTouchBounds = it },
                         onSeek = { playerViewModel.seekTo(it) },
+                        manualOffsetMs = uiState.lyricsManualOffsetMs,
+                        onOffsetAdjust = { delta -> playerViewModel.adjustLyricsOffset(delta) },
+                        onOffsetReset = { playerViewModel.resetLyricsOffset() },
                         screenHeightDp = windowState.heightDp.dp
                     )
                     Spacer(modifier = Modifier.height(if (isTightScreen) 8.dp else 14.dp))

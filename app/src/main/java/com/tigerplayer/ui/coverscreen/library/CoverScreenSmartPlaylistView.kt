@@ -33,6 +33,7 @@ import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Shuffle
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenu
@@ -317,7 +318,12 @@ private fun CoverScreenRuleCard(
                 }
             }
             if (canRemove) {
-                IconButton(onClick = onRemove, modifier = Modifier.size(36.dp)) {
+                IconButton(
+                    onClick = onRemove,
+                    modifier = Modifier
+                        .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
+                        .minimumInteractiveComponentSize()
+                ) {
                     Icon(
                         imageVector = Icons.Rounded.Delete,
                         contentDescription = "Remove rule",

@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -30,10 +31,16 @@ import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.FileDownload
+import androidx.compose.material.icons.rounded.PlayCircle
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -190,58 +197,14 @@ internal fun LocalPlaylistPicker(
                 }
             }
         }
-        val resolvedInitialPage = remember(itemIds, initialCarouselAnchorId, initialCarouselPage) {
-            resolveCarouselIndex(itemIds, initialCarouselAnchorId, initialCarouselPage)
-        }
-        val pagerState = rememberPagerState(
-            initialPage = resolvedInitialPage,
-            pageCount = { carouselItems.size }
+        val pagerState = rememberAnchoredCarouselPagerState(
+            itemIds = itemIds,
+            initialPage = initialCarouselPage,
+            initialAnchorId = initialCarouselAnchorId,
+            isSearchFiltered = isSearchFiltered,
+            onPositionChanged = onCarouselPositionChanged
         )
         val coroutineScope = rememberCoroutineScope()
-        val latestAnchorId by rememberUpdatedState(initialCarouselAnchorId)
-        val latestOnPositionChanged by rememberUpdatedState(onCarouselPositionChanged)
-
-        // Serialize anchor restoration strictly BEFORE settled-page persistence so clearing search,
-        // library reloads, mid-drag updates, or partial initial loads never overwrite the saved anchor.
-        LaunchedEffect(pagerState, itemIds, isSearchFiltered) {
-            val plan = planCarouselAnchorSync(
-                itemIds = itemIds,
-                initialAnchorId = latestAnchorId,
-                currentPage = pagerState.currentPage,
-                settledPage = pagerState.settledPage,
-                isSearchFiltered = isSearchFiltered,
-                isScrollInProgress = pagerState.isScrollInProgress
-            )
-            if (!plan.shouldSyncOrPersist) return@LaunchedEffect
-
-            var lastEmitted = plan.initialBaselineIndex
-            if (plan.waitForIdleBeforePersisting) {
-                snapshotFlow { pagerState.isScrollInProgress }.first { !it }
-                val landed = pagerState.settledPage.coerceIn(0, itemIds.lastIndex)
-                val anchorLoaded = latestAnchorId == null || latestAnchorId in itemIds
-                if (shouldEmitSettledAnchor(landed, isScrollInProgress = false, lastEmittedPage = lastEmitted, itemCount = itemIds.size) || anchorLoaded) {
-                    lastEmitted = landed
-                    latestOnPositionChanged(landed, itemIds.getOrNull(landed))
-                }
-            } else {
-                plan.restoreTargetIndex?.let { target ->
-                    if (target in itemIds.indices && pagerState.currentPage != target) {
-                        pagerState.scrollToPage(target)
-                    }
-                }
-            }
-
-            snapshotFlow { pagerState.settledPage to pagerState.isScrollInProgress }
-                .filter { (_, scrolling) -> !scrolling }
-                .map { (settled, _) -> settled.coerceIn(0, itemIds.lastIndex) }
-                .distinctUntilChanged()
-                .collect { settled ->
-                    if (shouldEmitSettledAnchor(settled, isScrollInProgress = false, lastEmittedPage = lastEmitted, itemCount = itemIds.size)) {
-                        lastEmitted = settled
-                        latestOnPositionChanged(settled, itemIds.getOrNull(settled))
-                    }
-                }
-        }
 
         // 3D Horizontal Wheel Carousel
         HorizontalPager(
@@ -754,28 +717,160 @@ internal fun PlaylistSideScrubber(
 internal fun SpotifyPlaylistPicker(
     authenticated: Boolean,
     playlists: List<SpotifyPlaylist>,
-    onPlaylistSelected: (SpotifyPlaylist) -> Unit
+    onPlaylistSelected: (SpotifyPlaylist) -> Unit,
+    savedAlbums: List<com.tigerplayer.data.remote.model.SpotifyAlbum> = emptyList(),
+    onAlbumSelected: ((com.tigerplayer.data.remote.model.SpotifyAlbum) -> Unit)? = null,
+    reauthRequired: Boolean = false,
+    isRemoteConnected: Boolean = true,
+    onReconnectSpotify: (() -> Unit)? = null,
+    onOpenYouTube: (() -> Unit)? = null
 ) {
-    if (!authenticated) {
-        EmptyLibraryMessage(
-            message = stringResource(R.string.coverscreen_auth_required),
-            testTag = CoverScreenTestTags.LIBRARY_SPOTIFY_AUTH_REQUIRED
-        )
-    } else if (playlists.isEmpty()) {
-        EmptyLibraryMessage(stringResource(R.string.coverscreen_empty_spotify_playlists))
-    } else {
-        LazyColumn(contentPadding = PaddingValues(12.dp)) {
-            items(playlists.size, key = { playlists[it].id }) { index ->
-                val playlist = playlists[index]
-                LibraryTile(
-                    title = playlist.name,
-                    subtitle = playlist.owner.displayName,
-                    description = "Spotify playlist ${playlist.name}",
-                    imageUrl = playlist.images?.firstOrNull()?.url,
-                    icon = Icons.AutoMirrored.Filled.PlaylistPlay,
-                    modifier = Modifier.testTag(CoverScreenTestTags.spotifyPlaylist(playlist.id)),
-                    onClick = { onPlaylistSelected(playlist) }
+    LazyColumn(
+        contentPadding = PaddingValues(12.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp)
+    ) {
+        if (onOpenYouTube != null) {
+            item(key = "youtube_entry") {
+                OutlinedButton(
+                    onClick = onOpenYouTube,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag(CoverScreenTestTags.SPOTIFY_YOUTUBE_ENTRY),
+                    shape = RoundedCornerShape(12.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.PlayCircle,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text("YouTube Music Search", fontWeight = FontWeight.Bold)
+                }
+            }
+        }
+
+        if (reauthRequired) {
+            item(key = "spotify_reauth_banner") {
+                Surface(
+                    color = MaterialTheme.colorScheme.errorContainer,
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag(CoverScreenTestTags.SPOTIFY_REAUTH_BANNER)
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 12.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text(
+                            text = "Spotify session expired",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onErrorContainer,
+                            modifier = Modifier.weight(1f)
+                        )
+                        if (onReconnectSpotify != null) {
+                            TextButton(onClick = onReconnectSpotify) {
+                                Text("Reconnect", fontWeight = FontWeight.Bold)
+                            }
+                        }
+                    }
+                }
+            }
+        } else if (authenticated && !isRemoteConnected) {
+            item(key = "spotify_remote_banner") {
+                Surface(
+                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f),
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag(CoverScreenTestTags.SPOTIFY_REMOTE_BANNER)
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 12.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text(
+                            text = "Spotify Remote disconnected",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.weight(1f)
+                        )
+                        if (onReconnectSpotify != null) {
+                            TextButton(onClick = onReconnectSpotify) {
+                                Text("Retry", fontWeight = FontWeight.Bold)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        if (!authenticated) {
+            item(key = "spotify_auth_required") {
+                EmptyLibraryMessage(
+                    message = stringResource(R.string.coverscreen_auth_required),
+                    testTag = CoverScreenTestTags.LIBRARY_SPOTIFY_AUTH_REQUIRED
                 )
+            }
+        } else if (playlists.isEmpty() && savedAlbums.isEmpty()) {
+            item(key = "spotify_empty") {
+                EmptyLibraryMessage(stringResource(R.string.coverscreen_empty_spotify_playlists))
+            }
+        } else {
+            if (savedAlbums.isNotEmpty()) {
+                item(key = "spotify_saved_albums_header") {
+                    Text(
+                        text = "SAVED ALBUMS",
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = Color.White.copy(alpha = 0.65f),
+                        modifier = Modifier
+                            .padding(top = 6.dp, bottom = 2.dp, start = 4.dp)
+                            .testTag(CoverScreenTestTags.SPOTIFY_SAVED_ALBUMS_SECTION)
+                    )
+                }
+                items(savedAlbums.size, key = { "spotify_album_${savedAlbums[it].id}" }) { index ->
+                    val album = savedAlbums[index]
+                    LibraryTile(
+                        title = album.name,
+                        subtitle = album.artists.joinToString(", ") { it.name },
+                        description = "Spotify album ${album.name}",
+                        imageUrl = album.images?.firstOrNull()?.url,
+                        icon = Icons.Rounded.AutoAwesome,
+                        modifier = Modifier.testTag(CoverScreenTestTags.spotifyAlbum(album.id)),
+                        onClick = { onAlbumSelected?.invoke(album) }
+                    )
+                }
+            }
+
+            if (playlists.isNotEmpty()) {
+                item(key = "spotify_playlists_header") {
+                    Text(
+                        text = "PLAYLISTS",
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = Color.White.copy(alpha = 0.65f),
+                        modifier = Modifier.padding(top = 6.dp, bottom = 2.dp, start = 4.dp)
+                    )
+                }
+                items(playlists.size, key = { "spotify_playlist_${playlists[it].id}" }) { index ->
+                    val playlist = playlists[index]
+                    LibraryTile(
+                        title = playlist.name,
+                        subtitle = playlist.owner.displayName,
+                        description = "Spotify playlist ${playlist.name}",
+                        imageUrl = playlist.images?.firstOrNull()?.url,
+                        icon = Icons.AutoMirrored.Filled.PlaylistPlay,
+                        modifier = Modifier.testTag(CoverScreenTestTags.spotifyPlaylist(playlist.id)),
+                        onClick = { onPlaylistSelected(playlist) }
+                    )
+                }
             }
         }
     }

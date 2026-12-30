@@ -5,7 +5,6 @@ import android.annotation.SuppressLint
 import android.graphics.drawable.BitmapDrawable
 import android.os.Build
 import android.widget.Toast
-import androidx.annotation.RequiresExtension
 import androidx.compose.animation.*
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.Canvas
@@ -61,7 +60,6 @@ import com.tigerplayer.ui.theme.tigerGlow
 import kotlin.math.sin
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
-@RequiresExtension(extension = Build.VERSION_CODES.TIRAMISU, version = 15)
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AlbumDetailsScreen(
@@ -598,7 +596,6 @@ fun FloatingRitualControlDock(
                     contentPadding = PaddingValues(horizontal = 24.dp, vertical = 14.dp),
                     modifier = Modifier
                         .height(54.dp)
-                        .bounceClick { onPlayClick() }
                         .testTag(playTestTag)
                 ) {
                     Icon(

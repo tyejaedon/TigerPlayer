@@ -36,7 +36,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.palette.graphics.Palette
 import coil.compose.AsyncImage
 import coil.request.CachePolicy
 import coil.request.ImageRequest
@@ -44,6 +43,7 @@ import com.tigerplayer.constellation.ConstellationPhysics
 import com.tigerplayer.constellation.NodeType
 import com.tigerplayer.constellation.PositionedNode
 import com.tigerplayer.constellation.TopTrackEntry
+import com.tigerplayer.ui.theme.DominantColorExtractor
 import com.tigerplayer.ui.theme.WitcherIcons
 import com.tigerplayer.ui.theme.bounceClick
 import com.tigerplayer.ui.theme.glassEffect
@@ -468,6 +468,7 @@ fun CelestialNodeRenderer(node: PositionedNode, visualScale: Float, onClick: () 
     val shape = if (node.type == NodeType.ALBUM) RoundedCornerShape(20) else CircleShape
     val nodeImage = node.imageUrl?.takeIf { it.isNotBlank() }
     val context = LocalContext.current
+    val paletteScope = rememberCoroutineScope()
     var extractedImageColor by remember(node.id, nodeImage) { mutableStateOf<Color?>(null) }
     val accentColor = extractedImageColor ?: node.color
     val imageRequest = remember(nodeImage, node.type, context) {
@@ -482,14 +483,12 @@ fun CelestialNodeRenderer(node: PositionedNode, visualScale: Float, onClick: () 
                 .allowHardware(false)
                 .listener(onSuccess = { _, result ->
                     val bitmap = (result.drawable as? BitmapDrawable)?.bitmap
-                    bitmap?.let { b ->
-                        Palette.from(b).generate { palette ->
-                            val colorInt = palette?.vibrantSwatch?.rgb
-                                ?: palette?.dominantSwatch?.rgb
-                                ?: palette?.mutedSwatch?.rgb
-                            if (colorInt != null) {
-                                extractedImageColor = Color(colorInt)
-                            }
+                    if (bitmap != null) {
+                        paletteScope.launch {
+                            extractedImageColor = DominantColorExtractor.extractSnappedNeon(
+                                bitmap = bitmap,
+                                fallback = node.color
+                            )
                         }
                     }
                 })

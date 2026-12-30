@@ -284,7 +284,7 @@ fun AnimatedLibraryHeader(
                     keyboardOptions = KeyboardOptions(
                         imeAction = ImeAction.Search,
                         keyboardType = KeyboardType.Text,
-                        autoCorrect = false
+                        autoCorrectEnabled = false
                     ),
                     keyboardActions = KeyboardActions(
                         onSearch = { keyboardController?.hide() }
@@ -1777,17 +1777,6 @@ fun PremiumActionRow(icon: ImageVector, title: String, onClick: () -> Unit) {
             fontWeight = FontWeight.Black,
             letterSpacing = 1.sp
         )
-    }
-}
-
-@Composable
-fun ArchiveLoadingState(message: String) {
-    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            CircularProgressIndicator(color = MaterialTheme.aardBlue, modifier = Modifier.size(48.dp), strokeWidth = 6.dp)
-            Spacer(modifier = Modifier.height(24.dp))
-            Text(text = message.uppercase(), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f), letterSpacing = 3.sp, fontWeight = FontWeight.Black)
-        }
     }
 }
 

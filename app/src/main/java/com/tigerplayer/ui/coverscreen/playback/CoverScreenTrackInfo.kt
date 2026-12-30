@@ -51,14 +51,17 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.FavoriteBorder
+import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Speed
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
@@ -221,6 +224,9 @@ internal fun CoverScreenMediaCycleViewport(
     onDoubleTapAlbumArt: () -> Unit = {},
     onDoubleTapLyrics: () -> Unit = {},
     onSeek: ((Long) -> Unit)? = null,
+    manualOffsetMs: Long = 0L,
+    onOffsetAdjust: ((Long) -> Unit)? = null,
+    onOffsetReset: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     var totalDragX by remember { mutableFloatStateOf(0f) }
@@ -393,7 +399,11 @@ internal fun CoverScreenMediaCycleViewport(
                             inactiveFontSize = if (isLarge) 18.sp else 16.sp,
                             plainLyricsFontSize = if (isLarge) 20.sp else 18.sp,
                             lineVerticalPadding = if (isLarge) 10.dp else 8.dp,
-                            onLineClick = onSeek
+                            manualOffsetMs = manualOffsetMs,
+                            showOffsetControls = onOffsetAdjust != null,
+                            onLineClick = onSeek,
+                            onOffsetAdjust = onOffsetAdjust,
+                            onOffsetReset = onOffsetReset
                         )
                     }
                 }
@@ -432,6 +442,9 @@ internal fun CoverScreenTrackDashboard(
     onCancelSleepTimer: (() -> Unit)? = null,
     onMediaCyclePositioned: (Rect) -> Unit = {},
     onSeek: ((Long) -> Unit)? = null,
+    manualOffsetMs: Long = 0L,
+    onOffsetAdjust: ((Long) -> Unit)? = null,
+    onOffsetReset: (() -> Unit)? = null,
     screenHeightDp: Dp = LocalConfiguration.current.screenHeightDp.dp
 ) {
     val context = LocalContext.current
@@ -464,6 +477,7 @@ internal fun CoverScreenTrackDashboard(
     var showSleepTimerSheet by remember { mutableStateOf(false) }
     var showPlaylistSelector by remember { mutableStateOf(false) }
     var showTagEditor by remember { mutableStateOf(false) }
+    var showTechSpecsDialog by remember { mutableStateOf(false) }
 
     val effectiveToggleLike: () -> Unit = onToggleLike ?: onDoubleTapAlbumArt
 
@@ -486,7 +500,50 @@ internal fun CoverScreenTrackDashboard(
             onOpenQueue = onOpenQueue,
             onOpenPlaybackSpeed = { showPlaybackRateDialog = true },
             onOpenSleepTimer = { showSleepTimerSheet = true },
-            onOpenPlaybackSettings = onOpenPlaybackSettings
+            onOpenPlaybackSettings = onOpenPlaybackSettings,
+            onOpenTechSpecs = { showTechSpecsDialog = true }
+        )
+    }
+
+    if (showTechSpecsDialog && track != null) {
+        AlertDialog(
+            onDismissRequest = { showTechSpecsDialog = false },
+            modifier = Modifier.testTag(CoverScreenTestTags.TRACK_TECH_SPECS_DIALOG),
+            containerColor = MaterialTheme.colorScheme.surface,
+            title = {
+                Text(
+                    text = "TECHNICAL SPECIFICATIONS",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    fontWeight = FontWeight.Black
+                )
+            },
+            text = {
+                val labelColor = MaterialTheme.colorScheme.onSurfaceVariant
+                val valueColor = MaterialTheme.colorScheme.onSurface
+                Column(
+                    modifier = Modifier.verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    @Composable
+                    fun SpecRow(label: String, value: String) {
+                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text(label.uppercase(), style = MaterialTheme.typography.labelSmall, color = labelColor, fontWeight = FontWeight.Bold)
+                            Text(value, style = MaterialTheme.typography.bodySmall, color = valueColor)
+                        }
+                    }
+                    SpecRow("Path", track.path ?: "Stream / Unknown")
+                    SpecRow("Sample Rate", if (track.sampleRate > 0) "${track.sampleRate} Hz" else "Unknown")
+                    SpecRow("Bitrate", if (track.bitrate > 0) "${track.bitrate / 1000} kbps" else "Unknown")
+                    SpecRow("Format", track.mimeType.ifBlank { "Unknown" })
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showTechSpecsDialog = false }) {
+                    Text("CLOSE", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+                }
+            },
+            shape = RoundedCornerShape(20.dp)
         )
     }
 
@@ -553,6 +610,9 @@ internal fun CoverScreenTrackDashboard(
                 onDoubleTapAlbumArt = effectiveToggleLike,
                 onDoubleTapLyrics = effectiveToggleLike,
                 onSeek = onSeek,
+                manualOffsetMs = manualOffsetMs,
+                onOffsetAdjust = onOffsetAdjust,
+                onOffsetReset = onOffsetReset,
                 modifier = Modifier.onGloballyPositioned {
                     onMediaCyclePositioned(it.boundsInRoot())
                 }
@@ -598,9 +658,8 @@ internal fun CoverScreenTrackHeader(
                 onClick = onShowOptions,
                 enabled = track != null,
                 modifier = Modifier
-                    .defaultMinSize(minWidth = 44.dp, minHeight = 44.dp)
+                    .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
                     .minimumInteractiveComponentSize()
-                    .size(36.dp)
                     .testTag(CoverScreenTestTags.TRACK_OPTIONS_OPEN)
             ) {
                 Box(
@@ -649,9 +708,8 @@ internal fun CoverScreenTrackHeader(
                     onClick = onToggleLike,
                     enabled = track != null,
                     modifier = Modifier
-                        .defaultMinSize(minWidth = 40.dp, minHeight = 40.dp)
+                        .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
                         .minimumInteractiveComponentSize()
-                        .size(36.dp)
                         .semantics {
                             stateDescription = if (isLiked) "Liked" else "Not liked"
                         }
@@ -667,9 +725,8 @@ internal fun CoverScreenTrackHeader(
                 IconButton(
                     onClick = onOpenLibrary,
                     modifier = Modifier
-                        .defaultMinSize(minWidth = 40.dp, minHeight = 40.dp)
+                        .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
                         .minimumInteractiveComponentSize()
-                        .size(36.dp)
                         .testTag(CoverScreenTestTags.LIBRARY_OPEN)
                 ) {
                     Icon(
@@ -741,7 +798,8 @@ internal fun CoverScreenPlayerOptionsSheet(
     onOpenQueue: () -> Unit,
     onOpenPlaybackSpeed: () -> Unit,
     onOpenSleepTimer: () -> Unit,
-    onOpenPlaybackSettings: () -> Unit
+    onOpenPlaybackSettings: () -> Unit,
+    onOpenTechSpecs: (() -> Unit)? = null
 ) {
     val isLiked = track.isLiked
     val speedBadge = remember(playbackSpeed) { formatPlaybackSpeedBadge(playbackSpeed) }
@@ -788,7 +846,7 @@ internal fun CoverScreenPlayerOptionsSheet(
                     .background(GlassCardSheenBrush)
                     .border(width = 1.dp, brush = GlassCardRimBrush, shape = GlassSheetShape)
                     .pointerInput(Unit) { detectTapGestures(onTap = {}) }
-                    .testTag("cover_player_options_sheet"),
+                    .testTag(CoverScreenTestTags.PLAYER_OPTIONS_SHEET),
                 shape = GlassSheetShape,
                 color = Color.Transparent,
                 contentColor = Color.White,
@@ -854,10 +912,9 @@ internal fun CoverScreenPlayerOptionsSheet(
                         IconButton(
                             onClick = onDismiss,
                             modifier = Modifier
-                                .defaultMinSize(minWidth = 44.dp, minHeight = 44.dp)
+                                .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
                                 .minimumInteractiveComponentSize()
-                                .size(36.dp)
-                                .testTag("cover_player_options_close")
+                                .testTag(CoverScreenTestTags.PLAYER_OPTIONS_CLOSE)
                         ) {
                             Box(
                                 modifier = Modifier
@@ -890,7 +947,7 @@ internal fun CoverScreenPlayerOptionsSheet(
                         label = if (isLiked) "Remove from Favorites" else "Add to Favorites",
                         accentColor = if (isLiked) TigerNeonRed else Color.White,
                         iconTint = if (isLiked) TigerNeonRed else Color.White.copy(alpha = 0.94f),
-                        testTag = "cover_track_menu_toggle_like",
+                        testTag = CoverScreenTestTags.TRACK_MENU_TOGGLE_LIKE,
                         onClick = {
                             onToggleLike()
                             onDismiss()
@@ -902,7 +959,7 @@ internal fun CoverScreenPlayerOptionsSheet(
                             icon = Icons.AutoMirrored.Filled.QueueMusic,
                             label = "Add to Queue",
                             accentColor = TigerCyberCyan,
-                            testTag = "cover_track_menu_add_queue",
+                            testTag = CoverScreenTestTags.TRACK_MENU_ADD_QUEUE,
                             onClick = {
                                 onAddToQueue()
                                 onDismiss()
@@ -914,7 +971,7 @@ internal fun CoverScreenPlayerOptionsSheet(
                         icon = Icons.AutoMirrored.Rounded.PlaylistAdd,
                         label = "Add to Playlist",
                         accentColor = TigerNeonOrange,
-                        testTag = "cover_track_menu_add_playlist",
+                        testTag = CoverScreenTestTags.TRACK_MENU_ADD_PLAYLIST,
                         onClick = {
                             onDismiss()
                             onShowPlaylistSelector()
@@ -926,7 +983,7 @@ internal fun CoverScreenPlayerOptionsSheet(
                             icon = Icons.Filled.LibraryMusic,
                             label = "Go to Album",
                             accentColor = TigerNeonRed,
-                            testTag = "cover_track_menu_go_album",
+                            testTag = CoverScreenTestTags.TRACK_MENU_GO_ALBUM,
                             onClick = {
                                 onDismiss()
                                 onGoToAlbum()
@@ -939,7 +996,7 @@ internal fun CoverScreenPlayerOptionsSheet(
                             icon = Icons.Rounded.Edit,
                             label = "Edit Tags",
                             accentColor = TigerCyberCyan,
-                            testTag = "cover_track_menu_edit_tags",
+                            testTag = CoverScreenTestTags.TRACK_MENU_EDIT_TAGS,
                             onClick = {
                                 onDismiss()
                                 onEditTags()
@@ -960,7 +1017,7 @@ internal fun CoverScreenPlayerOptionsSheet(
                         label = "Open Queue",
                         accentColor = Color.White,
                         iconTint = Color.White.copy(alpha = 0.94f),
-                        testTag = "cover_track_menu_open_queue",
+                        testTag = CoverScreenTestTags.TRACK_MENU_OPEN_QUEUE,
                         onClick = {
                             onDismiss()
                             onOpenQueue()
@@ -973,7 +1030,7 @@ internal fun CoverScreenPlayerOptionsSheet(
                         accentColor = TigerCyberCyan,
                         badgeText = speedBadge,
                         badgeHighlight = isSpeedCustom,
-                        testTag = "cover_track_menu_playback_speed",
+                        testTag = CoverScreenTestTags.TRACK_MENU_PLAYBACK_SPEED,
                         onClick = {
                             onDismiss()
                             onOpenPlaybackSpeed()
@@ -986,19 +1043,33 @@ internal fun CoverScreenPlayerOptionsSheet(
                         accentColor = Color(0xFFFFD54F),
                         badgeText = sleepBadge,
                         badgeHighlight = sleepBadge != null,
-                        testTag = "cover_track_menu_sleep_timer",
+                        testTag = CoverScreenTestTags.TRACK_MENU_SLEEP_TIMER,
                         onClick = {
                             onDismiss()
                             onOpenSleepTimer()
                         }
                     )
 
+                    if (onOpenTechSpecs != null) {
+                        GlassOptionRow(
+                            icon = Icons.Rounded.Info,
+                            label = "Technical Specs",
+                            accentColor = TigerCyberCyan,
+                            badgeText = if (track.bitrate > 0) "${track.bitrate / 1000}k" else null,
+                            testTag = CoverScreenTestTags.TRACK_MENU_TECH_SPECS,
+                            onClick = {
+                                onDismiss()
+                                onOpenTechSpecs()
+                            }
+                        )
+                    }
+
                     GlassOptionRow(
                         icon = Icons.Rounded.Settings,
                         label = "Playback Settings",
                         accentColor = Color.White,
                         iconTint = Color.White.copy(alpha = 0.92f),
-                        testTag = "cover_track_menu_settings",
+                        testTag = CoverScreenTestTags.TRACK_MENU_SETTINGS,
                         onClick = {
                             onDismiss()
                             onOpenPlaybackSettings()
@@ -1160,7 +1231,7 @@ internal fun CoverScreenTrackMetadataArea(
             Row(
                 modifier = Modifier
                     .padding(top = 4.dp, bottom = 2.dp)
-                    .testTag("cover_media_cycle_dots"),
+                    .testTag(CoverScreenTestTags.MEDIA_CYCLE_DOTS),
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
@@ -1315,9 +1386,8 @@ internal fun CoverScreenAddToPlaylistDialog(
                         IconButton(
                             onClick = onDismiss,
                             modifier = Modifier
-                                .defaultMinSize(minWidth = 44.dp, minHeight = 44.dp)
+                                .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
                                 .minimumInteractiveComponentSize()
-                                .size(36.dp)
                         ) {
                             Box(
                                 modifier = Modifier

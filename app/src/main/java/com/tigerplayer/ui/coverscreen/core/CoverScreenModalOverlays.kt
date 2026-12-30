@@ -123,7 +123,11 @@ internal fun CoverScreenModalOverlays(
             lyrics = uiState.currentLyrics,
             currentPosition = uiState.currentPosition,
             onDoubleTap = onDismissFullBleedLyrics,
-            onSeek = { timeMs -> playerViewModel.seekTo(timeMs) }
+            onSeek = { timeMs -> playerViewModel.seekTo(timeMs) },
+            manualOffsetMs = uiState.lyricsManualOffsetMs,
+            showOffsetControls = true,
+            onOffsetAdjust = { delta -> playerViewModel.adjustLyricsOffset(delta) },
+            onOffsetReset = { playerViewModel.resetLyricsOffset() }
         )
     }
 

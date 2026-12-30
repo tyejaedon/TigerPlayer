@@ -211,7 +211,7 @@ fun CoverScreenEqHubCardContent(
                                 .background(TigerNeonOrange.copy(alpha = 0.2f))
                                 .clickable(onClick = onRemoveAutoEq)
                                 .padding(3.dp)
-                                .testTag("CoverHomeClearAutoEqButton"),
+                                .testTag(CoverScreenTestTags.HOME_CLEAR_AUTO_EQ_BUTTON),
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(

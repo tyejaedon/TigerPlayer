@@ -53,7 +53,7 @@ fun CoverScreenNexusView(
                 .fillMaxSize()
                 .background(Color.Black)
                 .clickable(onClick = onClose)
-                .testTag("CoverScreenNexusView")
+                .testTag(CoverScreenTestTags.NEXUS_VIEW)
         ) {
             Surface(
                 modifier = Modifier
@@ -98,7 +98,12 @@ fun CoverScreenNexusView(
                                 )
                             }
 
-                            IconButton(onClick = onClose, modifier = Modifier.size(36.dp)) {
+                            IconButton(
+                                onClick = onClose,
+                                modifier = Modifier
+                                    .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
+                                    .minimumInteractiveComponentSize()
+                            ) {
                                 Icon(Icons.Filled.Close, contentDescription = "Close EQ", tint = Color.White)
                             }
                         }

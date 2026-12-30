@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -255,8 +256,17 @@ fun CoverScreenConstellationView(
                                     Text("Explore")
                                 }
                             } else {
-                                IconButton(onClick = { selectedNode = null }) {
-                                    Text("✕", color = Color.White.copy(alpha = 0.6f))
+                                IconButton(
+                                    onClick = { selectedNode = null },
+                                    modifier = Modifier
+                                        .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
+                                        .minimumInteractiveComponentSize()
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Close,
+                                        contentDescription = "Close details",
+                                        tint = Color.White.copy(alpha = 0.72f)
+                                    )
                                 }
                             }
                         }
