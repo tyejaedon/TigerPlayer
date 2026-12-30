@@ -29,6 +29,6 @@
 
 ## Verification & Known Notes
 - **Edition parity:** `foss` builds remain completely free of proprietary dependencies and embedded API keys for F-Droid reproducibility.
-- **Full edition keys:** Requires `SPOTIFY_CLIENT_ID`, `LASTFM_API_KEY`, `LASTFM_API_SECRET`, and `YOUTUBE_API_KEY` configured in GitHub Secrets prior to tagging `v2.9.2`.
+- **Full edition keys:** Requires `SPOTIFY_CLIENT_ID`, `LASTFM_API_KEY`, and `LASTFM_API_SECRET` configured in GitHub Secrets (`YOUTUBE_API_KEY` is optional and defaults to placeholder when omitted).
 - **Android SDK note:** `CheckAarMetadataTask` remains temporarily disabled until `platforms;android-37.1` is published for `composeBom = 2026.12.00` (`#551`).
 - **Full changelog:** See [`CHANGELOG.md`](../CHANGELOG.md) for the complete itemized list of changes since `v2.9.1`.

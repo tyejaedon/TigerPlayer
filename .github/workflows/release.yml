@@ -127,8 +127,8 @@ jobs:
             -PVERSION_CODE="${{ steps.versioning.outputs.version_code }}" \
             -PVERSION_NAME="${{ steps.versioning.outputs.version_name }}" \
             --stacktrace
-      # Inject configured API keys strictly for the `full` distributable flavor so Spotify PKCE,
-      # Last.fm scrobbling, and YouTube API search work in signed production releases.
+      # Inject configured API keys strictly for the `full` distributable flavor so Spotify PKCE
+      # and Last.fm scrobbling work in signed production releases. YOUTUBE_API_KEY is optional.
       - name: Configure secrets.properties for full release
         shell: bash
         env:
@@ -138,21 +138,26 @@ jobs:
           YOUTUBE_API_KEY: ${{ secrets.YOUTUBE_API_KEY }}
         run: |
           set -euo pipefail
-          missing=()
-          for key in SPOTIFY_CLIENT_ID LASTFM_API_KEY LASTFM_API_SECRET YOUTUBE_API_KEY; do
+          missing_required=()
+          for key in SPOTIFY_CLIENT_ID LASTFM_API_KEY LASTFM_API_SECRET; do
             if [[ -n "${!key:-}" ]]; then
               echo "secrets.properties: ${key}=configured"
             else
-              echo "secrets.properties: ${key}=missing"
-              missing+=("$key")
+              echo "secrets.properties: ${key}=missing (required)"
+              missing_required+=("$key")
             fi
           done
-          if (( ${#missing[@]} > 0 )); then
+          if [[ -n "${YOUTUBE_API_KEY:-}" ]]; then
+            echo "secrets.properties: YOUTUBE_API_KEY=configured"
+          else
+            echo "::warning::YOUTUBE_API_KEY is not configured; using placeholder (optional)."
+          fi
+          if (( ${#missing_required[@]} > 0 )); then
             if [[ "${GITHUB_REF}" == refs/tags/v* || "${{ inputs.ref }}" == v* ]]; then
-              echo "::error::Missing required API secrets for tagged full release: ${missing[*]}" >&2
+              echo "::error::Missing required API secrets for tagged full release: ${missing_required[*]}" >&2
               exit 1
             else
-              echo "::warning::Missing API secrets (${missing[*]}): using placeholders for non-tag dispatch build."
+              echo "::warning::Missing required API secrets (${missing_required[*]}): using placeholders for non-tag dispatch build."
             fi
           fi
           {
