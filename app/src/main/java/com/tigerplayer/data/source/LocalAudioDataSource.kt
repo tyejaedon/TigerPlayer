@@ -43,6 +43,7 @@ class LocalAudioDataSource @Inject constructor(
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
                 add(MediaStore.Audio.Media.BITRATE)
                 add(MediaStore.Audio.Media.SAMPLERATE)
+                add(MediaStore.Audio.Media.ALBUM_ARTIST)
             }
         }.toTypedArray()
 
@@ -78,6 +79,9 @@ class LocalAudioDataSource @Inject constructor(
             val sampleRateCol = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
                 cursor.getColumnIndex(MediaStore.Audio.Media.SAMPLERATE)
             } else -1
+            val albumArtistCol = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                cursor.getColumnIndex(MediaStore.Audio.Media.ALBUM_ARTIST)
+            } else -1
 
             while (cursor.moveToNext()) {
                 val id = cursor.getLong(idCol)
@@ -108,7 +112,10 @@ class LocalAudioDataSource @Inject constructor(
                     bitrate = if (bitrateCol >= 0) cursor.getInt(bitrateCol) else 0,
                     sampleRate = if (sampleRateCol >= 0) cursor.getInt(sampleRateCol) else 0,
                     serverPath = null,
-                    dateModified = dateModified
+                    dateModified = dateModified,
+                    albumArtist = if (albumArtistCol >= 0) {
+                        cursor.getString(albumArtistCol)?.trim()?.takeIf { it.isNotEmpty() }
+                    } else null
                 ))
 
                 // Update UI every 10 tracks to keep the main thread fluid

@@ -842,7 +842,7 @@ fun CoverScreenLibraryMenu(
                             CoverScreenLibraryTab.ALBUMS -> {
                                 val resolveSelectedAlbumTracks: (List<CoverScreenAlbum>) -> List<AudioTrack> = { selected ->
                                     val byKey = playerState.allTracks.groupBy {
-                                        coverScreenAlbumKey(it.album, it.artist)
+                                        coverScreenAlbumKey(it.album, it.artist, it.albumArtist)
                                     }
                                     com.tigerplayer.engine.playback.PlaybackQueuePolicy.resolveOrderedAlbumTracks(
                                         selectedKeys = selected.map { coverScreenAlbumKey(it.name, it.artistName) },

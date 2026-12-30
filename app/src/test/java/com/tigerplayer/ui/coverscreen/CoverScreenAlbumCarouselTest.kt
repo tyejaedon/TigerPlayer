@@ -184,6 +184,16 @@ class CoverScreenAlbumCarouselTest {
     }
 
     @Test
+    fun `coverScreenAlbumKey uses albumArtist to prevent featured-artist splits`() {
+        val mainTrack = coverScreenAlbumKey("Igor", "Tyler, The Creator", albumArtist = "Tyler, The Creator")
+        val featTrack = coverScreenAlbumKey("Igor", "Playboi Carti & Tyler, The Creator", albumArtist = "Tyler, The Creator")
+        val otherAlbum = coverScreenAlbumKey("Igor", "Different Artist", albumArtist = "Different Artist")
+
+        assertEquals(mainTrack, featTrack)
+        assertNotEquals(mainTrack, otherAlbum)
+    }
+
+    @Test
     fun `resolveCoverScreenAlbumTarget prefers artist match and falls back safely`() {
         val queen = CoverScreenAlbum(id = "album_q", artistName = "Queen", name = "Greatest Hits", trackCount = 2)
         val dylan = CoverScreenAlbum(id = "album_d", artistName = "Bob Dylan", name = "Greatest Hits", trackCount = 2)

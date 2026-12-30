@@ -90,6 +90,7 @@ class SafFolderScanner @Inject constructor(
     private fun DocumentFile.toAudioTrack(directoryPath: String?): AudioTrack {
         var title: String? = null
         var artist: String? = null
+        var albumArtist: String? = null
         var album: String? = null
         var durationMs = 0L
         var bitrate = 0
@@ -101,6 +102,7 @@ class SafFolderScanner @Inject constructor(
             retriever.setDataSource(context, uri)
             title = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_TITLE)
             artist = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_ARTIST)
+            albumArtist = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_ALBUMARTIST)
             album = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_ALBUM)
             durationMs = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)
                 ?.toLongOrNull() ?: 0L
@@ -141,7 +143,8 @@ class SafFolderScanner @Inject constructor(
             year = year,
             dateAdded = lastModifiedSec,
             dateModified = lastModifiedSec,
-            hasEmbeddedArtwork = hasEmbeddedArt
+            hasEmbeddedArtwork = hasEmbeddedArt,
+            albumArtist = albumArtist?.trim()?.takeIf { it.isNotEmpty() }
         )
     }
 }

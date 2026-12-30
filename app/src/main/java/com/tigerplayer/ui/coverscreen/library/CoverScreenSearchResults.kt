@@ -60,7 +60,7 @@ fun CoverScreenSearchResults(
         }
     }
     val matchingTrackAlbumKeys = remember(matchingTracks) {
-        matchingTracks.map { coverScreenAlbumKey(it.album, it.artist) }.toHashSet()
+        matchingTracks.map { coverScreenAlbumKey(it.album, it.artist, it.albumArtist) }.toHashSet()
     }
     val matchingArtistIdsByName = remember(artists, normalizedQuery) {
         artists.filter { it.name.contains(normalizedQuery, ignoreCase = true) }

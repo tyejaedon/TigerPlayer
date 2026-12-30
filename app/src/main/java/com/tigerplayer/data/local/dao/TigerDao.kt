@@ -620,6 +620,7 @@ abstract class TigerDao {
                 c.artworkLookupFailedAt,
                 c.artworkLookupAttempts,
                 c.hasEmbeddedArtwork,
+                c.albumArtist,
                 CASE
                     WHEN LOWER(TRIM(c.artist)) IN (SELECT artistName FROM top_artists) THEN 0
                     ELSE 1
@@ -650,7 +651,8 @@ abstract class TigerDao {
             dateModified,
             artworkLookupFailedAt,
             artworkLookupAttempts,
-            hasEmbeddedArtwork
+            hasEmbeddedArtwork,
+            albumArtist
         FROM never_played
         ORDER BY priority ASC, dateAdded DESC
         LIMIT :limit

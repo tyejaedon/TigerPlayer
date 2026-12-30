@@ -282,11 +282,51 @@ class CoverScreenLibraryViewModelTest {
         assertEquals(4, getCoverScreenAlbumTracks(blankArtistFallback, tracks).size)
     }
 
+    @Test
+    fun `buildCoverScreenAlbums keeps featured and reordered collab tracks together when albumArtist matches`() {
+        val tracks = listOf(
+            track(
+                id = "t1",
+                title = "EARFQUAKE",
+                artist = "Playboi Carti & Tyler, The Creator",
+                album = "IGOR",
+                albumArtist = "Tyler, The Creator",
+                trackNumber = 2
+            ),
+            track(
+                id = "t2",
+                title = "RUNNING OUT OF TIME",
+                artist = "Tyler, The Creator",
+                album = "IGOR",
+                albumArtist = "Tyler, The Creator",
+                trackNumber = 4
+            ),
+            track(
+                id = "t3",
+                title = "NEW MAGIC WAND",
+                artist = "Santigold, Jessy Lanza feat. Tyler, The Creator",
+                album = "IGOR",
+                albumArtist = "Tyler, The Creator",
+                trackNumber = 6
+            )
+        )
+
+        val albums = buildCoverScreenAlbums(tracks)
+        assertEquals(1, albums.size)
+        assertEquals("Tyler, The Creator", albums.single().artistName)
+        assertEquals(3, albums.single().trackCount)
+        assertEquals(
+            listOf("EARFQUAKE", "RUNNING OUT OF TIME", "NEW MAGIC WAND"),
+            getCoverScreenAlbumTracks(albums.single(), tracks).map { it.title }
+        )
+    }
+
     private fun track(
         id: String,
         title: String,
         artist: String = "Artist",
         album: String = "Album",
+        albumArtist: String? = null,
         trackNumber: Int = 0
     ) = AudioTrack(
         id = id,
@@ -297,7 +337,8 @@ class CoverScreenLibraryViewModelTest {
         artworkUri = mockk<Uri>(relaxed = true),
         durationMs = 180_000L,
         mimeType = "audio/mpeg",
-        trackNumber = trackNumber
+        trackNumber = trackNumber,
+        albumArtist = albumArtist
     )
 
     private fun artist(
