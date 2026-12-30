@@ -520,7 +520,7 @@ fun CoverScreenLibraryMenu(
                 }
                 CoverScreenAlbumsView(
                     album = displayAlbum,
-                    artistName = album.artistId.takeUnless { it.isBlank() }
+                    artistName = album.artistName.takeUnless { it.isBlank() }
                         ?: albumTracks.firstOrNull()?.artist.orEmpty(),
                     tracks = albumTracks,
                     playlists = playlists,
@@ -845,7 +845,7 @@ fun CoverScreenLibraryMenu(
                                         coverScreenAlbumKey(it.album, it.artist)
                                     }
                                     com.tigerplayer.engine.playback.PlaybackQueuePolicy.resolveOrderedAlbumTracks(
-                                        selectedKeys = selected.map { coverScreenAlbumKey(it.name, it.artistId) },
+                                        selectedKeys = selected.map { coverScreenAlbumKey(it.name, it.artistName) },
                                         tracksByAlbumKey = byKey
                                     )
                                 }

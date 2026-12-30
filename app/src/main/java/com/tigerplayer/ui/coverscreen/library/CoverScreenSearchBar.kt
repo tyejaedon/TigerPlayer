@@ -94,7 +94,7 @@ fun CoverScreenSearchBar(
                 keyboardOptions = KeyboardOptions(
                     imeAction = ImeAction.Search,
                     keyboardType = KeyboardType.Text,
-                    autoCorrect = false
+                    autoCorrectEnabled = false
                 ),
                 keyboardActions = KeyboardActions(
                     onSearch = { keyboardController?.hide() }

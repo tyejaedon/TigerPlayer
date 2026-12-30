@@ -70,13 +70,13 @@ fun CoverScreenSearchResults(
     val matchingAlbums = remember(albums, matchingTrackAlbumKeys, matchingArtistIdsByName, normalizedQuery) {
         albums.filter { album ->
             album.name.contains(normalizedQuery, ignoreCase = true) ||
-                album.artistId.contains(normalizedQuery, ignoreCase = true) ||
-                coverScreenAlbumKey(album.name, album.artistId) in matchingTrackAlbumKeys ||
-                album.artistId.lowercase(java.util.Locale.ROOT) in matchingArtistIdsByName
+                album.artistName.contains(normalizedQuery, ignoreCase = true) ||
+                coverScreenAlbumKey(album.name, album.artistName) in matchingTrackAlbumKeys ||
+                album.artistName.lowercase(java.util.Locale.ROOT) in matchingArtistIdsByName
         }
     }
     val matchingAlbumArtistIds = remember(matchingAlbums) {
-        matchingAlbums.map { it.artistId.lowercase(java.util.Locale.ROOT) }.toHashSet()
+        matchingAlbums.map { it.artistName.lowercase(java.util.Locale.ROOT) }.toHashSet()
     }
     val matchingArtists = remember(artists, matchingAlbumArtistIds, matchingTracks, normalizedQuery) {
         artists.filter { artist ->

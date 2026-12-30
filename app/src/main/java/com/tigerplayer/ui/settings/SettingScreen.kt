@@ -89,6 +89,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import com.tigerplayer.ui.coverscreen.CoverScreenTestTags
+import com.tigerplayer.ui.settings.components.ApiHealthCard
+import com.tigerplayer.ui.settings.components.HapticsDebugPanel
+import com.tigerplayer.ui.settings.components.PurgeCachesDialog
+import com.tigerplayer.ui.settings.components.StorageBreakdownSection
+import com.tigerplayer.ui.settings.components.resolveAccentColor
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
@@ -141,7 +146,7 @@ fun SettingsScreen(
     val backupEvent by viewModel.backupEvent.collectAsStateWithLifecycle()
     val spotifyAuthError by viewModel.spotifyAuthError.collectAsStateWithLifecycle()
     val storageEventMessage by viewModel.storageEventMessage.collectAsStateWithLifecycle()
-    val accent = accentColor(settings.accentStyle)
+    val accent = resolveAccentColor(settings.accentStyle)
 
     val context = LocalContext.current
 
@@ -277,7 +282,7 @@ fun SettingsScreen(
                     ) {
                         TigerAccentStyle.entries.forEach { style ->
                             val isSelected = style == settings.accentStyle
-                            val swatch = accentColor(style)
+                            val swatch = resolveAccentColor(style)
                             val label = style.name.replace("_", " ")
                             Box(
                                 modifier = Modifier
@@ -1208,167 +1213,18 @@ private fun BackupRestoreSection(viewModel: SettingsViewModel, accent: Color) {
 }
 
 @Composable
-private fun HapticsDebugPanel(
-    debugState: HapticsDebugState,
-    accent: Color
-) {
-    val eventLabel = when (debugState.event) {
-        HapticsDebugEvent.IDLE -> "IDLE"
-        HapticsDebugEvent.STATUS -> "STATUS"
-        HapticsDebugEvent.SKIP -> "SKIP"
-        HapticsDebugEvent.FIRE -> "FIRE"
-    }
-
-    val reason = debugState.reason.ifBlank { "none" }
-
-    Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
-        Text(
-            text = "HAPTICS DEBUG",
-            style = MaterialTheme.typography.labelSmall,
-            fontWeight = FontWeight.Black,
-            color = accent,
-            letterSpacing = 1.sp
-        )
-        Spacer(modifier = Modifier.height(8.dp))
-        Text(
-            text = "event=$eventLabel reason=$reason",
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.88f),
-            fontWeight = FontWeight.Bold
-        )
-        Spacer(modifier = Modifier.height(4.dp))
-        Text(
-            text = "enabled=${debugState.enabled} playing=${debugState.isPlaying} profile=${debugState.profile.name}",
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.72f)
-        )
-        Text(
-            text = "routeToSystem=${debugState.routeToSystemDecoderDsp} bitPerfect=${debugState.isBitPerfectMode} cooldownLeft=${debugState.cooldownRemainingMs}ms",
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.72f)
-        )
-        Text(
-            text = "raw=${"%.3f".format(java.util.Locale.US, debugState.rawScore)} smooth=${"%.3f".format(java.util.Locale.US, debugState.smoothedScore)} min=${"%.3f".format(java.util.Locale.US, debugState.minScore)}",
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.72f)
-        )
-        Text(
-            text = "bass=${"%.3f".format(java.util.Locale.US, debugState.bass)} energy=${"%.3f".format(java.util.Locale.US, debugState.energy)} flux=${"%.3f".format(java.util.Locale.US, debugState.flux)}",
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.72f)
-        )
-        Text(
-            text = "pulses=${debugState.pulseCount} amp=${debugState.amplitude} dur=${debugState.durationMs}ms",
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.72f)
-        )
-    }
-}
-
-@Composable
 private fun ApiHealthSection(viewModel: SettingsViewModel, accent: Color) {
     val apiStatuses by viewModel.apiStatuses.collectAsStateWithLifecycle()
     val isChecking by viewModel.isCheckingApis.collectAsStateWithLifecycle()
 
     MatrixSection(title = androidx.compose.ui.res.stringResource(com.tigerplayer.R.string.api_health_section_title), icon = Icons.Rounded.CloudSync, accent = accent) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = androidx.compose.ui.res.stringResource(com.tigerplayer.R.string.api_health_header),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = accent,
-                        fontWeight = FontWeight.Black,
-                        letterSpacing = 1.sp
-                    )
-                    Text(
-                        text = androidx.compose.ui.res.stringResource(com.tigerplayer.R.string.api_health_summary, apiStatuses.count { it.isConfigured }, apiStatuses.size),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-                OutlinedButton(
-                    onClick = { viewModel.refreshApiHealth() },
-                    enabled = !isChecking,
-                    shape = RoundedCornerShape(10.dp),
-                    modifier = Modifier
-                        .padding(start = 8.dp)
-                        .testTag(CoverScreenTestTags.SETTINGS_API_HEALTH_CHECK)
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.Refresh,
-                        contentDescription = null,
-                        modifier = Modifier.size(16.dp)
-                    )
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text(
-                        text = androidx.compose.ui.res.stringResource(if (isChecking) com.tigerplayer.R.string.api_health_checking else com.tigerplayer.R.string.api_health_check),
-                        fontWeight = FontWeight.Bold,
-                        maxLines = 1,
-                        softWrap = false
-                    )
-                }
-            }
-
-            apiStatuses.forEach { api ->
-                val badgeColor = when (api.healthState) {
-                    com.tigerplayer.data.model.ApiHealthState.HEALTHY -> TigerToxicLime
-                    com.tigerplayer.data.model.ApiHealthState.DEGRADED -> TigerNeonOrange
-                    com.tigerplayer.data.model.ApiHealthState.UNCONFIGURED -> TigerNeonRed
-                    com.tigerplayer.data.model.ApiHealthState.UNREACHABLE -> TigerNeonRed
-                    com.tigerplayer.data.model.ApiHealthState.CHECKING -> TigerCyberCyan
-                    com.tigerplayer.data.model.ApiHealthState.UNKNOWN -> MaterialTheme.colorScheme.onSurfaceVariant
-                }
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = "${api.name}  •  ${api.category}",
-                            style = MaterialTheme.typography.bodyMedium,
-                            fontWeight = FontWeight.Bold
-                        )
-                        Text(
-                            text = "${api.endpointHost}  •  ${api.detail}",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Box(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(8.dp))
-                            .background(badgeColor.copy(alpha = 0.16f))
-                            .padding(horizontal = 8.dp, vertical = 4.dp)
-                    ) {
-                        Text(
-                            text = androidx.compose.ui.res.stringResource(api.healthState.labelRes).uppercase(androidx.compose.ui.platform.LocalConfiguration.current.locales[0]),
-                            style = MaterialTheme.typography.labelSmall,
-                            color = badgeColor,
-                            fontWeight = FontWeight.Black,
-                            fontSize = 10.sp,
-                            maxLines = 1,
-                            softWrap = false
-                        )
-                    }
-                }
-                HorizontalDivider(
-                    thickness = 0.5.dp,
-                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f)
-                )
-            }
-        }
+        ApiHealthCard(
+            apiStatuses = apiStatuses,
+            isChecking = isChecking,
+            accent = accent,
+            onRefresh = { viewModel.refreshApiHealth() },
+            isCompact = false
+        )
     }
 }
 
@@ -1378,413 +1234,31 @@ private fun StorageSection(viewModel: SettingsViewModel, accent: Color) {
     var showPurgeAllDialog by remember { mutableStateOf(false) }
 
     MatrixSection(title = androidx.compose.ui.res.stringResource(com.tigerplayer.R.string.storage_section_title), icon = Icons.Rounded.Storage, accent = accent) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
-        ) {
-            // Header: Total Space & Refresh
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = androidx.compose.ui.res.stringResource(com.tigerplayer.R.string.storage_total_header),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = accent,
-                        fontWeight = FontWeight.Black,
-                        letterSpacing = 1.sp
-                    )
-                    Spacer(modifier = Modifier.height(4.dp))
-                    Text(
-                        text = breakdown.formattedTotalAppSize,
-                        style = MaterialTheme.typography.headlineMedium,
-                        fontWeight = FontWeight.Black
-                    )
-                    Text(
-                        text = androidx.compose.ui.res.stringResource(com.tigerplayer.R.string.storage_temp_cache, breakdown.formattedTotalCacheSize),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-
-                IconButton(
-                    onClick = { viewModel.refreshStorageBreakdown() },
-                    modifier = Modifier.testTag(CoverScreenTestTags.SETTINGS_STORAGE_REFRESH)
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.Refresh,
-                        contentDescription = androidx.compose.ui.res.stringResource(com.tigerplayer.R.string.storage_refresh_cd),
-                        tint = accent
-                    )
-                }
-            }
-
-            // Visual Segmented Bar
-            StorageBreakdownBar(breakdown = breakdown)
-
-            // Category Breakdown Items
-            StorageCategoryRow(
-                title = androidx.compose.ui.res.stringResource(com.tigerplayer.R.string.storage_cat_artwork),
-                subtitle = androidx.compose.ui.res.stringResource(com.tigerplayer.R.string.storage_subtitle_cached_files, breakdown.artwork.formattedSize, breakdown.artwork.itemCount ?: 0),
-                color = TigerCyberCyan,
-                onClear = if (breakdown.artwork.sizeBytes > 0) {
-                    { viewModel.clearArtworkCache() }
-                } else null
-            )
-
-            HorizontalDivider(thickness = 0.5.dp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f))
-
-            StorageCategoryRow(
-                title = androidx.compose.ui.res.stringResource(com.tigerplayer.R.string.storage_cat_other_cache),
-                subtitle = androidx.compose.ui.res.stringResource(com.tigerplayer.R.string.storage_subtitle_files, breakdown.otherCache.formattedSize, breakdown.otherCache.itemCount ?: 0),
-                color = TigerCyberCyan.copy(alpha = 0.72f),
-                onClear = if (breakdown.otherCache.sizeBytes > 0) {
-                    { viewModel.clearOtherCache() }
-                } else null
-            )
-
-            HorizontalDivider(thickness = 0.5.dp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f))
-
-            StorageCategoryRow(
-                title = androidx.compose.ui.res.stringResource(com.tigerplayer.R.string.storage_cat_external_cache),
-                subtitle = androidx.compose.ui.res.stringResource(com.tigerplayer.R.string.storage_subtitle_files, breakdown.externalCache.formattedSize, breakdown.externalCache.itemCount ?: 0),
-                color = TigerCyberCyan.copy(alpha = 0.52f),
-                onClear = if (breakdown.externalCache.sizeBytes > 0) {
-                    { viewModel.clearExternalCache() }
-                } else null
-            )
-
-            HorizontalDivider(thickness = 0.5.dp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f))
-
-            StorageCategoryRow(
-                title = androidx.compose.ui.res.stringResource(com.tigerplayer.R.string.storage_cat_lyrics),
-                subtitle = androidx.compose.ui.res.stringResource(com.tigerplayer.R.string.storage_subtitle_db_rows, breakdown.lyrics.formattedSize, breakdown.lyrics.itemCount ?: 0),
-                color = TigerNeonOrange,
-                onClear = if ((breakdown.lyrics.itemCount ?: 0) > 0) {
-                    { viewModel.clearLyricsCache() }
-                } else null
-            )
-
-            HorizontalDivider(thickness = 0.5.dp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f))
-
-            StorageCategoryRow(
-                title = androidx.compose.ui.res.stringResource(com.tigerplayer.R.string.storage_cat_artists),
-                subtitle = androidx.compose.ui.res.stringResource(com.tigerplayer.R.string.storage_subtitle_db_rows, breakdown.artists.formattedSize, breakdown.artists.itemCount ?: 0),
-                color = TigerSpectralViolet,
-                onClear = if ((breakdown.artists.itemCount ?: 0) > 0) {
-                    { viewModel.clearArtistCache() }
-                } else null
-            )
-
-            HorizontalDivider(thickness = 0.5.dp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f))
-
-            StorageCategoryRow(
-                title = androidx.compose.ui.res.stringResource(com.tigerplayer.R.string.storage_cat_waveforms),
-                subtitle = androidx.compose.ui.res.stringResource(com.tigerplayer.R.string.storage_subtitle_db_rows, breakdown.waveforms.formattedSize, breakdown.waveforms.itemCount ?: 0),
-                color = TigerToxicLime,
-                onClear = if ((breakdown.waveforms.itemCount ?: 0) > 0) {
-                    { viewModel.clearWaveformCache() }
-                } else null
-            )
-
-            HorizontalDivider(thickness = 0.5.dp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f))
-
-            StorageCategoryRow(
-                title = androidx.compose.ui.res.stringResource(com.tigerplayer.R.string.storage_cat_database_main),
-                subtitle = androidx.compose.ui.res.stringResource(com.tigerplayer.R.string.storage_subtitle_playlists_full, breakdown.databaseMain.formattedSize),
-                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f),
-                onClear = null,
-                isProtected = true
-            )
-
-            HorizontalDivider(thickness = 0.5.dp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f))
-
-            StorageCategoryRow(
-                title = androidx.compose.ui.res.stringResource(com.tigerplayer.R.string.storage_cat_database_journal),
-                subtitle = androidx.compose.ui.res.stringResource(com.tigerplayer.R.string.storage_subtitle_wal, breakdown.databaseJournal.formattedSize),
-                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.42f),
-                onClear = null,
-                isProtected = true
-            )
-
-            HorizontalDivider(thickness = 0.5.dp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f))
-
-            StorageCategoryRow(
-                title = androidx.compose.ui.res.stringResource(com.tigerplayer.R.string.storage_cat_app_files),
-                subtitle = androidx.compose.ui.res.stringResource(com.tigerplayer.R.string.storage_subtitle_files, breakdown.appFiles.formattedSize, breakdown.appFiles.itemCount ?: 0),
-                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.30f),
-                onClear = null,
-                isProtected = true
-            )
-
-            HorizontalDivider(thickness = 0.5.dp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f))
-
-            StorageCategoryRow(
-                title = androidx.compose.ui.res.stringResource(com.tigerplayer.R.string.storage_cat_shared_prefs),
-                subtitle = androidx.compose.ui.res.stringResource(com.tigerplayer.R.string.storage_subtitle_files, breakdown.sharedPrefs.formattedSize, breakdown.sharedPrefs.itemCount ?: 0),
-                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.30f),
-                onClear = null,
-                isProtected = true
-            )
-
-            Spacer(modifier = Modifier.height(4.dp))
-
-            // Master Purge Button
-            val purgeButtonLabel = if (breakdown.estimatedPurgeableDbBytes > 0L) {
-                androidx.compose.ui.res.stringResource(com.tigerplayer.R.string.storage_purge_all_with_est, breakdown.formattedPurgeableDiskSize, breakdown.formattedEstimatedDbSize)
-            } else {
-                androidx.compose.ui.res.stringResource(com.tigerplayer.R.string.storage_purge_all_disk, breakdown.formattedPurgeableDiskSize)
-            }
-            OutlinedButton(
-                onClick = { showPurgeAllDialog = true },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .testTag(CoverScreenTestTags.SETTINGS_STORAGE_PURGE_ALL),
-                colors = ButtonDefaults.outlinedButtonColors(
-                    contentColor = TigerNeonRed
-                ),
-                shape = RoundedCornerShape(12.dp),
-                enabled = breakdown.hasPurgeableItems
-            ) {
-                Icon(Icons.Rounded.DeleteSweep, contentDescription = null, modifier = Modifier.size(18.dp))
-                Spacer(modifier = Modifier.width(8.dp))
-                Text(
-                    text = purgeButtonLabel,
-                    fontWeight = FontWeight.Black,
-                    letterSpacing = 0.5.sp
-                )
-            }
-        }
+        StorageBreakdownSection(
+            breakdown = breakdown,
+            accent = accent,
+            onRefresh = { viewModel.refreshStorageBreakdown() },
+            onClearArtwork = { viewModel.clearArtworkCache() },
+            onClearOtherCache = { viewModel.clearOtherCache() },
+            onClearExternalCache = { viewModel.clearExternalCache() },
+            onClearLyrics = { viewModel.clearLyricsCache() },
+            onClearArtists = { viewModel.clearArtistCache() },
+            onClearWaveforms = { viewModel.clearWaveformCache() },
+            onRequestPurgeAll = { showPurgeAllDialog = true },
+            isCompact = false
+        )
     }
 
     if (showPurgeAllDialog) {
-        AlertDialog(
-            onDismissRequest = { showPurgeAllDialog = false },
-            title = {
-                Text(
-                    text = androidx.compose.ui.res.stringResource(com.tigerplayer.R.string.storage_purge_dialog_title),
-                    fontWeight = FontWeight.Black,
-                    letterSpacing = 1.sp
-                )
+        PurgeCachesDialog(
+            breakdown = breakdown,
+            onConfirm = {
+                showPurgeAllDialog = false
+                viewModel.clearAllTemporaryCaches()
             },
-            text = {
-                Text(
-                    text = if (breakdown.estimatedPurgeableDbBytes > 0L) {
-                        androidx.compose.ui.res.stringResource(
-                            com.tigerplayer.R.string.storage_purge_dialog_body_with_est,
-                            breakdown.formattedPurgeableDiskSize,
-                            breakdown.formattedEstimatedDbSize
-                        )
-                    } else {
-                        androidx.compose.ui.res.stringResource(
-                            com.tigerplayer.R.string.storage_purge_dialog_body,
-                            breakdown.formattedPurgeableDiskSize
-                        )
-                    },
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            },
-            confirmButton = {
-                Button(
-                    onClick = {
-                        showPurgeAllDialog = false
-                        viewModel.clearAllTemporaryCaches()
-                    },
-                    colors = ButtonDefaults.buttonColors(containerColor = TigerNeonRed)
-                ) {
-                    Text(androidx.compose.ui.res.stringResource(com.tigerplayer.R.string.storage_purge_dialog_confirm), fontWeight = FontWeight.Bold)
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { showPurgeAllDialog = false }) {
-                    Text(androidx.compose.ui.res.stringResource(com.tigerplayer.R.string.storage_purge_dialog_cancel))
-                }
-            }
+            onDismiss = { showPurgeAllDialog = false },
+            isCompact = false
         )
-    }
-}
-
-@Composable
-internal fun StorageBreakdownBar(
-    breakdown: StorageBreakdown,
-    modifier: Modifier = Modifier
-) {
-    // Plot only mutually exclusive physical disk categories so segment weights never exceed 1.0f.
-    val total = breakdown.totalMeasuredDiskBytes.coerceAtLeast(1L).toFloat()
-    val artworkWeight = (breakdown.artwork.sizeBytes / total).coerceIn(0f, 1f)
-    val otherCacheWeight = (breakdown.otherCache.sizeBytes / total).coerceIn(0f, 1f)
-    val externalCacheWeight = (breakdown.externalCache.sizeBytes / total).coerceIn(0f, 1f)
-    val dbMainWeight = (breakdown.databaseMain.sizeBytes / total).coerceIn(0f, 1f)
-    val dbJournalWeight = (breakdown.databaseJournal.sizeBytes / total).coerceIn(0f, 1f)
-    val filesAndPrefsWeight = ((breakdown.appFiles.sizeBytes + breakdown.sharedPrefs.sizeBytes) / total).coerceIn(0f, 1f)
-
-    Column(modifier = modifier.fillMaxWidth()) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(10.dp)
-                .clip(RoundedCornerShape(5.dp))
-                .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f))
-        ) {
-            if (artworkWeight > 0.005f) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxHeight()
-                        .weight(artworkWeight)
-                        .background(TigerCyberCyan)
-                )
-            }
-            if (otherCacheWeight > 0.005f) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxHeight()
-                        .weight(otherCacheWeight)
-                        .background(TigerCyberCyan.copy(alpha = 0.72f))
-                )
-            }
-            if (externalCacheWeight > 0.005f) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxHeight()
-                        .weight(externalCacheWeight)
-                        .background(TigerCyberCyan.copy(alpha = 0.52f))
-                )
-            }
-            if (dbMainWeight > 0.005f) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxHeight()
-                        .weight(dbMainWeight)
-                        .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f))
-                )
-            }
-            if (dbJournalWeight > 0.005f) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxHeight()
-                        .weight(dbJournalWeight)
-                        .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.42f))
-                )
-            }
-            if (filesAndPrefsWeight > 0.005f) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxHeight()
-                        .weight(filesAndPrefsWeight)
-                        .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.30f))
-                )
-            }
-        }
-
-        Spacer(modifier = Modifier.height(10.dp))
-
-        // Legend (colors match physical disk category row dots; Orange/Violet/Lime remain exclusive to ~est. DB rows)
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            StorageLegendItem(color = TigerCyberCyan, label = androidx.compose.ui.res.stringResource(com.tigerplayer.R.string.storage_legend_artwork))
-            StorageLegendItem(color = TigerCyberCyan.copy(alpha = 0.72f), label = androidx.compose.ui.res.stringResource(com.tigerplayer.R.string.storage_legend_temp_cache))
-            StorageLegendItem(color = TigerCyberCyan.copy(alpha = 0.52f), label = androidx.compose.ui.res.stringResource(com.tigerplayer.R.string.storage_legend_external))
-            StorageLegendItem(color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f), label = androidx.compose.ui.res.stringResource(com.tigerplayer.R.string.storage_legend_database))
-            StorageLegendItem(color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.42f), label = androidx.compose.ui.res.stringResource(com.tigerplayer.R.string.storage_legend_journal))
-            StorageLegendItem(color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.30f), label = androidx.compose.ui.res.stringResource(com.tigerplayer.R.string.storage_legend_files_prefs))
-        }
-    }
-}
-
-@Composable
-private fun StorageLegendItem(color: Color, label: String) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Box(
-            modifier = Modifier
-                .size(8.dp)
-                .clip(CircleShape)
-                .background(color)
-        )
-        Spacer(modifier = Modifier.width(4.dp))
-        Text(
-            text = label,
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
-    }
-}
-
-@Composable
-private fun StorageCategoryRow(
-    title: String,
-    subtitle: String,
-    color: Color,
-    onClear: (() -> Unit)?,
-    isProtected: Boolean = false
-) {
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Row(
-            modifier = Modifier.weight(1f),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Box(
-                modifier = Modifier
-                    .size(10.dp)
-                    .clip(CircleShape)
-                    .background(color)
-            )
-            Spacer(modifier = Modifier.width(12.dp))
-            Column {
-                Text(
-                    text = title,
-                    style = MaterialTheme.typography.bodyMedium,
-                    fontWeight = FontWeight.Bold
-                )
-                Spacer(modifier = Modifier.height(2.dp))
-                Text(
-                    text = subtitle,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-        }
-
-        if (onClear != null) {
-            TextButton(
-                onClick = onClear
-            ) {
-                Text(
-                    text = androidx.compose.ui.res.stringResource(com.tigerplayer.R.string.storage_clear),
-                    style = MaterialTheme.typography.labelSmall,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.error
-                )
-            }
-        } else if (isProtected) {
-            Text(
-                text = androidx.compose.ui.res.stringResource(com.tigerplayer.R.string.storage_protected),
-                style = MaterialTheme.typography.labelSmall,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
-                modifier = Modifier.padding(horizontal = 8.dp)
-            )
-        } else {
-            Text(
-                text = androidx.compose.ui.res.stringResource(com.tigerplayer.R.string.storage_empty),
-                style = MaterialTheme.typography.labelSmall,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f),
-                modifier = Modifier.padding(horizontal = 8.dp)
-            )
-        }
     }
 }
 
@@ -1820,16 +1294,5 @@ private fun MatrixSection(
             }
             content()
         }
-    }
-}
-
-@Composable
-private fun accentColor(accentStyle: TigerAccentStyle): Color {
-    return when (accentStyle) {
-        TigerAccentStyle.NEON_RED -> TigerNeonRed
-        TigerAccentStyle.NEON_ORANGE -> TigerNeonOrange
-        TigerAccentStyle.CYBER_CYAN -> TigerCyberCyan
-        TigerAccentStyle.TOXIC_LIME -> TigerToxicLime
-        TigerAccentStyle.SPECTRAL_VIOLET -> TigerSpectralViolet
     }
 }

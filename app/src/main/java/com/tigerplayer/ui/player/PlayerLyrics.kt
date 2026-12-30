@@ -374,7 +374,7 @@ private fun LyricsOffsetControls(
  * Individual lyric row item rendered within the synchronized lyrics list. Applies dynamic 3D projection transformations
  * (scaling, rotation, alpha fading, and color blending) based on proximity to the continuous focal center index.
  *
- * @param line Content string of the lyric line.
+ * @param text Content string of the lyric line.
  * @param isActive Boolean indicating whether this row represents the active singing line.
  * @param isInterlude Boolean indicating whether to show pulsing dots instead.
  * @param currentPositionMs Current ms for drawing word fills.

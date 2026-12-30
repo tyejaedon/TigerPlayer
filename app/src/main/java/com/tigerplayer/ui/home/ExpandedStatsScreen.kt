@@ -1,7 +1,6 @@
 package com.tigerplayer.ui.home
 
 import android.os.Build
-import androidx.annotation.RequiresExtension
 import androidx.compose.animation.*
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.Canvas
@@ -61,7 +60,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 private val AardBlue = Color(0xFF4FC3F7)
 private val IgniRed = Color(0xFFFF5252)
 
-@RequiresExtension(extension = Build.VERSION_CODES.TIRAMISU, version = 15)
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ExpandedStatsScreen(
