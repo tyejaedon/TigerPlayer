@@ -24,9 +24,9 @@ internal data class HallTuning(
             targetRt60Sec = 1.4f,
             dampingFactor = 0.55f,
             highPassCutoffHz = 200.0f,
-            dryMix = 0.72f,
+            dryMix = 0.80f,
             earlyMix = 0.08f,
-            tailMix = 0.18f
+            tailMix = 0.16f
         )
 
         val HEADPHONES = HallTuning(
@@ -34,9 +34,9 @@ internal data class HallTuning(
             targetRt60Sec = 2.0f,
             dampingFactor = 0.38f,
             highPassCutoffHz = 100.0f,
-            dryMix = 0.70f,
+            dryMix = 0.80f,
             earlyMix = 0.10f,
-            tailMix = 0.20f
+            tailMix = 0.18f
         )
     }
 }
@@ -211,12 +211,9 @@ internal class SchroederHallProcessor {
         lastTailL = tailL
         lastTailR = tailR
 
-        outL = flushDenormal(
-            (inputL * tuning.dryMix + earlyL * tuning.earlyMix + tailL * tuning.tailMix).coerceIn(-1.0f, 1.0f)
-        )
-        outR = flushDenormal(
-            (stereoR * tuning.dryMix + earlyR * tuning.earlyMix + tailR * tuning.tailMix).coerceIn(-1.0f, 1.0f)
-        )
+        // Leave peaks unclipped so AdaptiveDspEngine's soft-knee safety limiter handles overs smoothly.
+        outL = flushDenormal(inputL * tuning.dryMix + earlyL * tuning.earlyMix + tailL * tuning.tailMix)
+        outR = flushDenormal(stereoR * tuning.dryMix + earlyR * tuning.earlyMix + tailR * tuning.tailMix)
     }
 
     /**

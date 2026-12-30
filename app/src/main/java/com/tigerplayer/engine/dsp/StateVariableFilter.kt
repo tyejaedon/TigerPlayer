@@ -2,6 +2,7 @@ package com.tigerplayer.engine
 
 import kotlin.math.PI
 import kotlin.math.abs
+import kotlin.math.exp
 import kotlin.math.pow
 import kotlin.math.sqrt
 import kotlin.math.tan
@@ -30,7 +31,8 @@ class StateVariableFilter(
     private class FilterTargets(
         val g: Float,
         val k: Float,
-        val a: Float
+        val a: Float,
+        val smoothCoef: Float
     )
 
     // Published atomically from UI/main threads and consumed lock-free by the audio thread.
@@ -68,10 +70,13 @@ class StateVariableFilter(
             FilterType.PEAKING -> 1f / (qVal * amp)
             FilterType.LOW_SHELF, FilterType.HIGH_SHELF -> 1f / qVal
         }
+        // Sample-rate normalized ~6 ms coefficient slew for consistent zipper-free transitions (44.1-192 kHz).
+        val smoothCoef = (1f - exp(-1f / (safeRate.toFloat() * 0.006f))).coerceIn(0.0005f, 0.05f)
         return FilterTargets(
             g = gScaled,
             k = kScaled,
-            a = amp
+            a = amp,
+            smoothCoef = smoothCoef
         )
     }
 
@@ -113,7 +118,7 @@ class StateVariableFilter(
 
         // Only calculate heavy math (like divisions) if parameters are changing
         if (isTransitioning) {
-            val smooth = 0.003f
+            val smooth = latest.smoothCoef
             g += (latest.g - g) * smooth
             k += (latest.k - k) * smooth
             a += (latest.a - a) * smooth

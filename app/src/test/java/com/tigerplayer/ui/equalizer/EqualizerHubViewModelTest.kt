@@ -164,9 +164,9 @@ class EqualizerHubViewModelTest {
 
         val state = viewModel.uiState.value
         assertEquals(EqualizerPresets.BASS_BOOST, state.activePresetName)
-        assertEquals(6.0f, state.bands[0].gainDb, 0.01f)
-        assertEquals(5.0f, state.bands[1].gainDb, 0.01f)
-        assertEquals(3.5f, state.bands[2].gainDb, 0.01f)
+        assertEquals(3.0f, state.bands[0].gainDb, 0.01f)
+        assertEquals(2.5f, state.bands[1].gainDb, 0.01f)
+        assertEquals(1.5f, state.bands[2].gainDb, 0.01f)
 
         viewModel.resetToFlat()
         testDispatcher.scheduler.advanceUntilIdle()
@@ -328,5 +328,40 @@ class EqualizerHubViewModelTest {
         assertEquals(CrossfeedPreset.OFF, viewModel.uiState.value.crossfeedPreset)
         coVerify(exactly = 1) { settingsDataStore.setRouteToSystemDecoderDsp(false) }
         coVerify { settingsDataStore.setCrossfeedPreset(CrossfeedPreset.OFF) }
+    }
+
+    @Test
+    fun `setPreamp forwards trim offset to DSP and resets to zero when master EQ disabled`() = runTest(testDispatcher) {
+        viewModel.setPreamp(-3.5f)
+        testDispatcher.scheduler.advanceUntilIdle()
+
+        assertEquals(-3.5f, viewModel.uiState.value.preampDb, 0.01f)
+        verify { adaptiveDspEngine.setUserPreampDb(-3.5f) }
+
+        viewModel.toggleMasterEq(false)
+        testDispatcher.scheduler.advanceUntilIdle()
+        verify { adaptiveDspEngine.setUserPreampDb(0f) }
+    }
+
+    @Test
+    fun `all 10-band and 5-band presets keep composite peak bounded and shelves use Butterworth Q`() {
+        assertEquals(0.707f, ISO_10_BANDS.first().qFactor, 0.001f)
+        assertEquals(0.707f, ISO_10_BANDS.last().qFactor, 0.001f)
+
+        EqualizerPresets.TEN_BAND_GAINS.forEach { (name, gains) ->
+            val nodes = ISO_10_BANDS.mapIndexed { idx, band ->
+                band.copy(gainDb = gains[idx]).toAcousticNode()
+            }
+            val peakDb = com.tigerplayer.utils.BiquadDesigner.calculateCompositePeakGainDb(nodes, 48_000f)
+            assertTrue("10-band preset '$name' composite peak $peakDb dB exceeded 3.1 dB", peakDb <= 3.1f)
+        }
+
+        EqualizerPresets.FIVE_BAND_GAINS.forEach { (name, gains) ->
+            val nodes = COMPACT_5_BANDS.mapIndexed { idx, band ->
+                band.copy(gainDb = gains[idx]).toAcousticNode()
+            }
+            val peakDb = com.tigerplayer.utils.BiquadDesigner.calculateCompositePeakGainDb(nodes, 48_000f)
+            assertTrue("5-band preset '$name' composite peak $peakDb dB exceeded 3.1 dB", peakDb <= 3.1f)
+        }
     }
 }

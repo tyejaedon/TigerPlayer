@@ -86,6 +86,14 @@ class OffloadVolumePolicyTest {
         }
     }
 
+    @Test
+    fun `dsp mode with null preamp restores pre-fade volume without double-cutting AutoEq`() {
+        // When AdaptiveDspEngine handles EQ/AutoEq headroom inside DSP, AudioPlayerService passes
+        // profilePreampDb = null so transport gain is preserved rather than attenuated twice.
+        assertEquals(1.0f, OffloadVolumePolicy.targetVolume(false, null, 1.0f), EPSILON)
+        assertEquals(0.75f, OffloadVolumePolicy.targetVolume(false, null, 0.75f), EPSILON)
+    }
+
     private companion object {
         const val EPSILON = 0.0001f
     }

@@ -312,7 +312,7 @@ private fun CoverScreenEqualizerLayout(
                         Spacer(modifier = Modifier.width(3.dp))
                     }
                     Text(
-                        text = "PK: ${String.format(Locale.US, "%.1f", state.compositePeakDb)} dB",
+                        text = "PK: ${String.format(Locale.US, "%+.1f", state.compositePeakDb)} • HR: ${String.format(Locale.US, "%+.1f", state.effectiveAutoMakeupDb)} dB",
                         fontSize = 8.sp,
                         fontWeight = FontWeight.Bold,
                         color = if (state.isClippingImminent) TigerNeonOrange else Color.White.copy(alpha = 0.8f)
@@ -1101,7 +1101,7 @@ private fun MainAppStudioEqualizerLayout(
                         Spacer(modifier = Modifier.width(4.dp))
                     }
                     Text(
-                        text = "Composite Peak: ${String.format(Locale.US, "%+.1f", state.compositePeakDb)} dB",
+                        text = "Peak: ${String.format(Locale.US, "%+.1f", state.compositePeakDb)} dB • HR: ${String.format(Locale.US, "%+.1f", state.effectiveAutoMakeupDb)} dB",
                         fontSize = 10.sp,
                         fontWeight = FontWeight.Bold,
                         color = if (state.isClippingImminent) TigerNeonOrange else EmeraldNeon

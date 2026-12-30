@@ -726,9 +726,11 @@ class AudioPlayerService : MediaLibraryService() {
                 // Captured before ANY mutation - this is what the user was actually hearing.
                 val preFadeVolume = player.volume
 
+                // AdaptiveDspEngine owns EQ/AutoEq headroom inside the DSP chain; pass null so
+                // transport volume restores preFadeVolume without double-attenuating AutoEq.
                 val targetVolume = OffloadVolumePolicy.targetVolume(
                     bitPerfect = bitPerfect,
-                    profilePreampDb = currentProfile?.preamp,
+                    profilePreampDb = null,
                     preFadeVolume = preFadeVolume
                 )
 
@@ -919,9 +921,8 @@ class AudioPlayerService : MediaLibraryService() {
     private fun applyProfileToDsp(profile: PeqProfile) {
         if (isBitPerfectMode) return
 
-        // Shared with the offload transition so both agree on the resulting volume.
-        player.volume = OffloadVolumePolicy.preampVolume(profile.preamp)
-
+        // Keep ExoPlayer transport gain at unity/user level; AdaptiveDspEngine handles headroom once.
+        adaptiveDspEngine.setUserPreampDb(0f)
         adaptiveDspEngine.updateAcousticNodes(toAcousticNodes(profile))
     }
 

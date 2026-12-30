@@ -50,17 +50,26 @@ class AdaptiveDspEngine @Inject constructor(
 
     companion object {
         private const val TRUE_PEAK_THRESHOLD = 1.0f
+        private const val SOFT_KNEE_START = 0.90f // -0.91 dBFS knee for C1-continuous transient safety ceiling
         @Deprecated("Replaced with transparent true-peak ceiling at 1.0f (0.0 dBFS)", ReplaceWith("TRUE_PEAK_THRESHOLD"))
         private const val LIMITER_THRESHOLD = 1.0f
         private const val LIMITER_ATTACK_SEC = 0.0008f // ~0.8ms settling attack
-        private const val LIMITER_RELEASE_SEC = 0.050f // 50ms fast recovery release (no pumping)
+        private const val LIMITER_RELEASE_SEC = 0.150f // 150ms release prevents <60 Hz bass modulation distortion
         private const val REPLAY_GAIN_RAMP_SEC = 0.005f // 5ms slew-rate ramp for click-free ReplayGain transitions
+        private const val AUTO_MAKEUP_RAMP_SEC = 0.008f // 8ms slew-rate ramp matched to SVF coefficient smoothing
+        private const val USER_PREAMP_RAMP_SEC = 0.008f // 8ms slew-rate ramp for click-free preamp trim adjustments
     }
 
     @Volatile private var isActive = false
     @Volatile private var isConfigured = false
     private var inputEnded = false
     @Volatile private var autoMakeupGain = 1.0f
+    private val autoMakeupTargetBits = AtomicInteger(java.lang.Float.floatToRawIntBits(1.0f))
+    private var currentAutoMakeupGain = 1.0f
+    @Volatile private var effectiveAutoMakeupDb = 0.0f
+    @Volatile private var userPreampDb = 0.0f
+    private val userPreampTargetBits = AtomicInteger(java.lang.Float.floatToRawIntBits(1.0f))
+    private var currentUserPreampGain = 1.0f
     private val replayGainTargetBits = AtomicInteger(java.lang.Float.floatToRawIntBits(1.0f))
     private var currentReplayGain = 1.0f
     @Volatile private var replayGainMode = ReplayGainMode.SMART
@@ -94,6 +103,10 @@ class AdaptiveDspEngine @Inject constructor(
 
     @Volatile private var activeFilters: List<StateVariableFilter> = emptyList()
     @Volatile private var deviceCompensationFilters: List<StateVariableFilter> = emptyList()
+    @Volatile private var deviceCompensationNodes: List<AcousticNode> = emptyList()
+
+    private var ditherSeedL = 0x5A3C9E17
+    private var ditherSeedR = 0x3C6EF372
 
     private var isHeadphones = false
     private var agcEnvelope = 0f
@@ -244,6 +257,41 @@ class AdaptiveDspEngine @Inject constructor(
         return normalized * 2f - 1f
     }
 
+    private fun nextDitherLsbL(): Float {
+        ditherSeedL = ditherSeedL * 1664525 + 1013904223
+        val r1 = ((ditherSeedL ushr 8) and 0x00FFFFFF) / 16777215f
+        ditherSeedL = ditherSeedL * 1664525 + 1013904223
+        val r2 = ((ditherSeedL ushr 8) and 0x00FFFFFF) / 16777215f
+        return r1 - r2
+    }
+
+    private fun nextDitherLsbR(): Float {
+        ditherSeedR = ditherSeedR * 1664525 + 1013904223
+        val r1 = ((ditherSeedR ushr 8) and 0x00FFFFFF) / 16777215f
+        ditherSeedR = ditherSeedR * 1664525 + 1013904223
+        val r2 = ((ditherSeedR ushr 8) and 0x00FFFFFF) / 16777215f
+        return r1 - r2
+    }
+
+    /**
+     * C1-continuous soft-knee safety ceiling mapping [0.90, +inf) asymptotically into [0.90, 1.0).
+     * Strictly linear (zero harmonic coloration) for |x| <= 0.90 (-0.91 dBFS).
+     */
+    private fun softLimitSample(x: Float): Float {
+        val ax = abs(x)
+        if (ax <= SOFT_KNEE_START) return x
+        val kneeWidth = 1.0f - SOFT_KNEE_START
+        val excess = (ax - SOFT_KNEE_START) / kneeWidth
+        val shaped = SOFT_KNEE_START + kneeWidth * tanh(excess)
+        return if (x >= 0f) shaped else -shaped
+    }
+
+    private fun getTargetAutoMakeupGain(): Float =
+        java.lang.Float.intBitsToFloat(autoMakeupTargetBits.get())
+
+    private fun getTargetUserPreampGain(): Float =
+        java.lang.Float.intBitsToFloat(userPreampTargetBits.get())
+
     /**
      * Smooth, continuous cubic soft saturator with continuous first derivative:
      * f(x) = x - x^3 / 6.75 for |x| <= 1.5, smoothly saturated to sgn(x) * 1.0.
@@ -348,15 +396,6 @@ class AdaptiveDspEngine @Inject constructor(
         _isBuiltInSpeakerOutputFlow.value = isBuiltInSpeakerOutput
 
         val hasWiredOrUsbRoute = activeDevices.any { isWiredOrUsbHeadphoneDevice(it.type) }
-        val isBluetoothRoute = activeDevices.any { isBluetoothAudioDevice(it.type) }
-
-        // AUDIOPHILE COMPATIBILITY: Detect Samsung-specific outputs (Galaxy Buds)
-        // to avoid phase-cancellation conflicts with Samsung's native 360 Audio.
-        val isSamsungOutput = activeDevices.any {
-            it.productName?.contains("Buds", ignoreCase = true) == true ||
-                it.productName?.contains("Samsung", ignoreCase = true) == true
-        }
-
         val isBluetoothHeadphoneRoute = activeDevices.any { isBluetoothHeadphoneDevice(it.type) }
 
         isHeadphones = hasWiredOrUsbRoute || isBluetoothHeadphoneRoute
@@ -364,18 +403,23 @@ class AdaptiveDspEngine @Inject constructor(
         val sampleRate = getSampleRate()
         updateLimiterCoefficients(sampleRate)
 
-        val newDeviceFilters = mutableListOf<StateVariableFilter>()
-        if (isBuiltInSpeakerOutput) {
-            newDeviceFilters.add(StateVariableFilter(FilterType.LOW_SHELF, sampleRate, 150f, -6f, 0.707f))
-            newDeviceFilters.add(StateVariableFilter(FilterType.PEAKING, sampleRate, 2500f, 3f, 1.0f))
-        } else if (isBluetoothRoute && !hasWiredOrUsbRoute) {
-            // If it's a Samsung device, we use a lighter touch to coordinate with their native tuning.
-            val shelfGain = if (isSamsungOutput) 1.2f else 2.5f
-            newDeviceFilters.add(StateVariableFilter(FilterType.HIGH_SHELF, sampleRate, 12000f, shelfGain, 0.707f))
+        // Built-in speaker uses a softened, fatigue-free clarity lift accounted in auto-headroom.
+        // Bluetooth stays neutral (no hidden +2.5 dB 12 kHz boost accentuating A2DP hiss/sibilance).
+        val newDeviceNodes = if (isBuiltInSpeakerOutput) {
+            listOf(
+                AcousticNode("dev_spk_low", "Speaker Low Cut", FilterType.LOW_SHELF, 150f, -6f, 0.707f),
+                AcousticNode("dev_spk_mid", "Speaker Clarity", FilterType.PEAKING, 2800f, 1.5f, 0.707f)
+            )
+        } else {
+            emptyList()
         }
 
-        deviceCompensationFilters = newDeviceFilters
+        deviceCompensationNodes = newDeviceNodes
+        deviceCompensationFilters = newDeviceNodes.map { node ->
+            StateVariableFilter(node.filterType, sampleRate, node.frequency, node.gainDb, node.qFactor)
+        }
         outputRouteLabel = resolveOutputRouteLabel(activeDevices, isBuiltInSpeakerOutput)
+        recomputeAutoMakeupGain()
         publishSignalPathState()
     }
 
@@ -553,7 +597,9 @@ class AdaptiveDspEngine @Inject constructor(
         val prismBypassed = prismMode == PrismMode.BYPASS
         val replayGainBypassed = abs(getTargetReplayGain() - 1.0f) <= 0.0001f &&
             abs(currentReplayGain - 1.0f) <= 0.0001f
-        return eqFlat && envBypassed && crossfeedBypassed && prismBypassed && replayGainBypassed
+        val preampBypassed = abs(userPreampDb) <= 0.001f &&
+            abs(currentUserPreampGain - 1.0f) <= 0.0001f
+        return eqFlat && envBypassed && crossfeedBypassed && prismBypassed && replayGainBypassed && preampBypassed
     }
 
     private fun bitDepthForEncoding(encoding: Int): Int = when (encoding) {
@@ -607,24 +653,79 @@ class AdaptiveDspEngine @Inject constructor(
             outputEncodingLabel = outLabel,
             outputRouteLabel = outputRouteLabel,
             isDirectOutput = isDirectOutputActive,
-            isOffloadActive = isOffloadActive
+            isOffloadActive = isOffloadActive,
+            autoHeadroomDb = if (bypass) 0f else effectiveAutoMakeupDb,
+            deviceCompensationActive = !bypass && deviceCompensationNodes.isNotEmpty()
         )
     }
 
     /** Returns the current auto-makeup headroom gain multiplier [0.0, 1.0]. */
     fun getAutoMakeupGain(): Float = autoMakeupGain
 
+    /** Returns the effective auto-makeup headroom attenuation in dB (<= 0f) after ReplayGain pooling. */
+    fun getEffectiveAutoMakeupDb(): Float = effectiveAutoMakeupDb
+
     /** Returns the maximum composite peak boost in dB calculated across active EQ bands. */
     fun getCompositePeakDb(): Float = compositePeakDb
 
+    /** Returns the current user EQ preamp trim offset in dB. */
+    fun getUserPreampDb(): Float = userPreampDb
+
     /**
-     * Updates active parametric Equalizer bands and recalculates auto-makeup gain attenuation.
+     * Sets the user EQ preamp trim offset in dB (clamped to [-15.0, +6.0] dB).
+     * Applied lock-free on the audio thread with an 8 ms slew-rate ramp on top of pooled auto-headroom.
+     */
+    fun setUserPreampDb(preampDb: Float) {
+        val safeDb = if (preampDb.isFinite()) preampDb.coerceIn(-15f, 6f) else 0f
+        userPreampDb = safeDb
+        val linear = if (abs(safeDb) <= 0.001f) 1.0f else 10f.pow(safeDb / 20f)
+        userPreampTargetBits.set(java.lang.Float.floatToRawIntBits(linear))
+        recomputeAutoMakeupGain()
+        publishSignalPathState()
+    }
+
+    /**
+     * Pools negative ReplayGain attenuation into the EQ + device-compensation peak headroom budget
+     * so tracks already attenuated by ReplayGain are not double-cut when positive EQ boosts are applied.
+     */
+    private fun recomputeAutoMakeupGain() {
+        val sampleRate = getSampleRate().toFloat()
+        val eqPeakDb = BiquadDesigner.calculateCompositePeakGainDb(pendingNodes, sampleRate)
+        compositePeakDb = eqPeakDb
+
+        val localDeviceNodes = deviceCompensationNodes
+        val combinedPeakDb = if (localDeviceNodes.isEmpty()) {
+            eqPeakDb
+        } else {
+            BiquadDesigner.calculateCompositePeakGainDb(pendingNodes + localDeviceNodes, sampleRate)
+        }
+
+        val targetRg = getTargetReplayGain()
+        val rgHeadroomDb = if (targetRg > 0f && targetRg < 1.0f) {
+            20f * log10(targetRg)
+        } else {
+            0f
+        }
+
+        val pooledCutDb = max(0f, combinedPeakDb + rgHeadroomDb)
+        effectiveAutoMakeupDb = -pooledCutDb
+        val makeupLinear = if (pooledCutDb > 0.001f) {
+            10f.pow(-pooledCutDb / 20f)
+        } else {
+            1.0f
+        }
+        autoMakeupGain = makeupLinear
+        autoMakeupTargetBits.set(java.lang.Float.floatToRawIntBits(makeupLinear))
+        hasPositiveEqBoost = combinedPeakDb > 0.001f || userPreampDb > 0.001f
+    }
+
+    /**
+     * Updates active parametric Equalizer bands and recalculates pooled auto-makeup gain attenuation.
      *
      * Calculates the true maximum positive peak of the composite filter response curve across
      * the audible spectrum (20 Hz - 20 kHz) using [BiquadDesigner.calculateCompositePeakGainDb]
-     * rather than naively summing band gains algebraically. This prevents drastic loudness drops
-     * on non-overlapping bands (Fletcher-Munson illusion) while accurately accounting for compounding
-     * on overlapping bands.
+     * rather than naively summing band gains algebraically. Negative ReplayGain headroom is pooled
+     * in so tracks are not double-attenuated.
      *
      * @param nodes List of [AcousticNode] defining filter type, frequency, gain, and Q factor per band.
      */
@@ -633,15 +734,7 @@ class AdaptiveDspEngine @Inject constructor(
         activeEqBandCount = nodes.count { abs(it.gainDb) > 0.001f }
         val sampleRate = getSampleRate()
 
-        // Calculate true peak composite gain across spectrum rather than linear algebraic sum
-        val peakDb = BiquadDesigner.calculateCompositePeakGainDb(nodes, sampleRate.toFloat())
-        compositePeakDb = peakDb
-        hasPositiveEqBoost = peakDb > 0.001f
-        autoMakeupGain = if (peakDb > 0.001f) {
-            10f.pow(-peakDb / 20f)
-        } else {
-            1.0f
-        }
+        recomputeAutoMakeupGain()
 
         // Thread-safe filter recreation or parameter dispatch
         if (activeFilters.size == nodes.size) {
@@ -650,7 +743,11 @@ class AdaptiveDspEngine @Inject constructor(
             }
         } else {
             activeFilters = nodes.map { node ->
-                StateVariableFilter(node.filterType, sampleRate, node.frequency, node.gainDb, node.qFactor)
+                // Start newly inserted filters at 0 dB and slew to target so enabling EQ or
+                // changing band counts never produces an audible single-sample step click.
+                StateVariableFilter(node.filterType, sampleRate, node.frequency, 0f, node.qFactor).apply {
+                    updateParameters(node.frequency, node.gainDb, node.qFactor, sampleRate)
+                }
             }
         }
         publishSignalPathState()
@@ -780,6 +877,7 @@ class AdaptiveDspEngine @Inject constructor(
             isBitPerfect = isBitPerfect
         )
         replayGainTargetBits.set(java.lang.Float.floatToRawIntBits(linearGain))
+        recomputeAutoMakeupGain()
         publishSignalPathState()
     }
 
@@ -898,6 +996,8 @@ class AdaptiveDspEngine @Inject constructor(
 
         if (isInitialConfigure) {
             currentReplayGain = getTargetReplayGain()
+            currentAutoMakeupGain = getTargetAutoMakeupGain()
+            currentUserPreampGain = getTargetUserPreampGain()
         }
 
         publishSignalPathState()
@@ -990,9 +1090,13 @@ class AdaptiveDspEngine @Inject constructor(
         val prismMixSmoothing = (36f / sampleRate).coerceIn(0.0008f, 0.05f)
         val targetReplayGain = getTargetReplayGain()
         val maxReplayGainStep = 1f / (sampleRate * REPLAY_GAIN_RAMP_SEC).coerceAtLeast(1f)
-        val localAutoMakeupGain = autoMakeupGain
+        val targetAutoMakeupGain = getTargetAutoMakeupGain()
+        val maxAutoMakeupStep = 1f / (sampleRate * AUTO_MAKEUP_RAMP_SEC).coerceAtLeast(1f)
+        val targetUserPreampGain = getTargetUserPreampGain()
+        val maxUserPreampStep = 1f / (sampleRate * USER_PREAMP_RAMP_SEC).coerceAtLeast(1f)
         val localLosslessStream = isLosslessStream
         val baseOverImminent = hasPositiveEqBoost ||
+            targetUserPreampGain > 1.001f ||
             localEnvironmentMode == AcousticEnvironmentMode.CONCERT_HALL ||
             localCrossfeedActive ||
             (localPrismMode == PrismMode.ISOLATION && (localPrismTargetMix.vocals > 1.0f || localPrismTargetMix.beats > 1.0f || localPrismTargetMix.instruments > 1.0f))
@@ -1044,30 +1148,40 @@ class AdaptiveDspEngine @Inject constructor(
             }
 
             if (!bypassNow) {
-                // 2. APPLY FILTERS (SVF)
-                for (i in localDeviceFilters.indices) {
-                    sampleL = localDeviceFilters[i].process(sampleL, 0)
-                    if (channels == 2) sampleR = localDeviceFilters[i].process(sampleR, 1)
-                }
-
-                // FIX: Apply auto-makeup gain and ramped ReplayGain preamp before active EQ to prevent clicks & SVF clipping
+                // 2. APPLY SLEWED GAIN STAGING (Pooled auto-headroom, user preamp trim, ReplayGain)
+                // before linear SVF banks to prevent zipper clicks and intermediate filter overs.
                 val replayGainDiff = targetReplayGain - currentReplayGain
                 if (abs(replayGainDiff) <= maxReplayGainStep) {
                     currentReplayGain = targetReplayGain
                 } else {
                     currentReplayGain += if (replayGainDiff > 0f) maxReplayGainStep else -maxReplayGainStep
                 }
-                val totalInputGain = localAutoMakeupGain * currentReplayGain
-                var eqSampleL = sampleL * totalInputGain
-                var eqSampleR = sampleR * totalInputGain
-
-                for (i in localActiveFilters.indices) {
-                    eqSampleL = localActiveFilters[i].process(eqSampleL, 0)
-                    if (channels == 2) eqSampleR = localActiveFilters[i].process(eqSampleR, 1)
+                val autoMakeupDiff = targetAutoMakeupGain - currentAutoMakeupGain
+                if (abs(autoMakeupDiff) <= maxAutoMakeupStep) {
+                    currentAutoMakeupGain = targetAutoMakeupGain
+                } else {
+                    currentAutoMakeupGain += if (autoMakeupDiff > 0f) maxAutoMakeupStep else -maxAutoMakeupStep
+                }
+                val userPreampDiff = targetUserPreampGain - currentUserPreampGain
+                if (abs(userPreampDiff) <= maxUserPreampStep) {
+                    currentUserPreampGain = targetUserPreampGain
+                } else {
+                    currentUserPreampGain += if (userPreampDiff > 0f) maxUserPreampStep else -maxUserPreampStep
                 }
 
-                sampleL = eqSampleL
-                sampleR = eqSampleR
+                val totalInputGain = currentAutoMakeupGain * currentUserPreampGain * currentReplayGain
+                sampleL *= totalInputGain
+                sampleR *= totalInputGain
+
+                for (i in localDeviceFilters.indices) {
+                    sampleL = localDeviceFilters[i].process(sampleL, 0)
+                    if (channels == 2) sampleR = localDeviceFilters[i].process(sampleR, 1)
+                }
+
+                for (i in localActiveFilters.indices) {
+                    sampleL = localActiveFilters[i].process(sampleL, 0)
+                    if (channels == 2) sampleR = localActiveFilters[i].process(sampleR, 1)
+                }
 
                 // 3. ACOUSTIC ENVIRONMENTS
                 when (localEnvironmentMode) {
@@ -1114,8 +1228,11 @@ class AdaptiveDspEngine @Inject constructor(
                     sampleR = prismIsolator.outR
                 }
 
-                // 5. ZERO-LATENCY TRUE-PEAK LIMITER & AGC (preserves sample-accurate gapless alignment)
-                val isOverImminent = baseOverImminent || currentReplayGain > 1.001f || targetReplayGain > 1.001f
+                // 5. ZERO-LATENCY TRUE-PEAK & SOFT-KNEE SAFETY LIMITER (preserves sample-accurate gapless alignment)
+                val isOverImminent = baseOverImminent ||
+                    currentReplayGain > 1.001f ||
+                    targetReplayGain > 1.001f ||
+                    currentUserPreampGain > 1.001f
                 val shouldBypassLimiter = (localLosslessStream && !isOverImminent) || localBitPerfect
 
                 val reduction = if (shouldBypassLimiter) {
@@ -1131,8 +1248,15 @@ class AdaptiveDspEngine @Inject constructor(
                     if (effectivePeak > TRUE_PEAK_THRESHOLD) TRUE_PEAK_THRESHOLD / effectivePeak else 1.0f
                 }
 
-                sampleL = (sampleL * reduction).coerceIn(-1.0f, 1.0f)
-                sampleR = (sampleR * reduction).coerceIn(-1.0f, 1.0f)
+                sampleL *= reduction
+                sampleR *= reduction
+                if (!shouldBypassLimiter && isOverImminent) {
+                    // Round residual phase-shift/transient overs smoothly instead of hard-clipping.
+                    sampleL = softLimitSample(sampleL)
+                    sampleR = softLimitSample(sampleR)
+                }
+                sampleL = sampleL.coerceIn(-1.0f, 1.0f)
+                sampleR = sampleR.coerceIn(-1.0f, 1.0f)
 
                 // 6. REAL-TIME ANALYSIS (Gated by screen / visualizer visibility to save CPU and battery)
                 if (isSpectralAnalysisActive) {
@@ -1228,10 +1352,20 @@ class AdaptiveDspEngine @Inject constructor(
                 }
             }
 
-            // 7. OUTPUT STAGE: convert float domain back to PCM_16BIT for sink compatibility.
-            outBuffer.putShort((sampleL.coerceIn(-1f, 1f) * 32767f).roundToInt().toShort())
+            // 7. OUTPUT STAGE: convert float domain back to PCM_16BIT with silence-gated TPDF dither.
+            val pcmL = if (!bypassNow && abs(sampleL) > 1e-7f) {
+                (sampleL.coerceIn(-1f, 1f) * 32767f + nextDitherLsbL()).roundToInt().coerceIn(-32768, 32767)
+            } else {
+                (sampleL.coerceIn(-1f, 1f) * 32767f).roundToInt()
+            }
+            outBuffer.putShort(pcmL.toShort())
             if (channels == 2) {
-                outBuffer.putShort((sampleR.coerceIn(-1f, 1f) * 32767f).roundToInt().toShort())
+                val pcmR = if (!bypassNow && abs(sampleR) > 1e-7f) {
+                    (sampleR.coerceIn(-1f, 1f) * 32767f + nextDitherLsbR()).roundToInt().coerceIn(-32768, 32767)
+                } else {
+                    (sampleR.coerceIn(-1f, 1f) * 32767f).roundToInt()
+                }
+                outBuffer.putShort(pcmR.toShort())
             }
         }
 
@@ -1281,6 +1415,8 @@ class AdaptiveDspEngine @Inject constructor(
         deviceCompensationFilters.forEach { it.reset() }
         agcEnvelope = 0f // FIXED: Clear AGC volume reduction upon seeking/re-buffering
         currentReplayGain = getTargetReplayGain()
+        currentAutoMakeupGain = getTargetAutoMakeupGain()
+        currentUserPreampGain = getTargetUserPreampGain()
         vinylNoiseSeedL = 0x13579BDF
         vinylNoiseSeedR = 0x2468ACE0
         vinylNoiseLpL = 0f

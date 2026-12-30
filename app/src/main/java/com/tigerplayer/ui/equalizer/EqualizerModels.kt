@@ -101,9 +101,9 @@ data class SpatialNode(
 
         val radial = (abs(clampedX) + abs(clampedY)) * 0.5f
         val q = when (type) {
-            FilterType.LOW_SHELF, FilterType.HIGH_SHELF -> 0.65f + radial * 0.9f
-            FilterType.PEAKING -> 0.9f + (1f - abs(clampedY)) * 3.1f
-        }.coerceIn(0.5f, 4.6f)
+            FilterType.LOW_SHELF, FilterType.HIGH_SHELF -> 0.65f + radial * 0.25f
+            FilterType.PEAKING -> 0.9f + (1f - abs(clampedY)) * 1.3f
+        }.coerceIn(0.5f, 2.5f)
 
         return AcousticNode(id, label, type, frequency, gain, q)
     }
@@ -113,17 +113,18 @@ data class SpatialNode(
  * Default 4-node Aural Nexus spatial configuration.
  */
 val DEFAULT_SPATIAL_NODES = listOf(
-    SpatialNode("sub", "Sub", FilterType.LOW_SHELF, 60f, Offset(-0.75f, -0.20f), Color(0xFFFF007F)),
+    SpatialNode("sub", "Sub", FilterType.LOW_SHELF, 60f, Offset(-0.75f, -0.15f), Color(0xFFFF007F)),
     SpatialNode("warmth", "Body", FilterType.PEAKING, 220f, Offset(-0.30f, 0.05f), Color(0xFFFFD500)),
-    SpatialNode("presence", "Presence", FilterType.PEAKING, 3600f, Offset(0.28f, -0.30f), Color(0xFF39FF14)),
-    SpatialNode("air", "Air", FilterType.HIGH_SHELF, 12_000f, Offset(0.72f, -0.16f), Color(0xFF00E5FF))
+    SpatialNode("presence", "Presence", FilterType.PEAKING, 3600f, Offset(0.28f, -0.13f), Color(0xFF39FF14)),
+    SpatialNode("air", "Air", FilterType.HIGH_SHELF, 12_000f, Offset(0.72f, -0.12f), Color(0xFF00E5FF))
 )
 
 /**
  * Industry-standard 10-band ISO octave center frequencies.
+ * Shelves use Butterworth Q = 0.707 to avoid resonant sub-bass / ultrasonic overshoot.
  */
 val ISO_10_BANDS = listOf(
-    ParametricBand("b1", "31 Hz", 31f, 0f, 1.0f, FilterType.LOW_SHELF, color = Color(0xFFFF007F)),
+    ParametricBand("b1", "31 Hz", 31f, 0f, 0.707f, FilterType.LOW_SHELF, color = Color(0xFFFF007F)),
     ParametricBand("b2", "63 Hz", 63f, 0f, 1.41f, FilterType.PEAKING, color = Color(0xFFFF3366)),
     ParametricBand("b3", "125 Hz", 125f, 0f, 1.41f, FilterType.PEAKING, color = Color(0xFFFF6633)),
     ParametricBand("b4", "250 Hz", 250f, 0f, 1.41f, FilterType.PEAKING, color = Color(0xFFFF9900)),
@@ -132,7 +133,7 @@ val ISO_10_BANDS = listOf(
     ParametricBand("b7", "2 kHz", 2000f, 0f, 1.41f, FilterType.PEAKING, color = Color(0xFF39FF14)),
     ParametricBand("b8", "4 kHz", 4000f, 0f, 1.41f, FilterType.PEAKING, color = Color(0xFF00FFCC)),
     ParametricBand("b9", "8 kHz", 8000f, 0f, 1.41f, FilterType.PEAKING, color = Color(0xFF00E5FF)),
-    ParametricBand("b10", "16 kHz", 16000f, 0f, 1.0f, FilterType.HIGH_SHELF, color = Color(0xFF8B5CF6))
+    ParametricBand("b10", "16 kHz", 16000f, 0f, 0.707f, FilterType.HIGH_SHELF, color = Color(0xFF8B5CF6))
 )
 
 /**
@@ -187,46 +188,47 @@ object EqualizerPresets {
     )
 
     /**
-     * Map of 10-band target gain curves for standard industry presets.
+     * Map of 10-band target gain curves voiced around modest peaks (<= 3 dB) to prevent
+     * midrange loudness drops under auto-headroom and reduce long-session listening fatigue.
      */
     val TEN_BAND_GAINS = mapOf(
         FLAT to listOf(0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f),
-        BASS_BOOST to listOf(6f, 5f, 3.5f, 1.5f, 0f, 0f, 0f, 0f, 0f, 0f),
+        BASS_BOOST to listOf(3f, 2.5f, 1.5f, 0.5f, 0f, 0f, 0f, 0f, 0f, 0f),
         BASS_REDUCER to listOf(-5f, -4f, -2.5f, -1f, 0f, 0f, 0f, 0f, 0f, 0f),
-        VOCAL_BOOSTER to listOf(-1.5f, -1f, 0f, 1f, 2.5f, 3.5f, 3.5f, 2f, 1f, 0f),
-        TREBLE_BOOST to listOf(0f, 0f, 0f, 0f, 0.5f, 1.5f, 3f, 4.5f, 6f, 6.5f),
+        VOCAL_BOOSTER to listOf(-1.5f, -1f, -0.5f, 0f, 1f, 1.5f, 1.5f, 0.5f, -0.5f, -1f),
+        TREBLE_BOOST to listOf(0f, 0f, 0f, 0f, 0f, 0.5f, 1f, 2f, 2.5f, 3f),
         TREBLE_REDUCER to listOf(0f, 0f, 0f, 0f, -0.5f, -1.5f, -3f, -4.5f, -6f, -6.5f),
-        ROCK to listOf(4.5f, 3.5f, 1.5f, -0.5f, -1.5f, 0f, 1.5f, 3f, 4f, 4.5f),
-        POP to listOf(1.5f, 2f, 3f, 1.5f, 0f, -1f, 1f, 2f, 3f, 3.5f),
-        ELECTRONIC to listOf(5.5f, 4.5f, 2f, 0f, -1.5f, 1f, 2f, 3f, 4.5f, 5f),
-        JAZZ to listOf(3f, 2f, 0f, 1.5f, 1.5f, 1f, 1.5f, 2f, 2.5f, 3f),
-        CLASSICAL to listOf(4f, 3f, 2f, 1.5f, -1f, -1f, 0f, 2f, 3f, 3.5f),
-        ACOUSTIC to listOf(3.5f, 2.5f, 1.5f, 1f, 1f, 1.5f, 2f, 2.5f, 3f, 3.5f),
-        HIP_HOP to listOf(6f, 5f, 3f, 1f, -1f, 1f, 1.5f, 2.5f, 3.5f, 4f),
-        R_AND_B to listOf(4.5f, 3.5f, 2f, 0.5f, -0.5f, 1f, 1.5f, 2f, 3f, 3.5f),
-        NIGHT_DRIVE to listOf(5f, 4f, 2f, 0.5f, -1f, 0f, 1.5f, 2.5f, 3.5f, 4.5f),
+        ROCK to listOf(2.5f, 2f, 1f, -0.5f, -1f, 0f, 0.5f, 1.5f, 2f, 2.5f),
+        POP to listOf(1f, 1.5f, 2f, 0.5f, 0f, -0.5f, 0.5f, 1f, 1.5f, 2f),
+        ELECTRONIC to listOf(3f, 2.5f, 1f, 0f, -1f, 0.5f, 1f, 1.5f, 2f, 2.5f),
+        JAZZ to listOf(2f, 1.5f, 0f, 0.5f, 0.5f, 0.5f, 0.5f, 1f, 1.5f, 2f),
+        CLASSICAL to listOf(2.5f, 2f, 1f, 0.5f, -0.5f, -0.5f, 0f, 1f, 1.5f, 2f),
+        ACOUSTIC to listOf(2f, 1.5f, 0.5f, 0.5f, 0.5f, 0.5f, 1f, 1.5f, 1.5f, 2f),
+        HIP_HOP to listOf(3f, 2.5f, 1.5f, 0.5f, -0.5f, 0.5f, 0.5f, 1f, 1.5f, 2f),
+        R_AND_B to listOf(2.5f, 2f, 1f, 0f, -0.5f, 0.5f, 0.5f, 1f, 1.5f, 2f),
+        NIGHT_DRIVE to listOf(3f, 2.5f, 1f, 0f, -1f, 0f, 0.5f, 1f, 1.5f, 2f),
         TRANSPARENCY to listOf(-2.5f, -2.5f, -2.0f, -2.0f, 0f, 0.5f, 1.5f, 1.5f, -1.5f, -2.0f)
     )
 
     /**
-     * Map of 5-band target gain curves.
+     * Map of 5-band target gain curves aligned with the 10-band loudness-preserving voicing.
      */
     val FIVE_BAND_GAINS = mapOf(
         FLAT to listOf(0f, 0f, 0f, 0f, 0f),
-        BASS_BOOST to listOf(5.5f, 3f, 0f, 0f, 0f),
+        BASS_BOOST to listOf(3f, 1.5f, 0f, 0f, 0f),
         BASS_REDUCER to listOf(-5f, -2.5f, 0f, 0f, 0f),
-        VOCAL_BOOSTER to listOf(-1.5f, 0.5f, 2.5f, 3.5f, 0.5f),
-        TREBLE_BOOST to listOf(0f, 0f, 1f, 3.5f, 6f),
+        VOCAL_BOOSTER to listOf(-1.5f, 0f, 1.5f, 1.5f, -0.5f),
+        TREBLE_BOOST to listOf(0f, 0f, 0.5f, 1.5f, 3f),
         TREBLE_REDUCER to listOf(0f, 0f, -1f, -3.5f, -6f),
-        ROCK to listOf(4f, 1.5f, -1f, 2f, 4f),
-        POP to listOf(2f, 2.5f, -0.5f, 1.5f, 3.5f),
-        ELECTRONIC to listOf(5f, 2f, -1f, 2.5f, 4.5f),
-        JAZZ to listOf(2.5f, 0.5f, 1.5f, 1.5f, 2.5f),
-        CLASSICAL to listOf(3.5f, 2f, -1f, 1.5f, 3.5f),
-        ACOUSTIC to listOf(3f, 1.5f, 1f, 2f, 3f),
-        HIP_HOP to listOf(5.5f, 2.5f, -0.5f, 2f, 3.5f),
-        R_AND_B to listOf(4f, 1.5f, 0f, 2f, 3.5f),
-        NIGHT_DRIVE to listOf(4.5f, 1.5f, -0.5f, 2f, 4f),
+        ROCK to listOf(2.5f, 1f, -1f, 1f, 2.5f),
+        POP to listOf(1f, 1.5f, -0.5f, 1f, 2f),
+        ELECTRONIC to listOf(3f, 1f, -1f, 1.5f, 2.5f),
+        JAZZ to listOf(2f, 0.5f, 0.5f, 1f, 1.5f),
+        CLASSICAL to listOf(2.5f, 1f, -0.5f, 1f, 2f),
+        ACOUSTIC to listOf(2f, 0.5f, 0.5f, 1f, 2f),
+        HIP_HOP to listOf(3f, 1.5f, -0.5f, 1f, 2f),
+        R_AND_B to listOf(2.5f, 1f, -0.5f, 1f, 2f),
+        NIGHT_DRIVE to listOf(3f, 1f, -0.5f, 1f, 2f),
         TRANSPARENCY to listOf(-2.5f, -2.0f, 0.5f, 1.5f, -2.0f)
     )
 }
@@ -242,6 +244,7 @@ data class EqualizerHubUiState(
     val preampDb: Float = 0f,
     val compositePeakDb: Float = 0f,
     val autoMakeupGain: Float = 1.0f,
+    val effectiveAutoMakeupDb: Float = 0f,
     val activePresetName: String = EqualizerPresets.FLAT,
     val autoEqModel: String? = null,
     val autoEqSource: String? = null,
@@ -265,5 +268,5 @@ data class EqualizerHubUiState(
     val statusMessage: String? = null
 ) {
     val isClippingImminent: Boolean
-        get() = (compositePeakDb + preampDb) > 0.05f
+        get() = (compositePeakDb + effectiveAutoMakeupDb + preampDb) > 0.05f
 }

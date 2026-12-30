@@ -3,8 +3,8 @@ package com.tigerplayer.engine
 import kotlin.math.abs
 import kotlin.math.exp
 import kotlin.math.max
-import kotlin.math.sign
 import kotlin.math.sqrt
+import kotlin.math.tanh
 
 /**
  * 💎 Prism 3-Stem Real-Time Isolator
@@ -62,19 +62,15 @@ internal class PrismIsolator {
     private fun sanitizeGain(value: Float): Float = value.coerceIn(0f, 1f)
 
     /**
-     * Soft polynomial saturator preventing hard digital clipping on large audio peaks.
-     *
-     * @param sample Raw audio sample.
-     * @return Saturated sample value.
+     * C1-continuous soft-knee limiter mapping [0.85, +inf) asymptotically into [0.85, 1.0).
+     * Strictly linear below 0.85 (-1.4 dBFS) to avoid constant cubic harmonic grit during playback.
      */
     private fun softSaturate(sample: Float): Float {
-        // FIX: Prevent foldback distortion for massive peaks without hard-clipping early
         val absSample = abs(sample)
-        return if (absSample <= 1.2f) {
-            sample - (sample * sample * sample) * 0.22f
-        } else {
-            sign(sample) * (1.2f - (1.2f * 1.2f * 1.2f) * 0.22f)
-        }
+        if (absSample <= 0.85f) return sample
+        val excess = (absSample - 0.85f) / 0.15f
+        val shaped = 0.85f + 0.15f * tanh(excess)
+        return if (sample >= 0f) shaped else -shaped
     }
 
     /**
@@ -166,10 +162,12 @@ internal class PrismIsolator {
 
         val squaredSum =
             safeVocals * safeVocals + safeBeats * safeBeats + safeInstruments * safeInstruments
+        // LR4 crossover stems are frequency-orthogonal, so dividing by sqrt(3) over-attenuates unity
+        // playback by -4.8 dB. Scale gently only when multiple full-scale stems are summed.
         val targetNormalization = if (squaredSum <= 1e-5f) {
             0f
         } else {
-            (1f / sqrt(squaredSum)).coerceIn(0.52f, 1.05f)
+            (1f / max(1f, sqrt(squaredSum * 0.45f))).coerceIn(0.82f, 1.0f)
         }
 
         val normCoef = if (targetNormalization < outputNormalization) {
