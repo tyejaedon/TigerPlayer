@@ -276,7 +276,7 @@ private fun CoverScreenEqualizerLayout(
             audioFrame = viewModel.audioReactiveFrame.collectAsStateWithLifecycle().value,
             isEqEnabled = state.isEqEnabled,
             isAutoEqActive = state.autoEqModel != null,
-            peakText = "PK: ${String.format(Locale.US, "%.1f", state.compositePeakDb)} dB",
+            peakText = "PK: ${String.format(Locale.US, "%+.1f", state.compositePeakDb)} • HR: ${String.format(Locale.US, "%+.1f", state.effectiveAutoMakeupDb)} dB",
             isClippingImminent = state.isClippingImminent,
             presetLabel = state.activePresetName,
             statusMessage = state.statusMessage,
@@ -925,7 +925,7 @@ private fun MainAppStudioEqualizerLayout(
             audioFrame = viewModel.audioReactiveFrame.collectAsStateWithLifecycle().value,
             isEqEnabled = state.isEqEnabled,
             isAutoEqActive = state.autoEqModel != null,
-            peakText = "Composite Peak: ${String.format(Locale.US, "%+.1f", state.compositePeakDb)} dB",
+            peakText = "Peak: ${String.format(Locale.US, "%+.1f", state.compositePeakDb)} dB • HR: ${String.format(Locale.US, "%+.1f", state.effectiveAutoMakeupDb)} dB",
             isClippingImminent = state.isClippingImminent,
             presetLabel = androidx.compose.ui.res.stringResource(
                 com.tigerplayer.R.string.eq_profile_label,

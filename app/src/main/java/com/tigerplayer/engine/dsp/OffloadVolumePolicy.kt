@@ -27,8 +27,10 @@ object OffloadVolumePolicy {
     /**
      * Linear gain for a PEQ preamp expressed in dB.
      *
-     * Preamp is clamped to `<= 0 dB`: a positive preamp would push the summed signal into clipping,
-     * and clipping protection is not implemented.
+     * Preamp is clamped to `<= 0 dB` for transport-level callers that cannot perform limiting.
+     * Note: when [AdaptiveDspEngine] is active, headroom and soft-knee clipping protection are
+     * handled inside the DSP pipeline, so [AudioPlayerService] should NOT apply this onto
+     * `player.volume` (doing so double-attenuates AutoEq profiles).
      */
     fun preampVolume(preampDb: Float): Float {
         if (!preampDb.isFinite()) return MIN_DSP_VOLUME
@@ -42,7 +44,8 @@ object OffloadVolumePolicy {
      * The volume the transition must end on.
      *
      * @param bitPerfect whether offload / bit-perfect routing is being enabled.
-     * @param profilePreampDb preamp of the active PEQ profile, or `null` when none is loaded.
+     * @param profilePreampDb preamp of the active PEQ profile, or `null` when none is loaded
+     *   (or when [AdaptiveDspEngine] owns DSP headroom).
      * @param preFadeVolume the volume captured **before** any mutation. It is the restore target for
      *   bit-perfect mode, where the in-app PEQ preamp is bypassed.
      */

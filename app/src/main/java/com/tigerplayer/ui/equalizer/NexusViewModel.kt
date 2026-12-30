@@ -74,10 +74,10 @@ class AuralNexusViewModel @OptIn(UnstableApi::class)
     val uiState: StateFlow<AuralNexusState> = _uiState.asStateFlow()
 
     private val neuralAdaptiveNodes = listOf(
-        SpatialNode("sub", "Sub", FilterType.LOW_SHELF, 60f, Offset(-0.75f, -0.20f), Color(0xFFFF007F)),
+        SpatialNode("sub", "Sub", FilterType.LOW_SHELF, 60f, Offset(-0.75f, -0.15f), Color(0xFFFF007F)),
         SpatialNode("warmth", "Body", FilterType.PEAKING, 220f, Offset(-0.30f, 0.05f), Color(0xFFFFD500)),
-        SpatialNode("presence", "Presence", FilterType.PEAKING, 3600f, Offset(0.28f, -0.30f), Color(0xFF39FF14)),
-        SpatialNode("air", "Air", FilterType.HIGH_SHELF, 12_000f, Offset(0.72f, -0.16f), Color(0xFF00E5FF))
+        SpatialNode("presence", "Presence", FilterType.PEAKING, 3600f, Offset(0.28f, -0.13f), Color(0xFF39FF14)),
+        SpatialNode("air", "Air", FilterType.HIGH_SHELF, 12_000f, Offset(0.72f, -0.12f), Color(0xFF00E5FF))
     )
 
     private var dspUpdateJob: Job? = null
@@ -127,8 +127,8 @@ class AuralNexusViewModel @OptIn(UnstableApi::class)
             }
             "Pure Vocal" -> nodes.map { n ->
                 when (n.id) {
-                    "presence" -> n.copy(spatialPos = Offset(0.2f, -0.7f))
-                    "sub" -> n.copy(spatialPos = Offset(-0.6f, 0.3f))
+                    "presence" -> n.copy(spatialPos = Offset(0.2f, -0.33f))
+                    "sub" -> n.copy(spatialPos = Offset(-0.6f, 0.25f))
                     else -> n
                 }
             }

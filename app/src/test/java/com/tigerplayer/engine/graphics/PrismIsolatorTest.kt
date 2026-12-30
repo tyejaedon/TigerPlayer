@@ -109,5 +109,27 @@ class PrismIsolatorTest {
 
         assertTrue("Instruments mode should keep a faint mono-compatible high-band presence", energy / frames > 0.004f)
     }
+
+    @Test
+    fun unity_all_stems_preserves_near_unity_gain_without_sqrt3_drop() {
+        val prism = PrismIsolator()
+        prism.configure(48_000)
+
+        val frames = 8_192
+        val warmup = 2_048
+        var inSumSq = 0.0
+        var outSumSq = 0.0
+        for (i in 0 until frames) {
+            val s = sin(2.0 * PI * 1_000.0 * i / 48_000.0).toFloat() * 0.5f
+            prism.process(s, s, channels = 2, vocalsGain = 1f, beatsGain = 1f, instrumentsGain = 1f)
+            if (i >= warmup) {
+                inSumSq += s.toDouble() * s.toDouble()
+                outSumSq += prism.outL.toDouble() * prism.outL.toDouble()
+            }
+        }
+        val gainRatio = kotlin.math.sqrt(outSumSq / inSumSq.coerceAtLeast(1e-18))
+        // Previously 1/sqrt(3) = 0.577 (-4.8 dB); tuned LR4 normalization keeps unity above 0.72 (-2.8 dB).
+        assertTrue("All-stem unity gain ratio should stay well above legacy 0.577 (actual=$gainRatio)", gainRatio > 0.72)
+    }
 }
 

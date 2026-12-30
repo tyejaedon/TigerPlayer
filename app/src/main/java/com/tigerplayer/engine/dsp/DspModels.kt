@@ -121,7 +121,9 @@ data class SignalPathState(
     val outputEncodingLabel: String = "",
     val outputRouteLabel: String = "",
     val isDirectOutput: Boolean = false,
-    val isOffloadActive: Boolean = false
+    val isOffloadActive: Boolean = false,
+    val autoHeadroomDb: Float = 0f,
+    val deviceCompensationActive: Boolean = false
 ) {
     /** Human-readable description of the active DSP processing mode. */
     fun dspDescription(): String = when (dspMode) {

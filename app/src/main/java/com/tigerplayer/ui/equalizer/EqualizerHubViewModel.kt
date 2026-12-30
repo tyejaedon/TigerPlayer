@@ -282,8 +282,8 @@ class EqualizerHubViewModel(
             }
             "Pure Vocal" -> nodes.map { n ->
                 when (n.id) {
-                    "presence" -> n.copy(spatialPos = Offset(0.2f, -0.7f))
-                    "sub" -> n.copy(spatialPos = Offset(-0.6f, 0.3f))
+                    "presence" -> n.copy(spatialPos = Offset(0.2f, -0.33f))
+                    "sub" -> n.copy(spatialPos = Offset(-0.6f, 0.25f))
                     else -> n
                 }
             }
@@ -772,7 +772,17 @@ class EqualizerHubViewModel(
             } else {
                 emptyList()
             }
+            val effectivePreampDb = if (state.isEqEnabled) state.preampDb else 0f
+            adaptiveDspEngine.setUserPreampDb(effectivePreampDb)
             adaptiveDspEngine.updateAcousticNodes(acousticNodes)
+            val actualAutoMakeupDb = adaptiveDspEngine.getEffectiveAutoMakeupDb()
+            val actualAutoMakeupLinear = adaptiveDspEngine.getAutoMakeupGain()
+            _uiState.update {
+                it.copy(
+                    effectiveAutoMakeupDb = actualAutoMakeupDb,
+                    autoMakeupGain = actualAutoMakeupLinear
+                )
+            }
         }
     }
 
@@ -806,6 +816,7 @@ class EqualizerHubViewModel(
             } else {
                 1.0f
             }
+            val effectiveMakeupDb = if (peakDb > 0.001f) -peakDb else 0f
 
             // Design biquads for UI frequency curve
             val coeffs = activeNodes.map { node ->
@@ -843,6 +854,7 @@ class EqualizerHubViewModel(
                 it.copy(
                     compositePeakDb = peakDb,
                     autoMakeupGain = autoMakeup,
+                    effectiveAutoMakeupDb = effectiveMakeupDb,
                     frequencyCurvePoints = points
                 )
             }
