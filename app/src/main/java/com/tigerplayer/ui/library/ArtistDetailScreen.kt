@@ -2,7 +2,6 @@ package com.tigerplayer.ui.library
 
 import android.os.Build
 import android.widget.Toast
-import androidx.annotation.RequiresExtension
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -44,7 +43,6 @@ import com.tigerplayer.ui.theme.glassEffect
 import com.tigerplayer.ui.theme.aardBlue
 import com.tigerplayer.utils.ArtistUtils
 
-@RequiresExtension(extension = Build.VERSION_CODES.TIRAMISU, version = 15)
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun ArtistDetailsScreen(

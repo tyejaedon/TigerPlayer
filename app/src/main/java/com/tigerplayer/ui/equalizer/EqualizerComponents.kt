@@ -284,7 +284,7 @@ fun StudioFaderStrip(
                 IconButton(
                     onClick = { onGainChanged((band.gainDb + 0.5f).coerceIn(-15f, 15f)) },
                     modifier = Modifier
-                        .size(26.dp)
+                        .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
                         .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f), CircleShape)
                 ) {
                     Icon(Icons.Default.Add, contentDescription = "Boost", tint = MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(12.dp))
@@ -355,7 +355,7 @@ fun StudioFaderStrip(
                 IconButton(
                     onClick = { onGainChanged((band.gainDb - 0.5f).coerceIn(-15f, 15f)) },
                     modifier = Modifier
-                        .size(26.dp)
+                        .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
                         .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f), CircleShape)
                 ) {
                     Icon(Icons.Default.Remove, contentDescription = "Cut", tint = MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(12.dp))
@@ -431,9 +431,7 @@ fun AutoEqSelectorSheet(
                     }
                     IconButton(
                         onClick = onDismiss,
-                        modifier = Modifier
-                            .defaultMinSize(minWidth = 44.dp, minHeight = 44.dp)
-                            .size(44.dp)
+                        modifier = Modifier.defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
                     ) {
                         Icon(
                             Icons.Default.Close,
@@ -932,63 +930,6 @@ fun SignalChainArrow() {
         color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
         modifier = Modifier.padding(horizontal = 6.dp)
     )
-}
-
-@Composable
-fun EngineSourceToggle(
-    title: String,
-    isActive: Boolean,
-    onToggle: () -> Unit
-) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .glassEffect(RoundedCornerShape(8.dp))
-            .background(if (isActive) TigerCyberCyan.copy(alpha = 0.15f) else Color.Transparent)
-            .border(1.dp, if (isActive) TigerCyberCyan.copy(alpha = 0.5f) else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f), RoundedCornerShape(8.dp))
-            .clickable(onClick = onToggle)
-            .padding(horizontal = 12.dp, vertical = 10.dp),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Icon(
-                imageVector = Icons.Default.GraphicEq,
-                contentDescription = null,
-                tint = if (isActive) TigerCyberCyan else Color.Gray,
-                modifier = Modifier.size(16.dp)
-            )
-            Spacer(modifier = Modifier.width(8.dp))
-            Text(
-                text = title,
-                style = MaterialTheme.typography.labelSmall,
-                fontWeight = FontWeight.Bold,
-                color = if (isActive) TigerCyberCyan else MaterialTheme.colorScheme.onSurfaceVariant,
-                letterSpacing = 1.sp
-            )
-        }
-
-        if (isActive) {
-            Text(
-                text = "ACTIVE",
-                style = MaterialTheme.typography.labelSmall,
-                fontWeight = FontWeight.Black,
-                color = TigerCyberCyan,
-                fontSize = 10.sp,
-                modifier = Modifier
-                    .background(TigerCyberCyan.copy(alpha = 0.2f), RoundedCornerShape(4.dp))
-                    .padding(horizontal = 6.dp, vertical = 2.dp)
-            )
-        } else {
-            Text(
-                text = "ENABLE",
-                style = MaterialTheme.typography.labelSmall,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
-                fontSize = 10.sp
-            )
-        }
-    }
 }
 
 @Composable

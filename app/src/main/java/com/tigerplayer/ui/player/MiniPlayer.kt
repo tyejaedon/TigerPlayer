@@ -313,7 +313,7 @@ fun MiniPlayer(
                     ) {
                         IconButton(
                             onClick = { viewModel.toggleTrackLikeStatus(track) },
-                            modifier = Modifier.size(42.dp)
+                            modifier = Modifier.defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
                         ) {
                             Icon(
                                 imageVector = Icons.Rounded.Favorite,

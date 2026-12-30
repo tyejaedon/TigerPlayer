@@ -329,7 +329,8 @@ private fun SelectionActionPill(
     Box(
         modifier = Modifier
             .minimumInteractiveComponentSize()
-            .size(40.dp)
+            .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
+            .size(48.dp)
             .clip(CircleShape)
             .background(containerColor)
             .border(0.75.dp, Color.White.copy(alpha = 0.22f), CircleShape)

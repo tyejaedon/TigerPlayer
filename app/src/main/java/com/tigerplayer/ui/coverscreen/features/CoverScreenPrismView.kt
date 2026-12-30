@@ -41,7 +41,7 @@ fun CoverScreenPrismView(
             .fillMaxSize()
             .background(Color.Black)
             .clickable(onClick = onClose)
-            .testTag("CoverScreenPrismView")
+            .testTag(CoverScreenTestTags.PRISM_VIEW)
     ) {
         Box(
             modifier = Modifier
@@ -81,7 +81,12 @@ fun CoverScreenPrismView(
                         modifier = Modifier.scale(0.8f)
                     )
 
-                    IconButton(onClick = onClose, modifier = Modifier.size(36.dp)) {
+                    IconButton(
+                        onClick = onClose,
+                        modifier = Modifier
+                            .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
+                            .minimumInteractiveComponentSize()
+                    ) {
                         Icon(Icons.Filled.Close, contentDescription = "Close Prism", tint = Color.White)
                     }
                 }
@@ -151,7 +156,7 @@ fun CoverScreenPrismView(
                                     containerColor = Color.White.copy(alpha = 0.05f),
                                     labelColor = Color.White.copy(alpha = 0.8f)
                                 ),
-                                modifier = Modifier.testTag("CoverPrismPreset_${preset.name}")
+                                modifier = Modifier.testTag(CoverScreenTestTags.prismPreset(preset.name))
                             )
                         }
                     AssistChip(
@@ -167,7 +172,7 @@ fun CoverScreenPrismView(
                             containerColor = Color.White.copy(alpha = 0.08f),
                             labelColor = TigerNeonOrange
                         ),
-                        modifier = Modifier.testTag("CoverPrismResetButton")
+                        modifier = Modifier.testTag(CoverScreenTestTags.PRISM_RESET_BUTTON)
                     )
                 }
                 Spacer(modifier = Modifier.height(8.dp))

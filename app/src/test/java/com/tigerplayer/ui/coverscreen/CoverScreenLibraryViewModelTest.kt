@@ -172,7 +172,7 @@ class CoverScreenLibraryViewModelTest {
         val discovery = albums.first { it.name == "Discovery" }
         assertEquals("Discovery", discovery.name)
         assertEquals(3, discovery.trackCount)
-        assertEquals("Daft Punk", discovery.artistId)
+        assertEquals("Daft Punk", discovery.artistName)
 
         val homework = albums.first { it.name == "Homework" }
         assertEquals(1, homework.trackCount)
@@ -204,7 +204,7 @@ class CoverScreenLibraryViewModelTest {
         )
         val album = CoverScreenAlbum(
             id = "alb_discovery",
-            artistId = "Daft Punk",
+            artistName = "Daft Punk",
             name = "Discovery",
             trackCount = 3
         )
@@ -256,8 +256,8 @@ class CoverScreenLibraryViewModelTest {
         assertEquals(2, albums.size)
         assertNotEquals(albums[0].id, albums[1].id)
 
-        val queenAlbum = albums.first { it.artistId == "Queen" }
-        val dylanAlbum = albums.first { it.artistId == "Bob Dylan" }
+        val queenAlbum = albums.first { it.artistName == "Queen" }
+        val dylanAlbum = albums.first { it.artistName == "Bob Dylan" }
         assertEquals(2, queenAlbum.trackCount)
         assertEquals(2, dylanAlbum.trackCount)
 
@@ -271,11 +271,11 @@ class CoverScreenLibraryViewModelTest {
         )
         assertEquals(
             listOf("Queen"),
-            filterCoverScreenAlbums(albums, tracks, query = "Bohemian Rhapsody").map { it.artistId }
+            filterCoverScreenAlbums(albums, tracks, query = "Bohemian Rhapsody").map { it.artistName }
         )
         val blankArtistFallback = CoverScreenAlbum(
             id = "album_fallback",
-            artistId = "",
+            artistName = "",
             name = "Greatest Hits",
             trackCount = 1
         )

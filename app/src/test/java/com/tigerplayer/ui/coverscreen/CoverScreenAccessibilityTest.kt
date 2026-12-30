@@ -162,4 +162,21 @@ class CoverScreenAccessibilityTest {
         assertEquals(40.dp, narrowButtonSize)
         assertTrue(narrowButtonSize <= minTarget)
     }
+
+    @Test
+    fun coverScreenTestTagsAreUniqueAndNonColliding() {
+        val values = CoverScreenTestTags::class.java.declaredFields
+            .filter { java.lang.reflect.Modifier.isStatic(it.modifiers) && it.type == String::class.java }
+            .mapNotNull { field ->
+                field.isAccessible = true
+                (field.get(null) as? String)?.let { field.name to it }
+            }
+        assertTrue("Expected centralized CoverScreenTestTags constants", values.isNotEmpty())
+        val duplicates = values.groupBy({ it.second }, { it.first }).filterValues { it.size > 1 }
+        assertTrue("Duplicate CoverScreenTestTags values found: $duplicates", duplicates.isEmpty())
+        assertTrue(
+            "HOME_CURATION_SECTION must not collide with DISCOVERY_VIEW",
+            CoverScreenTestTags.HOME_CURATION_SECTION != CoverScreenTestTags.DISCOVERY_VIEW
+        )
+    }
 }

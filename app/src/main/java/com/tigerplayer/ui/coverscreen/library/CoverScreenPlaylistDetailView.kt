@@ -779,7 +779,7 @@ private fun CoverScreenPlaylistTrackRow(
                     onClick = { onMoveUp?.invoke() },
                     enabled = onMoveUp != null,
                     modifier = Modifier
-                        .size(32.dp)
+                        .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
                         .testTag(CoverScreenTestTags.playlistTrackMoveUp(track.id))
                 ) {
                     Icon(
@@ -795,7 +795,7 @@ private fun CoverScreenPlaylistTrackRow(
                     onClick = { onMoveDown?.invoke() },
                     enabled = onMoveDown != null,
                     modifier = Modifier
-                        .size(32.dp)
+                        .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
                         .testTag(CoverScreenTestTags.playlistTrackMoveDown(track.id))
                 ) {
                     Icon(
@@ -810,7 +810,7 @@ private fun CoverScreenPlaylistTrackRow(
                 IconButton(
                     onClick = onRemoveClick,
                     modifier = Modifier
-                        .size(32.dp)
+                        .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
                         .testTag(CoverScreenTestTags.playlistTrackRemove(track.id))
                 ) {
                     Icon(
@@ -830,7 +830,7 @@ private fun CoverScreenPlaylistTrackRow(
 
                 IconButton(
                     onClick = onOptionsClick,
-                    modifier = Modifier.size(32.dp)
+                    modifier = Modifier.defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
                 ) {
                     Icon(
                         imageVector = WitcherIcons.Options,

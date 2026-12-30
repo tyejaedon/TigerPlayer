@@ -197,58 +197,14 @@ internal fun LocalPlaylistPicker(
                 }
             }
         }
-        val resolvedInitialPage = remember(itemIds, initialCarouselAnchorId, initialCarouselPage) {
-            resolveCarouselIndex(itemIds, initialCarouselAnchorId, initialCarouselPage)
-        }
-        val pagerState = rememberPagerState(
-            initialPage = resolvedInitialPage,
-            pageCount = { carouselItems.size }
+        val pagerState = rememberAnchoredCarouselPagerState(
+            itemIds = itemIds,
+            initialPage = initialCarouselPage,
+            initialAnchorId = initialCarouselAnchorId,
+            isSearchFiltered = isSearchFiltered,
+            onPositionChanged = onCarouselPositionChanged
         )
         val coroutineScope = rememberCoroutineScope()
-        val latestAnchorId by rememberUpdatedState(initialCarouselAnchorId)
-        val latestOnPositionChanged by rememberUpdatedState(onCarouselPositionChanged)
-
-        // Serialize anchor restoration strictly BEFORE settled-page persistence so clearing search,
-        // library reloads, mid-drag updates, or partial initial loads never overwrite the saved anchor.
-        LaunchedEffect(pagerState, itemIds, isSearchFiltered) {
-            val plan = planCarouselAnchorSync(
-                itemIds = itemIds,
-                initialAnchorId = latestAnchorId,
-                currentPage = pagerState.currentPage,
-                settledPage = pagerState.settledPage,
-                isSearchFiltered = isSearchFiltered,
-                isScrollInProgress = pagerState.isScrollInProgress
-            )
-            if (!plan.shouldSyncOrPersist) return@LaunchedEffect
-
-            var lastEmitted = plan.initialBaselineIndex
-            if (plan.waitForIdleBeforePersisting) {
-                snapshotFlow { pagerState.isScrollInProgress }.first { !it }
-                val landed = pagerState.settledPage.coerceIn(0, itemIds.lastIndex)
-                val anchorLoaded = latestAnchorId == null || latestAnchorId in itemIds
-                if (shouldEmitSettledAnchor(landed, isScrollInProgress = false, lastEmittedPage = lastEmitted, itemCount = itemIds.size) || anchorLoaded) {
-                    lastEmitted = landed
-                    latestOnPositionChanged(landed, itemIds.getOrNull(landed))
-                }
-            } else {
-                plan.restoreTargetIndex?.let { target ->
-                    if (target in itemIds.indices && pagerState.currentPage != target) {
-                        pagerState.scrollToPage(target)
-                    }
-                }
-            }
-
-            snapshotFlow { pagerState.settledPage to pagerState.isScrollInProgress }
-                .filter { (_, scrolling) -> !scrolling }
-                .map { (settled, _) -> settled.coerceIn(0, itemIds.lastIndex) }
-                .distinctUntilChanged()
-                .collect { settled ->
-                    if (shouldEmitSettledAnchor(settled, isScrollInProgress = false, lastEmittedPage = lastEmitted, itemCount = itemIds.size)) {
-                        lastEmitted = settled
-                        latestOnPositionChanged(settled, itemIds.getOrNull(settled))
-                    }
-                }
-        }
 
         // 3D Horizontal Wheel Carousel
         HorizontalPager(
@@ -887,7 +843,7 @@ internal fun SpotifyPlaylistPicker(
                         description = "Spotify album ${album.name}",
                         imageUrl = album.images?.firstOrNull()?.url,
                         icon = Icons.Rounded.AutoAwesome,
-                        modifier = Modifier.testTag("cover_screen_spotify_album_${album.id}"),
+                        modifier = Modifier.testTag(CoverScreenTestTags.spotifyAlbum(album.id)),
                         onClick = { onAlbumSelected?.invoke(album) }
                     )
                 }
