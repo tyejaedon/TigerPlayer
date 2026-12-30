@@ -74,6 +74,10 @@ class EqualizerHubViewModel(
     private val _uiState = MutableStateFlow(EqualizerHubUiState())
     val uiState: StateFlow<EqualizerHubUiState> = _uiState.asStateFlow()
 
+    // Exposed separately so 60 FPS visualizer frames never trigger full-screen EqualizerHubUiState recomposition.
+    private val _audioReactiveFrame = MutableStateFlow(AudioReactiveFrame())
+    val audioReactiveFrame: StateFlow<AudioReactiveFrame> = _audioReactiveFrame.asStateFlow()
+
     private var dspDispatchJob: Job? = null
     private var curveComputationJob: Job? = null
     private var searchJob: Job? = null
@@ -94,7 +98,7 @@ class EqualizerHubViewModel(
         audioReactiveJob?.cancel()
         audioReactiveJob = viewModelScope.launch {
             adaptiveDspEngine.audioReactiveFrame.collect { frame ->
-                _uiState.update { it.copy(audioReactiveFrame = frame) }
+                _audioReactiveFrame.value = frame
             }
         }
     }
@@ -102,7 +106,7 @@ class EqualizerHubViewModel(
     private fun stopAudioReactiveCollection() {
         audioReactiveJob?.cancel()
         audioReactiveJob = null
-        _uiState.update { it.copy(audioReactiveFrame = AudioReactiveFrame()) }
+        _audioReactiveFrame.value = AudioReactiveFrame()
     }
 
     fun setVisualizerActive(active: Boolean) {
@@ -180,9 +184,15 @@ class EqualizerHubViewModel(
             applySpatialMoodInternal(savedPreset.displayName, saveToSettings = false)
         }
 
-        // 6. Compute initial visual curve and dispatch initial DSP parameters
+        // 6. Compute initial visual curve; avoid overwriting an already-active DSP EQ shape
+        // when a secondary EqualizerHubViewModel instance opens (e.g., from Settings).
         recomputeCurveAndTelemetry()
-        dispatchDspNodes()
+        val hasActiveDspEq = runCatching {
+            adaptiveDspEngine.signalPathState.value.activeEqBandCount > 0
+        }.getOrDefault(false)
+        if (!hasActiveDspEq) {
+            dispatchDspNodes()
+        }
     }
 
     // --- Master & Mode Toggles ---
@@ -315,6 +325,35 @@ class EqualizerHubViewModel(
         val roundedGain = round(clampedGain * 10f) / 10f
         val updatedBand = currentBands[bandIndex].copy(gainDb = roundedGain)
         currentBands[bandIndex] = updatedBand
+
+        _uiState.update {
+            it.copy(
+                bands = currentBands,
+                activePresetName = if (it.autoEqModel != null) "${it.autoEqModel} (Modified)" else "Custom",
+                isAutoEqModified = (it.autoEqModel != null)
+            )
+        }
+        recomputeCurveAndTelemetry()
+        dispatchDspNodes()
+    }
+
+    fun updateBandFrequencyAndGain(bandIndex: Int, freqHz: Float, gainDb: Float) {
+        val currentBands = _uiState.value.bands.toMutableList()
+        if (bandIndex !in currentBands.indices) return
+
+        val clampedFreq = freqHz.coerceIn(20f, 20_000f)
+        val label = if (clampedFreq >= 1000f) {
+            String.format(Locale.US, "%.1f kHz", clampedFreq / 1000f)
+        } else {
+            String.format(Locale.US, "%.0f Hz", clampedFreq)
+        }
+        val roundedGain = round(gainDb.coerceIn(-15f, 15f) * 10f) / 10f
+
+        currentBands[bandIndex] = currentBands[bandIndex].copy(
+            frequencyHz = clampedFreq,
+            label = label,
+            gainDb = roundedGain
+        )
 
         _uiState.update {
             it.copy(

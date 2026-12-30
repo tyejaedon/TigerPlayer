@@ -1,5 +1,6 @@
 package com.tigerplayer.ui.coverscreen
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -93,6 +94,24 @@ internal fun CoverScreenModalOverlays(
     homeVisible: Boolean = false,
     onDismissHome: () -> Unit = {},
 ) {
+    // Handle system Back in reverse z-order so overlays dismiss instead of closing the Activity.
+    val hasDismissableOverlay = fullBleedLyricsVisible || queueVisible || playbackSettingsVisible ||
+        prismVisible || nexusVisible || settingsVisible || discoveryDetailVisible ||
+        daylistDetailVisible || homeVisible
+    BackHandler(enabled = hasDismissableOverlay && !libraryVisible) {
+        when {
+            homeVisible -> onDismissHome()
+            daylistDetailVisible -> onDismissDaylistDetail()
+            discoveryDetailVisible -> onDismissDiscoveryDetail()
+            settingsVisible -> onDismissSettings()
+            nexusVisible -> onDismissNexus()
+            prismVisible -> onDismissPrism()
+            playbackSettingsVisible -> onDismissPlaybackSettings()
+            queueVisible -> onDismissQueue()
+            fullBleedLyricsVisible -> onDismissFullBleedLyrics()
+        }
+    }
+
     // 1. FULL-BLEED LYRICS MODE
     AnimatedVisibility(
         visible = fullBleedLyricsVisible,
@@ -104,7 +123,11 @@ internal fun CoverScreenModalOverlays(
             lyrics = uiState.currentLyrics,
             currentPosition = uiState.currentPosition,
             onDoubleTap = onDismissFullBleedLyrics,
-            onSeek = { timeMs -> playerViewModel.seekTo(timeMs) }
+            onSeek = { timeMs -> playerViewModel.seekTo(timeMs) },
+            manualOffsetMs = uiState.lyricsManualOffsetMs,
+            showOffsetControls = true,
+            onOffsetAdjust = { delta -> playerViewModel.adjustLyricsOffset(delta) },
+            onOffsetReset = { playerViewModel.resetLyricsOffset() }
         )
     }
 

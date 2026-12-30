@@ -21,13 +21,14 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import com.tigerplayer.ui.equalizer.EqualizerHubViewModel
 import com.tigerplayer.ui.equalizer.NexusSpatialCanvas
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
 @Composable
 fun ImmersiveVisualizerScreen(
     viewModel: EqualizerHubViewModel = hiltViewModel(),
     onClose: () -> Unit
 ) {
-    val uiState by viewModel.uiState.collectAsState()
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
 
     // We reuse the NexusSpatialCanvas which already wraps FluidRenderEngine inside AndroidView
     com.tigerplayer.ui.theme.TigerDarkColorOverlay {

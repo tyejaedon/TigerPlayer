@@ -146,7 +146,7 @@ fun SonicFootprintScreen(
                 )
             }
 
-            items(state.topTags) { (genre, minutes) ->
+            items(state.topTags, key = { (genre, _) -> genre }) { (genre, minutes) ->
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -182,6 +182,7 @@ private fun TimeRangeSelector(
     selectedRange: FootprintTimeRange,
     onRangeSelected: (FootprintTimeRange) -> Unit
 ) {
+    val onSurface = MaterialTheme.colorScheme.onSurface
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -191,11 +192,11 @@ private fun TimeRangeSelector(
         FootprintTimeRange.entries.forEach { range ->
             val isSelected = range == selectedRange
             val bgColor by animateColorAsState(
-                targetValue = if (isSelected) TigerCyberCyan else Color.White.copy(alpha = 0.05f),
+                targetValue = if (isSelected) TigerCyberCyan else onSurface.copy(alpha = 0.08f),
                 label = "range_bg"
             )
             val textColor by animateColorAsState(
-                targetValue = if (isSelected) Color.Black else Color.White.copy(alpha = 0.8f),
+                targetValue = if (isSelected) Color.Black else onSurface.copy(alpha = 0.85f),
                 label = "range_text"
             )
 
@@ -205,7 +206,7 @@ private fun TimeRangeSelector(
                     .height(40.dp)
                     .clip(CircleShape)
                     .background(bgColor)
-                    .border(1.dp, if (isSelected) Color.Transparent else Color.White.copy(alpha = 0.1f), CircleShape)
+                    .border(1.dp, if (isSelected) Color.Transparent else onSurface.copy(alpha = 0.14f), CircleShape)
                     .bounceClick { onRangeSelected(range) },
                 contentAlignment = Alignment.Center
             ) {
@@ -242,6 +243,29 @@ private fun RadarChart(
 
     val cachedPath = remember { Path() }
     val labelTextSize = with(density) { 11.sp.toPx() }
+    val labelColorInt = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.78f).toArgb()
+    val thinStroke = remember { Stroke(width = 1f) }
+    val polygonStroke = remember { Stroke(width = 2.5f, cap = StrokeCap.Round, join = StrokeJoin.Round) }
+    val textPaint = remember(labelColorInt, labelTextSize) {
+        android.graphics.Paint().apply {
+            color = labelColorInt
+            alpha = 200
+            textSize = labelTextSize
+            textAlign = android.graphics.Paint.Align.CENTER
+            typeface = android.graphics.Typeface.create(android.graphics.Typeface.DEFAULT, android.graphics.Typeface.BOLD)
+            isAntiAlias = true
+        }
+    }
+    val glowPaint = remember {
+        Paint().apply {
+            color = TigerNeonOrange.copy(alpha = 0.4f)
+            style = PaintingStyle.Stroke
+            strokeWidth = 10f
+            nativePaint.maskFilter = BlurMaskFilter(15f, BlurMaskFilter.Blur.NORMAL)
+        }
+    }
+    val footprintX = remember { FloatArray(axes.size) }
+    val footprintY = remember { FloatArray(axes.size) }
 
     Canvas(modifier = modifier) {
         val center = Offset(size.width / 2f, size.height / 2f)
@@ -255,7 +279,7 @@ private fun RadarChart(
                 color = TigerCyberCyan.copy(alpha = 0.08f + ratio * 0.04f),
                 radius = radius * ratio,
                 center = center,
-                style = Stroke(width = 1f)
+                style = thinStroke
             )
         }
 
@@ -276,14 +300,6 @@ private fun RadarChart(
             )
 
             drawIntoCanvas { canvas ->
-                val textPaint = android.graphics.Paint().apply {
-                    color = android.graphics.Color.WHITE
-                    alpha = 140
-                    textSize = labelTextSize
-                    textAlign = android.graphics.Paint.Align.CENTER
-                    typeface = android.graphics.Typeface.create(android.graphics.Typeface.DEFAULT, android.graphics.Typeface.BOLD)
-                    isAntiAlias = true
-                }
                 val labelRadius = radius + 32f
                 val lx = center.x + cos(angle).toFloat() * labelRadius
                 val ly = center.y + sin(angle).toFloat() * labelRadius + (labelTextSize / 3f)
@@ -292,21 +308,19 @@ private fun RadarChart(
             }
         }
 
-        // 3. Compute Footprint Polygon
-        val footprintPoints = axes.mapIndexed { index, axis ->
+        // 3. Compute Footprint Polygon without per-frame allocations
+        axes.forEachIndexed { index, axis ->
             val value = ((values[axis] ?: 0f) * entryScale).coerceIn(0f, 1f)
             val angle = ((2.0 * PI) / axes.size) * index - PI / 2.0
-            Offset(
-                x = center.x + cos(angle).toFloat() * radius * value,
-                y = center.y + sin(angle).toFloat() * radius * value
-            )
+            footprintX[index] = center.x + cos(angle).toFloat() * radius * value
+            footprintY[index] = center.y + sin(angle).toFloat() * radius * value
         }
 
-        if (footprintPoints.isNotEmpty()) {
+        if (axes.isNotEmpty()) {
             cachedPath.rewind()
-            cachedPath.moveTo(footprintPoints.first().x, footprintPoints.first().y)
-            for (i in 1 until footprintPoints.size) {
-                cachedPath.lineTo(footprintPoints[i].x, footprintPoints[i].y)
+            cachedPath.moveTo(footprintX[0], footprintY[0])
+            for (i in 1 until axes.size) {
+                cachedPath.lineTo(footprintX[i], footprintY[i])
             }
             cachedPath.close()
 
@@ -317,29 +331,24 @@ private fun RadarChart(
             )
 
             drawIntoCanvas { canvas ->
-                val glowPaint = Paint().apply {
-                    color = TigerNeonOrange.copy(alpha = 0.4f)
-                    style = PaintingStyle.Stroke
-                    strokeWidth = 10f
-                    nativePaint.maskFilter = BlurMaskFilter(15f, BlurMaskFilter.Blur.NORMAL)
-                }
                 canvas.drawPath(cachedPath, glowPaint)
             }
 
             drawPath(
                 path = cachedPath,
                 color = TigerNeonOrange,
-                style = Stroke(width = 2.5f, cap = StrokeCap.Round, join = StrokeJoin.Round)
+                style = polygonStroke
             )
 
             // 5. Draw Vertices
-            footprintPoints.forEach { point ->
+            for (i in axes.indices) {
+                val point = Offset(footprintX[i], footprintY[i])
                 drawCircle(color = TigerNeonOrange, radius = 5f, center = point)
                 drawCircle(
                     color = Color.White.copy(alpha = 0.5f),
                     radius = 8f,
                     center = point,
-                    style = Stroke(width = 1f)
+                    style = thinStroke
                 )
             }
         }

@@ -44,6 +44,7 @@ import com.tigerplayer.ui.theme.YouTubeRed
 import com.tigerplayer.ui.theme.bounceClick
 import com.tigerplayer.ui.theme.glassEffect
 import kotlinx.coroutines.launch
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -57,16 +58,16 @@ fun CloudScreen(
     val context = LocalContext.current
     val keyboardController = LocalSoftwareKeyboardController.current
     val focusManager = LocalFocusManager.current
-    val query by viewModel.searchQuery.collectAsState()
-    val playlists by viewModel.filteredPlaylists.collectAsState()
-    val albums by viewModel.filteredAlbums.collectAsState()
-    val isAuthenticated by viewModel.isSpotifyAuthenticated.collectAsState()
-    val isRemoteConnected by viewModel.isSpotifyRemoteConnected.collectAsState()
-    val reauthRequired by viewModel.reauthRequired.collectAsState()
+    val query by viewModel.searchQuery.collectAsStateWithLifecycle()
+    val playlists by viewModel.filteredPlaylists.collectAsStateWithLifecycle()
+    val albums by viewModel.filteredAlbums.collectAsStateWithLifecycle()
+    val isAuthenticated by viewModel.isSpotifyAuthenticated.collectAsStateWithLifecycle()
+    val isRemoteConnected by viewModel.isSpotifyRemoteConnected.collectAsStateWithLifecycle()
+    val reauthRequired by viewModel.reauthRequired.collectAsStateWithLifecycle()
 
-    val uiError by viewModel.uiError.collectAsState()
-    val isLoadingTracks by viewModel.isLoadingTracks.collectAsState()
-    val isLoadingAlbums by viewModel.isLoadingAlbums.collectAsState()
+    val uiError by viewModel.uiError.collectAsStateWithLifecycle()
+    val isLoadingTracks by viewModel.isLoadingTracks.collectAsStateWithLifecycle()
+    val isLoadingAlbums by viewModel.isLoadingAlbums.collectAsStateWithLifecycle()
     val isSyncing = isLoadingTracks || isLoadingAlbums
 
     val tabs = listOf("Playlists", "Albums", "Discover")

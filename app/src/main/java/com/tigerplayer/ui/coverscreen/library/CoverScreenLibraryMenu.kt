@@ -32,6 +32,14 @@ import kotlin.random.Random
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.rounded.Folder
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.clickable
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -40,6 +48,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
+import com.tigerplayer.ui.theme.TigerDarkColorOverlay
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -76,6 +85,7 @@ import com.tigerplayer.data.model.AudioTrack
 import com.tigerplayer.data.model.Playlist
 import com.tigerplayer.engine.library.SmartPlaylist
 import com.tigerplayer.ui.cloud.CloudViewModel
+import com.tigerplayer.ui.cloud.SpotifyAlbumDetailScreen
 import com.tigerplayer.ui.coverscreen.features.CoverScreenDiscoverView
 import com.tigerplayer.ui.coverscreen.library.CoverScreenAlbumsView
 import com.tigerplayer.ui.coverscreen.library.CoverScreenSmartPlaylistBuilderView
@@ -89,6 +99,7 @@ import com.tigerplayer.ui.player.PlayerViewModel
 import com.tigerplayer.ui.settings.SettingsViewModel
 import com.tigerplayer.ui.theme.WitcherIcons
 import com.tigerplayer.ui.theme.aardBlue
+import com.tigerplayer.ui.youtube.YouTubeSearchScreen
 import com.tigerplayer.utils.ArtistUtils
 import kotlin.time.Duration.Companion.milliseconds
 import kotlinx.coroutines.FlowPreview
@@ -103,6 +114,7 @@ enum class CoverScreenLibraryTab(val label: String) {
     ALBUMS("Albums"),
     SONGS("Songs"),
     PLAYLISTS("Playlists"),
+    FOLDERS("Folders"),
     SPOTIFY_PLAYLISTS("Spotify Playlists"),
     DISCOVER("Discover")
 }
@@ -126,6 +138,7 @@ fun CoverScreenLibraryTabRow(
                 CoverScreenLibraryTab.ALBUMS -> stringResource(R.string.coverscreen_tab_albums)
                 CoverScreenLibraryTab.SONGS -> stringResource(R.string.coverscreen_tab_songs)
                 CoverScreenLibraryTab.PLAYLISTS -> stringResource(R.string.coverscreen_tab_playlists)
+                CoverScreenLibraryTab.FOLDERS -> "Folders"
                 CoverScreenLibraryTab.SPOTIFY_PLAYLISTS -> stringResource(R.string.coverscreen_tab_spotify_playlists)
                 CoverScreenLibraryTab.DISCOVER -> "Discover"
             }
@@ -167,7 +180,10 @@ fun CoverScreenLibraryMenu(
     val playlists by playerViewModel.customPlaylists.collectAsStateWithLifecycle()
     val smartPlaylists by smartPlaylistViewModel.smartPlaylists.collectAsStateWithLifecycle()
     val spotifyPlaylists by cloudViewModel.userPlaylists.collectAsStateWithLifecycle()
+    val spotifyAlbums by cloudViewModel.userAlbums.collectAsStateWithLifecycle()
     val spotifyAuthenticated by cloudViewModel.isSpotifyAuthenticated.collectAsStateWithLifecycle()
+    val spotifyRemoteConnected by cloudViewModel.isSpotifyRemoteConnected.collectAsStateWithLifecycle()
+    val spotifyReauthRequired by cloudViewModel.reauthRequired.collectAsStateWithLifecycle()
     val selectedTab by libraryViewModel.selectedTab.collectAsStateWithLifecycle()
     val artistGridState = androidx.compose.foundation.lazy.grid.rememberLazyGridState()
     val albumGridState = androidx.compose.foundation.lazy.grid.rememberLazyGridState()
@@ -177,6 +193,8 @@ fun CoverScreenLibraryMenu(
     var savedPlaylistCarouselAnchorId by rememberSaveable { mutableStateOf<String?>(null) }
     val songListState = androidx.compose.foundation.lazy.rememberLazyListState()
     var showSettings by remember { mutableStateOf(false) }
+    var showYouTubeSearch by remember { mutableStateOf(false) }
+    var selectedSpotifyAlbum by remember { mutableStateOf<com.tigerplayer.data.remote.model.SpotifyAlbum?>(null) }
     var selectedAlbum by remember { mutableStateOf<CoverScreenAlbum?>(null) }
     var selectedPlaylist by remember { mutableStateOf<Playlist?>(null) }
     var selectedSmartPlaylistId by remember { mutableStateOf<Long?>(null) }
@@ -292,6 +310,12 @@ fun CoverScreenLibraryMenu(
             it.name.contains(debouncedSearchQuery, ignoreCase = true)
         }
     }
+    val filteredSpotifyAlbums = remember(spotifyAlbums, debouncedSearchQuery) {
+        if (debouncedSearchQuery.isBlank()) spotifyAlbums else spotifyAlbums.filter { album ->
+            album.name.contains(debouncedSearchQuery, ignoreCase = true) ||
+                album.artists.any { it.name.contains(debouncedSearchQuery, ignoreCase = true) }
+        }
+    }
     val filteredSongs = remember(playerState.allTracks, debouncedSearchQuery) {
         filterAndSortTracks(playerState.allTracks, debouncedSearchQuery)
     }
@@ -299,6 +323,8 @@ fun CoverScreenLibraryMenu(
     BackHandler(enabled = true) {
         when {
             showSettings -> showSettings = false
+            showYouTubeSearch -> showYouTubeSearch = false
+            selectedSpotifyAlbum != null -> selectedSpotifyAlbum = null
             showSmartBuilder -> {
                 showSmartBuilder = false
                 editingSmartPlaylist = null
@@ -342,6 +368,7 @@ fun CoverScreenLibraryMenu(
     }
 
     val libraryDesc = stringResource(R.string.coverscreen_description_library)
+    TigerDarkColorOverlay {
     Surface(
         modifier = modifier
             .fillMaxSize()
@@ -371,6 +398,20 @@ fun CoverScreenLibraryMenu(
                 CoverScreenSettingsView(
                     viewModel = settingsViewModel,
                     onClose = { showSettings = false }
+                )
+            } else if (showYouTubeSearch) {
+                YouTubeSearchScreen(
+                    isEmbedded = true,
+                    onBackClick = { showYouTubeSearch = false }
+                )
+            } else if (selectedSpotifyAlbum != null) {
+                val spAlbum = selectedSpotifyAlbum!!
+                SpotifyAlbumDetailScreen(
+                    albumId = spAlbum.id,
+                    albumName = spAlbum.name,
+                    albumImageUrl = spAlbum.images?.firstOrNull()?.url,
+                    viewModel = cloudViewModel,
+                    onBackClick = { selectedSpotifyAlbum = null }
                 )
             } else if (showSmartBuilder) {
                 val editing = editingSmartPlaylist
@@ -479,7 +520,7 @@ fun CoverScreenLibraryMenu(
                 }
                 CoverScreenAlbumsView(
                     album = displayAlbum,
-                    artistName = album.artistId.takeUnless { it.isBlank() }
+                    artistName = album.artistName.takeUnless { it.isBlank() }
                         ?: albumTracks.firstOrNull()?.artist.orEmpty(),
                     tracks = albumTracks,
                     playlists = playlists,
@@ -644,7 +685,7 @@ fun CoverScreenLibraryMenu(
                                     }
                                     contentDescription = settingsLabel
                                 }
-                                .testTag("cover_screen_settings_open")
+                                .testTag(CoverScreenTestTags.SETTINGS_OPEN)
                         ) {
                             Icon(
                                 imageVector = WitcherIcons.Settings,
@@ -804,7 +845,7 @@ fun CoverScreenLibraryMenu(
                                         coverScreenAlbumKey(it.album, it.artist)
                                     }
                                     com.tigerplayer.engine.playback.PlaybackQueuePolicy.resolveOrderedAlbumTracks(
-                                        selectedKeys = selected.map { coverScreenAlbumKey(it.name, it.artistId) },
+                                        selectedKeys = selected.map { coverScreenAlbumKey(it.name, it.artistName) },
                                         tracksByAlbumKey = byKey
                                     )
                                 }
@@ -908,13 +949,43 @@ fun CoverScreenLibraryMenu(
                                 }
                             )
 
+                            CoverScreenLibraryTab.FOLDERS -> CoverScreenFoldersBrowser(
+                                tracks = playerState.allTracks,
+                                currentTrackId = playerState.currentTrack?.id,
+                                isPlaying = playerState.isPlaying,
+                                playlists = playlists,
+                                playerViewModel = playerViewModel,
+                                onPlayTrack = { track ->
+                                    view.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+                                    playerViewModel.playTrack(track)
+                                },
+                                onPlayNext = playerViewModel::addNextToQueue,
+                                onAddToQueue = { track ->
+                                    view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+                                    playerViewModel.addToQueue(track)
+                                },
+                                onAddToPlaylist = { playlistId, track ->
+                                    playerViewModel.addTrackToPlaylist(playlistId, track)
+                                },
+                                onToggleLike = playerViewModel::toggleTrackLikeStatus,
+                                onGoToAlbum = goToAlbum
+                            )
+
                             CoverScreenLibraryTab.SPOTIFY_PLAYLISTS -> SpotifyPlaylistPicker(
                                 authenticated = spotifyAuthenticated,
                                 playlists = filteredSpotifyPlaylists,
                                 onPlaylistSelected = { playlist ->
                                     cloudViewModel.playSpotifyCollection(playlist.uri, playlist.name)
                                     onDismiss()
-                                }
+                                },
+                                savedAlbums = filteredSpotifyAlbums,
+                                onAlbumSelected = { album ->
+                                    selectedSpotifyAlbum = album
+                                },
+                                reauthRequired = spotifyReauthRequired,
+                                isRemoteConnected = spotifyRemoteConnected,
+                                onReconnectSpotify = { settingsViewModel.loginSpotify(context) },
+                                onOpenYouTube = { showYouTubeSearch = true }
                             )
 
                             CoverScreenLibraryTab.DISCOVER -> CoverScreenDiscoverView()
@@ -955,6 +1026,7 @@ fun CoverScreenLibraryMenu(
             }
         }
     }
+    }
 }
 
 internal fun shufflePlayCollection(
@@ -964,4 +1036,115 @@ internal fun shufflePlayCollection(
 ) {
     if (tracks.isEmpty()) return
     onPlayAll(tracks.shuffled(random))
+}
+
+@Composable
+private fun CoverScreenFoldersBrowser(
+    tracks: List<AudioTrack>,
+    currentTrackId: String?,
+    isPlaying: Boolean,
+    playlists: List<Playlist>,
+    playerViewModel: PlayerViewModel,
+    onPlayTrack: (AudioTrack) -> Unit,
+    onPlayNext: (AudioTrack) -> Unit,
+    onAddToQueue: (AudioTrack) -> Unit,
+    onAddToPlaylist: (Long, AudioTrack) -> Unit,
+    onToggleLike: (AudioTrack) -> Unit,
+    onGoToAlbum: (String, String?) -> Unit
+) {
+    val localTracks = remember(tracks) { tracks.filter { !it.path.isNullOrBlank() } }
+    val folderIndex = remember(localTracks) { playerViewModel.buildFolderIndex(localTracks) }
+    var currentPath by rememberSaveable { mutableStateOf("") }
+    val currentContents = folderIndex[currentPath] ?: folderIndex[""]
+
+    BackHandler(enabled = currentPath.isNotEmpty()) {
+        currentPath = currentPath.substringBeforeLast('/', missingDelimiterValue = "")
+    }
+
+    if (localTracks.isEmpty() || currentContents == null) {
+        EmptyLibraryMessage("No local folders found")
+        return
+    }
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .testTag(CoverScreenTestTags.FOLDERS_BROWSER)
+    ) {
+        if (currentPath.isNotEmpty()) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .defaultMinSize(minHeight = 48.dp)
+                    .clickable {
+                        currentPath = currentPath.substringBeforeLast('/', missingDelimiterValue = "")
+                    }
+                    .padding(horizontal = 12.dp, vertical = 8.dp)
+                    .testTag(CoverScreenTestTags.FOLDERS_BACK_BUTTON),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Icon(
+                    imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                    contentDescription = "Up a folder",
+                    tint = MaterialTheme.aardBlue
+                )
+                Spacer(modifier = Modifier.width(8.dp))
+                Text(
+                    text = currentContents.name,
+                    style = MaterialTheme.typography.titleSmall,
+                    color = Color.White,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+        }
+
+        LazyColumn(
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(12.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            items(currentContents.subfolders, key = { "cover_folder_$it" }) { folderPath ->
+                val folderName = folderIndex[folderPath]?.name ?: folderPath.substringAfterLast('/')
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .defaultMinSize(minHeight = 48.dp)
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(Color.White.copy(alpha = 0.08f))
+                        .clickable { currentPath = folderPath }
+                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Folder,
+                        contentDescription = null,
+                        tint = MaterialTheme.aardBlue
+                    )
+                    Spacer(modifier = Modifier.width(12.dp))
+                    Text(
+                        text = folderName,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = Color.White,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+            }
+
+            items(currentContents.tracks, key = { "cover_folder_track_${it.id}" }) { track ->
+                val isActive = currentTrackId == track.id
+                LibraryTile(
+                    title = track.title,
+                    subtitle = if (isActive && isPlaying) "Playing • ${track.artist}" else track.artist,
+                    description = "Play ${track.title}",
+                    imageUrl = track.artworkUri?.toString(),
+                    icon = Icons.Rounded.Folder,
+                    modifier = Modifier.testTag(CoverScreenTestTags.songTrack(track.id)),
+                    onClick = { onPlayTrack(track) }
+                )
+            }
+        }
+    }
 }

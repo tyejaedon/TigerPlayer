@@ -30,12 +30,12 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.palette.graphics.Palette
 import coil.compose.AsyncImage
 import coil.request.CachePolicy
 import coil.request.ImageRequest
@@ -43,6 +43,7 @@ import com.tigerplayer.constellation.ConstellationPhysics
 import com.tigerplayer.constellation.NodeType
 import com.tigerplayer.constellation.PositionedNode
 import com.tigerplayer.constellation.TopTrackEntry
+import com.tigerplayer.ui.theme.DominantColorExtractor
 import com.tigerplayer.ui.theme.WitcherIcons
 import com.tigerplayer.ui.theme.bounceClick
 import com.tigerplayer.ui.theme.glassEffect
@@ -51,13 +52,14 @@ import kotlinx.coroutines.flow.flowOf
 import kotlin.math.cos
 import kotlin.math.sin
 import kotlin.random.Random
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
 @Composable
 fun ConstellationScreen(
     viewModel: ConstellationViewModel,
     onClose: () -> Unit
 ) {
-    val uiState by viewModel.uiState.collectAsState()
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
 
     // --- MAP-STYLE CAMERA ENGINE ---
@@ -99,7 +101,7 @@ fun ConstellationScreen(
                         ?.let(viewModel::observeArtistReading)
                         ?: flowOf(null)
                 }
-                val selectedArtistReading by selectedArtistFlow.collectAsState(initial = null)
+                val selectedArtistReading by selectedArtistFlow.collectAsStateWithLifecycle(initialValue = null)
 
                 LaunchedEffect(focusedArtistName) {
                     focusedArtistName?.let(viewModel::prefetchArtistReading)
@@ -176,6 +178,9 @@ fun ConstellationScreen(
                     }
 
                     // --- 1. ASTRONOMICAL TRAJECTORIES & LINKS (CANVAS) ---
+                    val orbitStroke = remember {
+                        Stroke(width = 1.5f, pathEffect = PathEffect.dashPathEffect(floatArrayOf(20f, 20f)))
+                    }
                     Canvas(modifier = Modifier.fillMaxSize()) {
                         val center = Offset(size.width / 2f, size.height / 2f)
                         val scale = cameraScale.value
@@ -185,7 +190,12 @@ fun ConstellationScreen(
                         state.nodes.values.forEach { node ->
                             if (node.orbitRadius > 0f && node.type != NodeType.TRACK) {
                                 val orbitCenter = if (node.orbitCenterId != null) {
-                                    ConstellationPhysics.calculatePosition(state.nodes[node.orbitCenterId]!!, timeClock, state.nodes)
+                                    val centerNode = state.nodes[node.orbitCenterId]
+                                    if (centerNode != null) {
+                                        ConstellationPhysics.calculatePosition(centerNode, timeClock, state.nodes)
+                                    } else {
+                                        node.baseOrbitCenter
+                                    }
                                 } else node.baseOrbitCenter
 
                                 val screenCenter = Offset(
@@ -197,10 +207,7 @@ fun ConstellationScreen(
                                     color = node.color.copy(alpha = 0.08f),
                                     radius = node.orbitRadius * scale,
                                     center = screenCenter,
-                                    style = Stroke(
-                                        width = 1.5f,
-                                        pathEffect = PathEffect.dashPathEffect(floatArrayOf(20f, 20f))
-                                    )
+                                    style = orbitStroke
                                 )
                             }
                         }
@@ -231,6 +238,7 @@ fun ConstellationScreen(
 
                     // --- 2. CELESTIAL BODIES (COMPOSE NODES) ---
                     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+                        val density = LocalDensity.current
                         val canvasCenter = Offset(constraints.maxWidth / 2f, constraints.maxHeight / 2f)
                         val visualScale = cameraScale.value.coerceIn(0.6f, 1.5f)
 
@@ -241,7 +249,8 @@ fun ConstellationScreen(
                             val isFocused = focusedNodeId == null || focusedNodeId == sun.id
                             val targetAlpha = if (isFocused) 1f else 0.35f
                             val animatedAlpha by animateFloatAsState(targetValue = targetAlpha, label = "sunAlpha")
-                            val sunRadius = (60f * visualScale).coerceIn(40f, 110f)
+                            val sunRadiusDp = (60f * visualScale).coerceIn(40f, 110f).dp
+                            val sunRadiusPx = with(density) { sunRadiusDp.toPx() }
 
                             val realPos = ConstellationPhysics.calculatePosition(sun, timeClock, state.nodes)
                             val screenX = canvasCenter.x + (realPos.x * cameraScale.value) + cameraPan.value.x
@@ -250,11 +259,11 @@ fun ConstellationScreen(
                             Box(
                                 modifier = Modifier
                                     .graphicsLayer {
-                                        translationX = screenX - sunRadius
-                                        translationY = screenY - sunRadius
+                                        translationX = screenX - sunRadiusPx
+                                        translationY = screenY - sunRadiusPx
                                         alpha = animatedAlpha
                                     }
-                                    .size((sunRadius * 2).dp)
+                                    .size(sunRadiusDp * 2)
                             ) {
                                 SunNodeRenderer(onClick = { focusedNodeId = sun.id })
                             }
@@ -277,7 +286,8 @@ fun ConstellationScreen(
                                 // Floor the visual radius per node type so low-importance nodes
                                 // (especially deep-catalog tracks) never shrink to invisibility -
                                 // the artwork inside must stay legible at any zoom level.
-                                val nodeRadius = (node.weight * visualScale).coerceAtLeast(minNodeRadius(node.type))
+                                val nodeRadiusDp = (node.weight * visualScale).coerceAtLeast(minNodeRadius(node.type)).dp
+                                val nodeRadiusPx = with(density) { nodeRadiusDp.toPx() }
 
                                 val realPos = ConstellationPhysics.calculatePosition(node, timeClock, state.nodes)
                                 val screenX = canvasCenter.x + (realPos.x * cameraScale.value) + cameraPan.value.x
@@ -290,11 +300,11 @@ fun ConstellationScreen(
                                     Box(
                                         modifier = Modifier
                                             .graphicsLayer {
-                                                translationX = screenX - nodeRadius
-                                                translationY = screenY - nodeRadius
+                                                translationX = screenX - nodeRadiusPx
+                                                translationY = screenY - nodeRadiusPx
                                                 alpha = animatedAlpha
                                             }
-                                            .size((nodeRadius * 2).dp)
+                                            .size(nodeRadiusDp * 2)
                                     ) {
                                         CelestialNodeRenderer(
                                             node = node,
@@ -458,6 +468,7 @@ fun CelestialNodeRenderer(node: PositionedNode, visualScale: Float, onClick: () 
     val shape = if (node.type == NodeType.ALBUM) RoundedCornerShape(20) else CircleShape
     val nodeImage = node.imageUrl?.takeIf { it.isNotBlank() }
     val context = LocalContext.current
+    val paletteScope = rememberCoroutineScope()
     var extractedImageColor by remember(node.id, nodeImage) { mutableStateOf<Color?>(null) }
     val accentColor = extractedImageColor ?: node.color
     val imageRequest = remember(nodeImage, node.type, context) {
@@ -472,14 +483,12 @@ fun CelestialNodeRenderer(node: PositionedNode, visualScale: Float, onClick: () 
                 .allowHardware(false)
                 .listener(onSuccess = { _, result ->
                     val bitmap = (result.drawable as? BitmapDrawable)?.bitmap
-                    bitmap?.let { b ->
-                        Palette.from(b).generate { palette ->
-                            val colorInt = palette?.vibrantSwatch?.rgb
-                                ?: palette?.dominantSwatch?.rgb
-                                ?: palette?.mutedSwatch?.rgb
-                            if (colorInt != null) {
-                                extractedImageColor = Color(colorInt)
-                            }
+                    if (bitmap != null) {
+                        paletteScope.launch {
+                            extractedImageColor = DominantColorExtractor.extractSnappedNeon(
+                                bitmap = bitmap,
+                                fallback = node.color
+                            )
                         }
                     }
                 })

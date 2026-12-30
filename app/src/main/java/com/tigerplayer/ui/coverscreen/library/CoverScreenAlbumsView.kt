@@ -42,6 +42,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
+import com.tigerplayer.ui.theme.TigerDarkColorOverlay
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import com.tigerplayer.ui.coverscreen.core.WetPaintingFadeImage
@@ -124,6 +125,7 @@ fun CoverScreenAlbumsView(
             ?: R.drawable.ic_tiger_logo
     }
 
+    TigerDarkColorOverlay {
     Box(
         modifier = modifier
             .fillMaxSize()
@@ -467,6 +469,7 @@ fun CoverScreenAlbumsView(
                 onDismiss = { tracksToEditTags = null }
             )
         }
+    }
     }
 }
 

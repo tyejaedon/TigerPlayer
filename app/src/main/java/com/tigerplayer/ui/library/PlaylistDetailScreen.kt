@@ -7,7 +7,6 @@ import android.os.Build
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.annotation.RequiresExtension
 import androidx.compose.animation.*
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
@@ -55,8 +54,8 @@ import com.tigerplayer.ui.theme.bounceClick
 import com.tigerplayer.ui.theme.glassEffect
 import com.tigerplayer.ui.theme.rememberTigerAmbientGradient
 import kotlinx.coroutines.launch
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
-@RequiresExtension(extension = Build.VERSION_CODES.TIRAMISU, version = 15)
 @Composable
 @OptIn(ExperimentalMaterial3Api::class)
 fun PlaylistDetailsScreen(
@@ -65,9 +64,9 @@ fun PlaylistDetailsScreen(
     viewModel: PlayerViewModel,
     onBackClick: () -> Unit
 ) {
-    val uiState by viewModel.uiState.collectAsState()
-    val rawPlaylistTracks by viewModel.getPlaylistTracks(playlistId).collectAsState(initial = emptyList())
-    val customPlaylists by viewModel.customPlaylists.collectAsState()
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val rawPlaylistTracks by viewModel.getPlaylistTracks(playlistId).collectAsStateWithLifecycle(initialValue = emptyList())
+    val customPlaylists by viewModel.customPlaylists.collectAsStateWithLifecycle()
 
     val currentPlaylist = customPlaylists.find { it.id == playlistId }
     val playlistArtworkUri = currentPlaylist?.artworkUri
@@ -192,22 +191,26 @@ fun PlaylistDetailsScreen(
                     Box(
                         modifier = Modifier.fillMaxWidth().graphicsLayer { translationY = offsetY }
                     ) {
+                        val latestTracks by rememberUpdatedState(mutableTracks)
+                        val dragTrackId = track.id
                         ChapterSongRow(
                             index = index, track = track, isCurrentTrack = isCurrent,
                             isPlaying = uiState.isPlaying, isEditMode = isEditMode,
-                            onClick = { if (!isEditMode) viewModel.setPlaylistAndPlay(mutableTracks, index) },
+                            onClick = { if (!isEditMode) viewModel.setPlaylistAndPlay(latestTracks, index) },
                             onOptionsClick = { selectedTrackForOptions = track },
-                            modifier = if (isEditMode) Modifier.pointerInput(Unit) {
+                            modifier = if (isEditMode) Modifier.pointerInput(dragTrackId) {
                                 detectDragGesturesAfterLongPress(
                                     onDrag = { change, dragAmount ->
                                         change.consume()
                                         offsetY += dragAmount.y
                                         val itemHeight = 72.dp.toPx()
-                                        if (offsetY > itemHeight && index < mutableTracks.size - 1) {
-                                            mutableTracks = mutableTracks.toMutableList().apply { add(index + 1, removeAt(index)) }
+                                        val currentIdx = latestTracks.indexOfFirst { it.id == dragTrackId }
+                                        if (currentIdx < 0) return@detectDragGesturesAfterLongPress
+                                        if (offsetY > itemHeight && currentIdx < latestTracks.size - 1) {
+                                            mutableTracks = latestTracks.toMutableList().apply { add(currentIdx + 1, removeAt(currentIdx)) }
                                             offsetY -= itemHeight
-                                        } else if (offsetY < -itemHeight && index > 0) {
-                                            mutableTracks = mutableTracks.toMutableList().apply { add(index - 1, removeAt(index)) }
+                                        } else if (offsetY < -itemHeight && currentIdx > 0) {
+                                            mutableTracks = latestTracks.toMutableList().apply { add(currentIdx - 1, removeAt(currentIdx)) }
                                             offsetY += itemHeight
                                         }
                                     },

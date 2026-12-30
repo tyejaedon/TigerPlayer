@@ -63,14 +63,26 @@ fun QueueScreen(
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val haptic = LocalHapticFeedback.current
 
-    var localUpcoming by remember(uiState.upcomingTracks) { mutableStateOf(uiState.upcomingTracks) }
+    // Occurrence-keyed rows preserve stable LazyColumn & pointerInput keys during drag swaps.
+    data class KeyedUpcomingTrack(val stableKey: String, val track: AudioTrack)
+
+    fun toKeyedList(tracks: List<AudioTrack>): List<KeyedUpcomingTrack> {
+        val counts = HashMap<String, Int>(tracks.size)
+        return tracks.map { t ->
+            val occ = counts.getOrDefault(t.id, 0)
+            counts[t.id] = occ + 1
+            KeyedUpcomingTrack("${t.id}#$occ", t)
+        }
+    }
+
+    var localUpcoming by remember { mutableStateOf(toKeyedList(uiState.upcomingTracks)) }
     var dragStartIndex by remember { mutableIntStateOf(-1) }
     var dragCurrentIndex by remember { mutableIntStateOf(-1) }
     var draggedDistance by remember { mutableFloatStateOf(0f) }
 
     LaunchedEffect(uiState.upcomingTracks, dragStartIndex) {
         if (dragStartIndex == -1) {
-            localUpcoming = uiState.upcomingTracks
+            localUpcoming = toKeyedList(uiState.upcomingTracks)
         }
     }
 
@@ -139,18 +151,20 @@ fun QueueScreen(
         }
 
         val autoplayStartOffset = remember(localUpcoming) {
-            localUpcoming.indexOfFirst { it.isAutoQueued }
+            localUpcoming.indexOfFirst { it.track.isAutoQueued }
         }
         val hasAutoQueuedItems = autoplayStartOffset >= 0
+        val latestUpcoming by rememberUpdatedState(localUpcoming)
 
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(bottom = 80.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            itemsIndexed(localUpcoming, key = { index, track -> "${track.id}#$index" }) { index, track ->
+            itemsIndexed(localUpcoming, key = { _, entry -> entry.stableKey }) { index, entry ->
+                val track = entry.track
+                val entryKey = entry.stableKey
                 val isDragging = dragCurrentIndex == index && dragStartIndex != -1
-                val latestIndex by rememberUpdatedState(index)
                 val absoluteIndex = if (uiState.currentIndex >= 0) {
                     uiState.currentIndex + index + 1
                 } else {
@@ -170,13 +184,16 @@ fun QueueScreen(
                 val dragHandleModifier = if (uiState.isShuffleEnabled) {
                     Modifier
                 } else {
-                    Modifier.pointerInput(track.id, index) {
+                    Modifier.pointerInput(entryKey) {
                         detectDragGesturesAfterLongPress(
                             onDragStart = {
-                                dragStartIndex = latestIndex
-                                dragCurrentIndex = latestIndex
-                                draggedDistance = 0f
-                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                val startIdx = latestUpcoming.indexOfFirst { it.stableKey == entryKey }
+                                if (startIdx >= 0) {
+                                    dragStartIndex = startIdx
+                                    dragCurrentIndex = startIdx
+                                    draggedDistance = 0f
+                                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                }
                             },
                             onDragEnd = {
                                 if (dragStartIndex >= 0 && dragCurrentIndex >= 0 && dragStartIndex != dragCurrentIndex) {
@@ -187,7 +204,7 @@ fun QueueScreen(
                                 draggedDistance = 0f
                             },
                             onDragCancel = {
-                                localUpcoming = uiState.upcomingTracks
+                                localUpcoming = toKeyedList(uiState.upcomingTracks)
                                 dragStartIndex = -1
                                 dragCurrentIndex = -1
                                 draggedDistance = 0f
@@ -198,7 +215,7 @@ fun QueueScreen(
                                 val itemHeight = 84.dp.toPx()
                                 val offsetInt = (draggedDistance / itemHeight).toInt()
 
-                                if (offsetInt != 0) {
+                                if (offsetInt != 0 && dragCurrentIndex >= 0) {
                                     val newIndex = (dragCurrentIndex + offsetInt).coerceIn(0, localUpcoming.lastIndex)
                                     if (newIndex != dragCurrentIndex) {
                                         val mutable = localUpcoming.toMutableList()

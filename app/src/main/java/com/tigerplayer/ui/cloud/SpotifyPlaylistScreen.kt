@@ -31,6 +31,7 @@ import com.tigerplayer.ui.theme.bounceClick
 import com.tigerplayer.ui.theme.glassEffect
 import com.tigerplayer.ui.theme.rememberTigerAmbientGradient
 import kotlinx.coroutines.launch
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -41,9 +42,9 @@ fun SpotifyPlaylistScreen(
     viewModel: CloudViewModel,
     onBackClick: () -> Unit
 ) {
-    val tracks by viewModel.currentPlaylistTracks.collectAsState()
-    val isLoading by viewModel.isLoadingTracks.collectAsState()
-    val uiError by viewModel.uiError.collectAsState()
+    val tracks by viewModel.currentPlaylistTracks.collectAsStateWithLifecycle()
+    val isLoading by viewModel.isLoadingTracks.collectAsStateWithLifecycle()
+    val uiError by viewModel.uiError.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val colorScope = rememberCoroutineScope()
 

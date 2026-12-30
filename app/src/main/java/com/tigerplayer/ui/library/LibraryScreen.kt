@@ -19,6 +19,7 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -95,6 +96,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import java.util.concurrent.TimeUnit
 import kotlin.math.abs
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -104,9 +106,9 @@ fun LibraryScreen(
     onNavigateToAlbum: (String) -> Unit,
     onNavigateToPlaylist: (Long, String) -> Unit,
 ) {
-    val uiState by viewModel.uiState.collectAsState()
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     // 🔥 NEW: Pull pre-seeded artist profiles from the VM vault
-    val artistDetails by viewModel.artistDetails.collectAsState()
+    val artistDetails by viewModel.artistDetails.collectAsStateWithLifecycle()
     val context = LocalContext.current
 
     val tabs = listOf("Songs", "Albums", "Artists", "Playlists", "Folders")
@@ -114,7 +116,7 @@ fun LibraryScreen(
     val scope = rememberCoroutineScope()
 
     var isSearchActive by remember { mutableStateOf(false) }
-    val rawSearchQuery by viewModel.rawSearchQuery.collectAsState()
+    val rawSearchQuery by viewModel.rawSearchQuery.collectAsStateWithLifecycle()
     val debouncedQuery = uiState.searchQuery
 
     val matchedArtists = remember(debouncedQuery, uiState.artists) {
@@ -282,7 +284,7 @@ fun AnimatedLibraryHeader(
                     keyboardOptions = KeyboardOptions(
                         imeAction = ImeAction.Search,
                         keyboardType = KeyboardType.Text,
-                        autoCorrect = false
+                        autoCorrectEnabled = false
                     ),
                     keyboardActions = KeyboardActions(
                         onSearch = { keyboardController?.hide() }
@@ -487,7 +489,7 @@ fun SortRow(
 
 @Composable
 fun SongsTab(viewModel: PlayerViewModel, onNavigateToAlbum: (String) -> Unit) {
-    val uiState by viewModel.uiState.collectAsState()
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val currentTrack = uiState.currentTrack
     val tracks = uiState.tracks
@@ -498,7 +500,7 @@ fun SongsTab(viewModel: PlayerViewModel, onNavigateToAlbum: (String) -> Unit) {
     var tracksToEditTags by remember { mutableStateOf<List<AudioTrack>?>(null) }
     var isSelectionMode by remember { mutableStateOf(false) }
     var selectedTrackIds by remember { mutableStateOf<Set<String>>(emptySet()) }
-    val playlists by viewModel.customPlaylists.collectAsState(initial = emptyList())
+    val playlists by viewModel.customPlaylists.collectAsStateWithLifecycle(initialValue = emptyList())
 
 
 
@@ -700,7 +702,7 @@ fun SongsTab(viewModel: PlayerViewModel, onNavigateToAlbum: (String) -> Unit) {
 
 @Composable
 fun AlbumsTab(viewModel: PlayerViewModel, onNavigateToAlbum: (String) -> Unit) {
-    val uiState by viewModel.uiState.collectAsState()
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val albums = uiState.albums
     val gridState = rememberLazyGridState()
     val hapticFeedback = LocalHapticFeedback.current
@@ -759,7 +761,10 @@ fun AlbumsTab(viewModel: PlayerViewModel, onNavigateToAlbum: (String) -> Unit) {
                 horizontalArrangement = Arrangement.spacedBy(20.dp),
                 verticalArrangement = Arrangement.spacedBy(28.dp)
             ) {
-                items(items = albums, key = { album -> "alb_${album.name.hashCode()}" }) { album ->
+                itemsIndexed(
+                    items = albums,
+                    key = { idx, album -> "alb_${album.name.length}:${album.name}_${album.artist}_$idx" }
+                ) { _, album ->
                     var itemYOffset by remember { mutableStateOf(0f) }
                     val albumKey = com.tigerplayer.engine.playback.PlaybackQueuePolicy.normalizeAlbumKey(album.name)
                     val orderIndex = selectedAlbumKeys.indexOf(albumKey).takeIf { it >= 0 }?.plus(1)
@@ -853,8 +858,8 @@ fun AlbumsTab(viewModel: PlayerViewModel, onNavigateToAlbum: (String) -> Unit) {
 
 @Composable
 fun ArtistsTab(viewModel: PlayerViewModel, onNavigateToArtist: (String) -> Unit) {
-    val uiState by viewModel.uiState.collectAsState()
-    val artistDetailsMap by viewModel.artistDetails.collectAsState()
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val artistDetailsMap by viewModel.artistDetails.collectAsStateWithLifecycle()
 
     val artists = uiState.artists
     val gridState = rememberLazyGridState()
@@ -945,9 +950,9 @@ fun PlaylistsTab(
     onNavigateToPlaylist: (Long, String) -> Unit,
     smartPlaylistViewModel: SmartPlaylistViewModel = hiltViewModel()
 ) {
-    val playlists by viewModel.customPlaylists.collectAsState(initial = emptyList())
-    val smartPlaylists by smartPlaylistViewModel.smartPlaylists.collectAsState()
-    val uiState by viewModel.uiState.collectAsState()
+    val playlists by viewModel.customPlaylists.collectAsStateWithLifecycle(initialValue = emptyList())
+    val smartPlaylists by smartPlaylistViewModel.smartPlaylists.collectAsStateWithLifecycle()
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val likedPlaylist = remember(playlists) { playlists.find { it.id == LIKED_SONGS_ID } }
     val userPlaylists = remember(playlists) { playlists.filterNot { it.id == LIKED_SONGS_ID } }
 
@@ -966,7 +971,7 @@ fun PlaylistsTab(
         val sp = selectedSmartPlaylist
         if (sp == null) kotlinx.coroutines.flow.flowOf(emptyList())
         else smartPlaylistViewModel.observeTracks(sp)
-    }.collectAsState(initial = emptyList())
+    }.collectAsStateWithLifecycle(initialValue = emptyList())
 
     val importM3uLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.OpenDocument()
@@ -1270,9 +1275,9 @@ fun PlaylistsTab(
 
 @Composable
 fun FoldersTab(viewModel: PlayerViewModel, onNavigateToAlbum: (String) -> Unit) {
-    val uiState by viewModel.uiState.collectAsState()
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val currentTrack = uiState.currentTrack
-    val playlists by viewModel.customPlaylists.collectAsState(initial = emptyList())
+    val playlists by viewModel.customPlaylists.collectAsStateWithLifecycle(initialValue = emptyList())
     var trackForOptions by remember { mutableStateOf<AudioTrack?>(null) }
 
     // Local tracks are the only ones with a filesystem `path`, so remote/Navidrome tracks are
@@ -1772,17 +1777,6 @@ fun PremiumActionRow(icon: ImageVector, title: String, onClick: () -> Unit) {
             fontWeight = FontWeight.Black,
             letterSpacing = 1.sp
         )
-    }
-}
-
-@Composable
-fun ArchiveLoadingState(message: String) {
-    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            CircularProgressIndicator(color = MaterialTheme.aardBlue, modifier = Modifier.size(48.dp), strokeWidth = 6.dp)
-            Spacer(modifier = Modifier.height(24.dp))
-            Text(text = message.uppercase(), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f), letterSpacing = 3.sp, fontWeight = FontWeight.Black)
-        }
     }
 }
 

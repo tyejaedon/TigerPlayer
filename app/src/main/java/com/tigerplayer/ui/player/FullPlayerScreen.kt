@@ -1,7 +1,6 @@
 @file:SuppressLint("NewApi")
 package com.tigerplayer.ui.player
 
-// ...existing code...
 import android.annotation.SuppressLint
 import android.content.Context
 import android.graphics.drawable.BitmapDrawable
@@ -83,8 +82,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import kotlinx.coroutines.launch
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.blur
@@ -195,21 +196,21 @@ fun FullPlayerScreen(
     val backgroundArtModel = remember(currentTrack.artworkUri, uiState.artistImageUrl) {
         uiState.artistImageUrl?.takeIf { it.isNotBlank() } ?: currentTrack.artworkUri
     }
-    val imageRequest = remember(backgroundArtModel, themePrimary, themeOnSurface) {
+    val paletteScope = rememberCoroutineScope()
+    val imageRequest = remember(backgroundArtModel, themePrimary, themeOnSurface, themeSurface) {
         ImageRequest.Builder(context)
             .data(backgroundArtModel)
             .crossfade(true)
             .allowHardware(false)
             .listener(onSuccess = { _, result ->
                 val bitmap = (result.drawable as? BitmapDrawable)?.bitmap
-                bitmap?.let { b ->
-                    androidx.palette.graphics.Palette.from(b).generate { palette ->
-                        val extractedColor = palette?.vibrantSwatch?.rgb
-                            ?: palette?.mutedSwatch?.rgb
-                            ?: palette?.dominantSwatch?.rgb
-                            ?: themeSurface.toArgb()
-
-                        val resolvedBackground = Color(extractedColor)
+                if (bitmap != null) {
+                    paletteScope.launch {
+                        val extractedPalette = com.tigerplayer.ui.theme.DominantColorExtractor.extractCoverNeonPalette(
+                            bitmap = bitmap,
+                            fallback = com.tigerplayer.ui.theme.DefaultCoverNeonPalette.copy(primary = themeSurface)
+                        )
+                        val resolvedBackground = extractedPalette.primary
                         val resolvedText = themeOnSurface.ensureVisibleOn(
                             background = resolvedBackground,
                             minContrast = 7.0
@@ -224,10 +225,11 @@ fun FullPlayerScreen(
                         dynamicAccentColor = resolvedAccent
                         viewModel.updateTrackColor(resolvedAccent)
 
-                        val cVibrant = palette?.vibrantSwatch?.let { floatArrayOf(Color(it.rgb).red, Color(it.rgb).green, Color(it.rgb).blue) }
-                        val cDominant = palette?.dominantSwatch?.let { floatArrayOf(Color(it.rgb).red, Color(it.rgb).green, Color(it.rgb).blue) }
-                        val cMuted = palette?.mutedSwatch?.let { floatArrayOf(Color(it.rgb).red, Color(it.rgb).green, Color(it.rgb).blue) }
-                        val paletteColors = listOfNotNull(cVibrant, cDominant, cMuted).ifEmpty { null }
+                        val paletteColors = listOf(
+                            floatArrayOf(extractedPalette.primary.red, extractedPalette.primary.green, extractedPalette.primary.blue),
+                            floatArrayOf(extractedPalette.secondary.red, extractedPalette.secondary.green, extractedPalette.secondary.blue),
+                            floatArrayOf(extractedPalette.tertiary.red, extractedPalette.tertiary.green, extractedPalette.tertiary.blue)
+                        )
                         viewModel.fluidRenderer.updatePaletteColors(paletteColors)
                     }
                 }
@@ -624,27 +626,28 @@ fun CinematicZoomImage(
     model: Any,
     animated: Boolean = true
 ) {
-    val scale = if (animated) {
-        val transition = rememberInfiniteTransition(label = "CinematicZoom")
-        transition.animateFloat(
-            initialValue = 1.0f,
-            targetValue = 1.15f,
-            animationSpec = infiniteRepeatable(
-                animation = tween(10000, easing = LinearEasing),
-                repeatMode = RepeatMode.Reverse
-            ),
-            label = "Scale"
-        ).value
-    } else {
-        1.0f
-    }
+    // Call transition unconditionally and defer animated value reads into graphicsLayer draw phase.
+    val transition = rememberInfiniteTransition(label = "CinematicZoom")
+    val scaleState = transition.animateFloat(
+        initialValue = 1.0f,
+        targetValue = 1.15f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(10000, easing = LinearEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "Scale"
+    )
 
     AsyncImage(
         model = model,
         contentDescription = null,
         modifier = Modifier
             .fillMaxSize()
-            .graphicsLayer(scaleX = scale, scaleY = scale),
+            .graphicsLayer {
+                val s = if (animated) scaleState.value else 1.0f
+                scaleX = s
+                scaleY = s
+            },
         contentScale = ContentScale.Crop
     )
 }
@@ -930,7 +933,7 @@ internal fun PlaybackRateDialog(
         mutableStateOf(ratioToSemitones(initialPitchRatio).roundToInt().toFloat().coerceIn(-12f, 12f))
     }
 
-    val dialogTextColor = Color(0xFFE9EEF8)
+    val dialogTextColor = MaterialTheme.colorScheme.onSurface
     val dialogSecondaryColor = dialogTextColor.copy(alpha = 0.65f)
     val accentColor = Color(0xFF4FC3F7)
     val dialogShape = RoundedCornerShape(28.dp)
@@ -948,7 +951,7 @@ internal fun PlaybackRateDialog(
                 .fillMaxWidth()
                 .clip(dialogShape)
                 .glassEffect(dialogShape, isOpaque = true)
-                .border(1.dp, Color.White.copy(alpha = 0.14f), dialogShape)
+                .border(1.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = 0.14f), dialogShape)
                 .padding(20.dp)
         ) {
             Column(
@@ -1144,7 +1147,6 @@ fun HeaderRitual(
                 IconButton(
                     onClick = onCollapse,
                     modifier = Modifier
-                        .bounceClick { onCollapse() }
                         .background(buttonBg, CircleShape)
                         .border(0.75.dp, buttonBorder, CircleShape)
                 ) {

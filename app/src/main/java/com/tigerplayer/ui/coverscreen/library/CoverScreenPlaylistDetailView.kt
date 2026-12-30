@@ -50,6 +50,7 @@ import androidx.compose.material.icons.rounded.Shuffle
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import com.tigerplayer.ui.theme.TigerDarkColorOverlay
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
@@ -186,6 +187,7 @@ fun CoverScreenPlaylistDetailView(
         }
     }
 
+    TigerDarkColorOverlay {
     Box(
         modifier = modifier
             .fillMaxSize()
@@ -673,6 +675,7 @@ fun CoverScreenPlaylistDetailView(
             onDismiss = { tracksToEditTags = null }
         )
     }
+    }
 }
 
 @Composable
@@ -776,7 +779,7 @@ private fun CoverScreenPlaylistTrackRow(
                     onClick = { onMoveUp?.invoke() },
                     enabled = onMoveUp != null,
                     modifier = Modifier
-                        .size(32.dp)
+                        .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
                         .testTag(CoverScreenTestTags.playlistTrackMoveUp(track.id))
                 ) {
                     Icon(
@@ -792,7 +795,7 @@ private fun CoverScreenPlaylistTrackRow(
                     onClick = { onMoveDown?.invoke() },
                     enabled = onMoveDown != null,
                     modifier = Modifier
-                        .size(32.dp)
+                        .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
                         .testTag(CoverScreenTestTags.playlistTrackMoveDown(track.id))
                 ) {
                     Icon(
@@ -807,7 +810,7 @@ private fun CoverScreenPlaylistTrackRow(
                 IconButton(
                     onClick = onRemoveClick,
                     modifier = Modifier
-                        .size(32.dp)
+                        .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
                         .testTag(CoverScreenTestTags.playlistTrackRemove(track.id))
                 ) {
                     Icon(
@@ -827,7 +830,7 @@ private fun CoverScreenPlaylistTrackRow(
 
                 IconButton(
                     onClick = onOptionsClick,
-                    modifier = Modifier.size(32.dp)
+                    modifier = Modifier.defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
                 ) {
                     Icon(
                         imageVector = WitcherIcons.Options,

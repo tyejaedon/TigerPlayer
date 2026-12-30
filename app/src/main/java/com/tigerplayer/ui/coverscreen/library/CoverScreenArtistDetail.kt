@@ -112,15 +112,15 @@ internal fun CoverScreenArtistView(
             ArtistUtils.getBaseArtist(track.artist).equals(baseName, ignoreCase = true)
         }
     }
-    val artistAlbums = remember(albums, artist.id, baseName, tracks) {
+    val artistAlbumKeys = remember(artistTracks) {
+        artistTracks.map { coverScreenAlbumKey(it.album, it.artist) }.toHashSet()
+    }
+    val artistAlbums = remember(albums, artist.id, baseName, artistAlbumKeys) {
         albums.filter { album ->
-            album.artistId.equals(artist.id, ignoreCase = true) ||
-                album.artistId.equals(baseName, ignoreCase = true) ||
-                ArtistUtils.getBaseArtist(album.artistId).equals(baseName, ignoreCase = true) ||
-                tracks.any { track ->
-                    coverScreenAlbumKey(track.album, track.artist) == coverScreenAlbumKey(album.name, album.artistId) &&
-                        ArtistUtils.getBaseArtist(track.artist).equals(baseName, ignoreCase = true)
-                }
+            album.artistName.equals(artist.id, ignoreCase = true) ||
+                album.artistName.equals(baseName, ignoreCase = true) ||
+                ArtistUtils.getBaseArtist(album.artistName).equals(baseName, ignoreCase = true) ||
+                coverScreenAlbumKey(album.name, album.artistName) in artistAlbumKeys
         }
     }
 

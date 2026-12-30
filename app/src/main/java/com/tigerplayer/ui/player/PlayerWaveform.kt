@@ -120,28 +120,27 @@ fun PlayerWaveform(
         }
     }
 
-    val (phase, animatedEnergy, animatedFlux) = if (shouldAnimate) {
-        val transition = rememberInfiniteTransition(label = "WaveformTransition")
-        val animatedPhase by transition.animateFloat(
-            initialValue = 0f,
-            targetValue = (Math.PI * 2.0).toFloat(),
-            animationSpec = infiniteRepeatable(animation = tween(durationMillis = 900, easing = LinearEasing)),
-            label = "WavePhase"
-        )
-        val energyState by animateFloatAsState(
-            targetValue = (0.2f + energy * 0.9f).coerceIn(0.2f, 1.2f),
-            animationSpec = tween(120),
-            label = "WaveEnergy"
-        )
-        val fluxState by animateFloatAsState(
-            targetValue = flux.coerceIn(0f, 1f),
-            animationSpec = tween(60),
-            label = "WaveFlux"
-        )
-        Triple(animatedPhase, energyState, fluxState)
-    } else {
-        Triple(0f, (0.2f + energy * 0.9f).coerceIn(0.2f, 1.2f), 0f)
-    }
+    // Call animation hooks unconditionally so Compose slot table stays stable when shouldAnimate flips.
+    val transition = rememberInfiniteTransition(label = "WaveformTransition")
+    val animatedPhase by transition.animateFloat(
+        initialValue = 0f,
+        targetValue = (Math.PI * 2.0).toFloat(),
+        animationSpec = infiniteRepeatable(animation = tween(durationMillis = 900, easing = LinearEasing)),
+        label = "WavePhase"
+    )
+    val energyState by animateFloatAsState(
+        targetValue = (0.2f + energy * 0.9f).coerceIn(0.2f, 1.2f),
+        animationSpec = tween(120),
+        label = "WaveEnergy"
+    )
+    val fluxState by animateFloatAsState(
+        targetValue = if (shouldAnimate) flux.coerceIn(0f, 1f) else 0f,
+        animationSpec = tween(60),
+        label = "WaveFlux"
+    )
+    val phase = if (shouldAnimate) animatedPhase else 0f
+    val animatedEnergy = if (shouldAnimate) energyState else (0.2f + energy * 0.9f).coerceIn(0.2f, 1.2f)
+    val animatedFlux = if (shouldAnimate) fluxState else 0f
 
     val points = remember(amplitudes) {
         WaveformComputation.calculateWaveformPoints(amplitudes, 32)

@@ -269,87 +269,22 @@ private fun CoverScreenEqualizerLayout(
         )
 
         // 2. Frequency Response Curve Preview (Interactive, Parity with Main Screen)
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(220.dp)
-                .glassEffect(RoundedCornerShape(14.dp))
-        ) {
-            Box(modifier = Modifier.fillMaxSize()) {
-                EqualizerFrequencyCurve(
-                    points = state.frequencyCurvePoints,
-                    bands = state.bands,
-                    isInteractive = true,
-                    selectedBandIndex = state.selectedBandIndex,
-                    audioFrame = state.audioReactiveFrame,
-                    onNodeDragged = { idx, newFreq, newGain ->
-                        if (state.autoEqModel != null) {
-                            viewModel.updateBandFrequency(idx, newFreq)
-                        }
-                        viewModel.updateBandGain(idx, newGain)
-                    },
-                    onBandSelected = viewModel::setSelectedBand,
-                    modifier = Modifier.fillMaxSize(),
-                    curveColor = if (state.isEqEnabled) TigerCyberCyan else Color.Gray
-                )
-
-                // Headroom Badge
-                Row(
-                    modifier = Modifier
-                        .align(Alignment.TopEnd)
-                        .padding(6.dp)
-                        .background(Color.Black.copy(alpha = 0.65f), RoundedCornerShape(6.dp))
-                        .padding(horizontal = 6.dp, vertical = 2.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    if (state.isClippingImminent) {
-                        Icon(
-                            imageVector = Icons.Default.Warning,
-                            contentDescription = "Clipping Warning",
-                            tint = TigerNeonOrange,
-                            modifier = Modifier.size(10.dp)
-                        )
-                        Spacer(modifier = Modifier.width(3.dp))
-                    }
-                    Text(
-                        text = "PK: ${String.format(Locale.US, "%+.1f", state.compositePeakDb)} • HR: ${String.format(Locale.US, "%+.1f", state.effectiveAutoMakeupDb)} dB",
-                        fontSize = 8.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = if (state.isClippingImminent) TigerNeonOrange else Color.White.copy(alpha = 0.8f)
-                    )
-                }
-
-                // Active Preset / AutoEq Label + Status Message
-                Row(
-                    modifier = Modifier
-                        .align(Alignment.BottomStart)
-                        .fillMaxWidth()
-                        .padding(6.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = state.activePresetName,
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f, fill = false)
-                    )
-                    if (!state.statusMessage.isNullOrBlank()) {
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text(
-                            text = state.statusMessage,
-                            style = MaterialTheme.typography.labelSmall,
-                            color = TigerCyberCyan,
-                            fontSize = 9.sp,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
-                }
-            }
-        }
+        InteractiveCurveSection(
+            points = state.frequencyCurvePoints,
+            bands = state.bands,
+            selectedBandIndex = state.selectedBandIndex,
+            audioFrame = viewModel.audioReactiveFrame.collectAsStateWithLifecycle().value,
+            isEqEnabled = state.isEqEnabled,
+            isAutoEqActive = state.autoEqModel != null,
+            peakText = "PK: ${String.format(Locale.US, "%+.1f", state.compositePeakDb)} • HR: ${String.format(Locale.US, "%+.1f", state.effectiveAutoMakeupDb)} dB",
+            isClippingImminent = state.isClippingImminent,
+            presetLabel = state.activePresetName,
+            statusMessage = state.statusMessage,
+            onUpdateBandFrequencyAndGain = viewModel::updateBandFrequencyAndGain,
+            onUpdateBandGain = viewModel::updateBandGain,
+            onBandSelected = viewModel::setSelectedBand,
+            isCompact = true
+        )
 
         // AutoEq Headphone Catalog, Restore & Remove Bar + Band Mode Selector
         val isCoverAutoEqModified = state.isAutoEqModified && state.autoEqModel != null
@@ -479,43 +414,12 @@ private fun CoverScreenEqualizerLayout(
         }
 
         // Preamp & Headroom Bar (Parity with Main Screen)
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .glassEffect(RoundedCornerShape(12.dp))
-                .padding(horizontal = 12.dp, vertical = 8.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text(
-                text = androidx.compose.ui.res.stringResource(com.tigerplayer.R.string.eq_preamp_label),
-                style = MaterialTheme.typography.labelSmall,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                fontSize = 10.sp
-            )
-            Spacer(modifier = Modifier.width(10.dp))
-            Slider(
-                value = state.preampDb,
-                onValueChange = viewModel::setPreamp,
-                valueRange = -15f..6f,
-                modifier = Modifier
-                    .weight(1f)
-                    .height(40.dp)
-                    .testTag("CoverEqPreampSlider"),
-                colors = SliderDefaults.colors(
-                    thumbColor = TigerCyberCyan,
-                    activeTrackColor = TigerCyberCyan
-                )
-            )
-            Spacer(modifier = Modifier.width(10.dp))
-            Text(
-                text = String.format(Locale.US, "%+.1f dB", state.preampDb),
-                style = MaterialTheme.typography.labelSmall,
-                fontWeight = FontWeight.Bold,
-                fontSize = 11.sp,
-                color = if (state.preampDb > 0f) TigerNeonOrange else MaterialTheme.colorScheme.onSurface
-            )
-        }
+        PreampSliderBar(
+            preampDb = state.preampDb,
+            onPreampChange = viewModel::setPreamp,
+            isCompact = true,
+            sliderTestTag = "CoverEqPreampSlider"
+        )
 
         // 3. Band Selector & Fine-Tune Cards
         LazyRow(
@@ -567,8 +471,7 @@ private fun CoverScreenEqualizerLayout(
                         IconButton(
                             onClick = { viewModel.stepBandGain(index, 0.5f) },
                             modifier = Modifier
-                                .defaultMinSize(minWidth = 40.dp, minHeight = 40.dp)
-                                .size(40.dp)
+                                .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
                                 .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.10f), CircleShape)
                                 .testTag("EqBandInc_$index")
                         ) {
@@ -583,8 +486,7 @@ private fun CoverScreenEqualizerLayout(
                         IconButton(
                             onClick = { viewModel.stepBandGain(index, -0.5f) },
                             modifier = Modifier
-                                .defaultMinSize(minWidth = 40.dp, minHeight = 40.dp)
-                                .size(40.dp)
+                                .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
                                 .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.10f), CircleShape)
                                 .testTag("EqBandDec_$index")
                         ) {
@@ -622,52 +524,11 @@ private fun CoverScreenEqualizerLayout(
         }
 
         // Precision Faders Overlay Trigger (Parity with Main Screen)
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(48.dp)
-                .background(
-                    brush = Brush.horizontalGradient(
-                        colors = listOf(
-                            TigerCyberCyan.copy(alpha = 0.22f),
-                            TigerNeonOrange.copy(alpha = 0.18f),
-                            TigerCyberCyan.copy(alpha = 0.22f)
-                        )
-                    ),
-                    shape = RoundedCornerShape(24.dp)
-                )
-                .border(
-                    width = 1.dp,
-                    brush = Brush.horizontalGradient(
-                        colors = listOf(TigerCyberCyan, TigerNeonOrange, TigerCyberCyan)
-                    ),
-                    shape = RoundedCornerShape(24.dp)
-                )
-                .bounceClick { showFaderOverlay = true }
-                .testTag("CoverTuneFrequencyBandsButton"),
-            contentAlignment = Alignment.Center
-        ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.Center
-            ) {
-                Icon(
-                    imageVector = Icons.Default.GraphicEq,
-                    contentDescription = null,
-                    tint = TigerCyberCyan,
-                    modifier = Modifier.size(18.dp)
-                )
-                Spacer(modifier = Modifier.width(8.dp))
-                Text(
-                    text = androidx.compose.ui.res.stringResource(com.tigerplayer.R.string.eq_tune_bands_button),
-                    style = MaterialTheme.typography.labelSmall,
-                    fontWeight = FontWeight.Black,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    letterSpacing = 1.sp,
-                    fontSize = 11.sp
-                )
-            }
-        }
+        TuneBandsButton(
+            onClick = { showFaderOverlay = true },
+            testTag = "CoverTuneFrequencyBandsButton",
+            isCompact = true
+        )
 
         // 4. Quick Presets & AutoEq Bar
         Row(
@@ -1057,175 +918,43 @@ private fun MainAppStudioEqualizerLayout(
         Spacer(modifier = Modifier.height(12.dp))
 
         // 3. Interactive Frequency Response Curve
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(280.dp)
-                .glassEffect(RoundedCornerShape(16.dp))
-                .border(1.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f), RoundedCornerShape(16.dp))
-        ) {
-            Box(modifier = Modifier.fillMaxSize()) {
-                EqualizerFrequencyCurve(
-                    points = state.frequencyCurvePoints,
-                    bands = state.bands,
-                    isInteractive = true,
-                    selectedBandIndex = state.selectedBandIndex,
-                    audioFrame = state.audioReactiveFrame,
-                    onNodeDragged = { idx, newFreq, newGain ->
-                        if (state.autoEqModel != null) {
-                            viewModel.updateBandFrequency(idx, newFreq)
-                        }
-                        viewModel.updateBandGain(idx, newGain)
-                    },
-                    onBandSelected = viewModel::setSelectedBand,
-                    modifier = Modifier.fillMaxSize(),
-                    curveColor = if (state.isEqEnabled) TigerCyberCyan else Color.Gray
-                )
-
-                // Headroom Telemetry
-                Row(
-                    modifier = Modifier
-                        .align(Alignment.TopEnd)
-                        .padding(10.dp)
-                        .background(Color.Black.copy(alpha = 0.75f), RoundedCornerShape(8.dp))
-                        .padding(horizontal = 8.dp, vertical = 4.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    if (state.isClippingImminent) {
-                        Icon(
-                            imageVector = Icons.Default.Warning,
-                            contentDescription = "Clipping Imminent",
-                            tint = TigerNeonOrange,
-                            modifier = Modifier.size(12.dp)
-                        )
-                        Spacer(modifier = Modifier.width(4.dp))
-                    }
-                    Text(
-                        text = "Peak: ${String.format(Locale.US, "%+.1f", state.compositePeakDb)} dB • HR: ${String.format(Locale.US, "%+.1f", state.effectiveAutoMakeupDb)} dB",
-                        fontSize = 10.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = if (state.isClippingImminent) TigerNeonOrange else EmeraldNeon
-                    )
-                }
-
-                // Active Preset / Status Bar
-                Row(
-                    modifier = Modifier
-                        .align(Alignment.BottomStart)
-                        .fillMaxWidth()
-                        .padding(10.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = androidx.compose.ui.res.stringResource(
-                            com.tigerplayer.R.string.eq_profile_label,
-                            state.activePresetName.uppercase(androidx.compose.ui.platform.LocalConfiguration.current.locales[0])
-                        ),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                    if (state.statusMessage?.isNotBlank() ?: false) {
-                        Text(
-                            text = state.statusMessage,
-                            style = MaterialTheme.typography.labelSmall,
-                            color = TigerCyberCyan,
-                            fontSize = 10.sp,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
-                }
-            }
-        }
+        InteractiveCurveSection(
+            points = state.frequencyCurvePoints,
+            bands = state.bands,
+            selectedBandIndex = state.selectedBandIndex,
+            audioFrame = viewModel.audioReactiveFrame.collectAsStateWithLifecycle().value,
+            isEqEnabled = state.isEqEnabled,
+            isAutoEqActive = state.autoEqModel != null,
+            peakText = "Peak: ${String.format(Locale.US, "%+.1f", state.compositePeakDb)} dB • HR: ${String.format(Locale.US, "%+.1f", state.effectiveAutoMakeupDb)} dB",
+            isClippingImminent = state.isClippingImminent,
+            presetLabel = androidx.compose.ui.res.stringResource(
+                com.tigerplayer.R.string.eq_profile_label,
+                state.activePresetName.uppercase(androidx.compose.ui.platform.LocalConfiguration.current.locales[0])
+            ),
+            statusMessage = state.statusMessage,
+            onUpdateBandFrequencyAndGain = viewModel::updateBandFrequencyAndGain,
+            onUpdateBandGain = viewModel::updateBandGain,
+            onBandSelected = viewModel::setSelectedBand,
+            isCompact = false
+        )
 
         Spacer(modifier = Modifier.height(12.dp))
 
         // 4. Preamp & Headroom Bar
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .glassEffect(RoundedCornerShape(12.dp))
-                .padding(horizontal = 14.dp, vertical = 8.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text(
-                text = androidx.compose.ui.res.stringResource(com.tigerplayer.R.string.eq_preamp_label),
-                style = MaterialTheme.typography.labelSmall,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            Spacer(modifier = Modifier.width(10.dp))
-            Slider(
-                value = state.preampDb,
-                onValueChange = viewModel::setPreamp,
-                valueRange = -15f..6f,
-                modifier = Modifier.weight(1f),
-                colors = SliderDefaults.colors(
-                    thumbColor = TigerCyberCyan,
-                    activeTrackColor = TigerCyberCyan
-                )
-            )
-            Spacer(modifier = Modifier.width(10.dp))
-            Text(
-                text = String.format(Locale.US, "%+.1f dB", state.preampDb),
-                style = MaterialTheme.typography.labelSmall,
-                fontWeight = FontWeight.Bold,
-                color = if (state.preampDb > 0f) TigerNeonOrange else MaterialTheme.colorScheme.onSurface
-            )
-        }
+        PreampSliderBar(
+            preampDb = state.preampDb,
+            onPreampChange = viewModel::setPreamp,
+            isCompact = false
+        )
 
         Spacer(modifier = Modifier.height(12.dp))
 
         // 5. Glowing Capsule "TUNE FREQUENCY BANDS" Action Button (Same Width as Preamp)
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(52.dp)
-                .shadow(16.dp, RoundedCornerShape(26.dp), spotColor = TigerCyberCyan)
-                .background(
-                    brush = Brush.horizontalGradient(
-                        colors = listOf(
-                            TigerCyberCyan.copy(alpha = 0.25f),
-                            TigerNeonOrange.copy(alpha = 0.2f),
-                            TigerCyberCyan.copy(alpha = 0.25f)
-                        )
-                    ),
-                    shape = RoundedCornerShape(26.dp)
-                )
-                .border(
-                    width = 1.5.dp,
-                    brush = Brush.horizontalGradient(
-                        colors = listOf(TigerCyberCyan, TigerNeonOrange, TigerCyberCyan)
-                    ),
-                    shape = RoundedCornerShape(26.dp)
-                )
-                .bounceClick { showFaderOverlay = true }
-                .testTag("TuneFrequencyBandsButton"),
-            contentAlignment = Alignment.Center
-        ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.Center
-            ) {
-                Icon(
-                    imageVector = Icons.Default.GraphicEq,
-                    contentDescription = null,
-                    tint = TigerCyberCyan,
-                    modifier = Modifier.size(22.dp)
-                )
-                Spacer(modifier = Modifier.width(10.dp))
-                Text(
-                    text = androidx.compose.ui.res.stringResource(com.tigerplayer.R.string.eq_tune_bands_button),
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.Black,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    letterSpacing = 1.2.sp
-                )
-            }
-        }
+        TuneBandsButton(
+            onClick = { showFaderOverlay = true },
+            testTag = "TuneFrequencyBandsButton",
+            isCompact = false
+        )
 
         Spacer(modifier = Modifier.height(12.dp))
 
@@ -1402,12 +1131,13 @@ private fun FrequencyBandsTuningOverlay(
                         bands = state.bands,
                         isInteractive = true,
                         selectedBandIndex = state.selectedBandIndex,
-                        audioFrame = state.audioReactiveFrame,
+                        audioFrame = viewModel.audioReactiveFrame.collectAsStateWithLifecycle().value,
                         onNodeDragged = { idx, newFreq, newGain ->
                             if (state.autoEqModel != null) {
-                                viewModel.updateBandFrequency(idx, newFreq)
+                                viewModel.updateBandFrequencyAndGain(idx, newFreq, newGain)
+                            } else {
+                                viewModel.updateBandGain(idx, newGain)
                             }
-                            viewModel.updateBandGain(idx, newGain)
                         },
                         onBandSelected = viewModel::setSelectedBand,
                         modifier = Modifier.fillMaxSize(),

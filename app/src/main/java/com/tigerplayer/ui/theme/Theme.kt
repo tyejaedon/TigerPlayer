@@ -84,9 +84,12 @@ fun TigerPlayerTheme(
         TigerAccentStyle.SPECTRAL_VIOLET -> TigerSpectralViolet
     }
 
+    val onAccent = if (accent.luminance() > 0.45f) Color(0xFF101318) else Color.White
+
     val scheme = if (darkTheme) {
         DarkColorScheme.copy(
             primary = accent,
+            onPrimary = onAccent,
             secondary = when (accentStyle) {
                 TigerAccentStyle.NEON_RED -> TigerNeonOrange
                 else -> accent.copy(alpha = 0.82f)
@@ -96,6 +99,7 @@ fun TigerPlayerTheme(
     } else {
         LightColorScheme.copy(
             primary = accent,
+            onPrimary = onAccent,
             secondary = when (accentStyle) {
                 TigerAccentStyle.NEON_RED -> TigerNeonOrange
                 else -> accent.copy(alpha = 0.82f)

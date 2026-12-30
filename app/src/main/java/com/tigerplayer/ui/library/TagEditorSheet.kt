@@ -36,13 +36,18 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import com.tigerplayer.data.model.ArtworkEditAction
 import com.tigerplayer.data.model.AudioTrack
 import com.tigerplayer.ui.theme.TigerPlayerTheme
 import com.tigerplayer.ui.theme.aardBlue
 import com.tigerplayer.ui.theme.igniRed
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.io.ByteArrayOutputStream
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
 object TagEditorTestTags {
     const val SHEET = "tag_editor_sheet"
@@ -61,8 +66,9 @@ fun TagEditorSheet(
     onSaved: () -> Unit = {},
     viewModel: TagEditorViewModel = hiltViewModel()
 ) {
-    val uiState by viewModel.uiState.collectAsState()
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
+    val coroutineScope = rememberCoroutineScope()
 
     LaunchedEffect(tracks) {
         viewModel.openForTracks(tracks)
@@ -91,12 +97,21 @@ fun TagEditorSheet(
         contract = ActivityResultContracts.PickVisualMedia()
     ) { uri ->
         if (uri != null) {
-            val bytes = context.contentResolver.openInputStream(uri)?.use { stream ->
-                val raw = stream.readBytes()
-                normalizeArtworkBytes(raw)
-            }
-            if (bytes != null) {
-                viewModel.replaceArtwork(bytes, "image/jpeg")
+            coroutineScope.launch {
+                val bytes = try {
+                    withContext(Dispatchers.IO) {
+                        context.contentResolver.openInputStream(uri)?.use { stream ->
+                            normalizeArtworkBytes(stream.readBytes())
+                        }
+                    }
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                    null
+                }
+                if (bytes != null) {
+                    viewModel.replaceArtwork(bytes, "image/jpeg")
+                }
             }
         }
     }

@@ -38,6 +38,9 @@ class CloudViewModel @Inject constructor(
     private val _isLoadingAlbums = MutableStateFlow(false)
     val isLoadingAlbums = _isLoadingAlbums.asStateFlow()
 
+    private val _isLoadingPlaylists = MutableStateFlow(false)
+    val isLoadingPlaylists = _isLoadingPlaylists.asStateFlow()
+
     private val _searchQuery = MutableStateFlow("")
     val searchQuery = _searchQuery.asStateFlow()
 
@@ -184,14 +187,14 @@ class CloudViewModel @Inject constructor(
     private fun fetchUserPlaylists(forceRefresh: Boolean = false) {
         viewModelScope.launch {
             val token = ensureValidToken() ?: return@launch
-            _isLoadingTracks.value = true
+            _isLoadingPlaylists.value = true
             try {
                 spotifyRepository.fetchUserPlaylists(token, forceRefresh = forceRefresh)
             } catch (e: Exception) {
                 if (e is CancellationException) throw e
                 _uiError.value = "Couldn't load your playlists. Please try again."
             } finally {
-                _isLoadingTracks.value = false
+                _isLoadingPlaylists.value = false
             }
         }
     }

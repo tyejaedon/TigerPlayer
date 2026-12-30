@@ -405,12 +405,21 @@ private fun NavBackStackEntry.decodeArg(
     key: String,
     fallback: String = ""
 ): String {
-    return Uri.decode(arguments?.getString(key) ?: fallback)
+    // Navigation Compose already percent-decodes route arguments once; avoid double-decoding
+    // (which mangles literal '%' / '+' in track, album, and playlist titles).
+    return arguments?.getString(key) ?: fallback
 }
 
 private fun NavBackStackEntry.decodeNullableUrl(key: String): String? {
-    val raw = arguments?.getString(key)
-    return raw?.takeIf { it.isNotEmpty() }?.let {
-        URLDecoder.decode(it, StandardCharsets.UTF_8.toString())
+    val raw = arguments?.getString(key)?.takeIf { it.isNotEmpty() } ?: return null
+    return safeDecodeNullableUrl(raw)
+}
+
+internal fun safeDecodeNullableUrl(raw: String): String {
+    if (raw.startsWith("http://", ignoreCase = true) || raw.startsWith("https://", ignoreCase = true)) {
+        return raw
     }
+    return runCatching {
+        URLDecoder.decode(raw, StandardCharsets.UTF_8.toString())
+    }.getOrDefault(raw)
 }

@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -91,22 +92,23 @@ fun TrackInfoCard(
                 Text(
                     "TECHNICAL SPECIFICATIONS",
                     style = MaterialTheme.typography.labelLarge,
-                    color = textColor,
+                    color = MaterialTheme.colorScheme.onSurface,
                     fontWeight = FontWeight.Black
                 )
             },
             text = {
+                val dialogTextColor = MaterialTheme.colorScheme.onSurface
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    TechRow("Path", track.path ?: "Unknown", textColor)
-                    TechRow("Sample Rate", "${track.sampleRate} Hz", textColor)
-                    TechRow("Bitrate", "${track.bitrate / 1000} kbps", textColor)
-                    TechRow("Format", track.mimeType, textColor)
+                    TechRow("Path", track.path ?: "Unknown", dialogTextColor)
+                    TechRow("Sample Rate", "${track.sampleRate} Hz", dialogTextColor)
+                    TechRow("Bitrate", "${track.bitrate / 1000} kbps", dialogTextColor)
+                    TechRow("Format", track.mimeType, dialogTextColor)
 
                     if (bluetoothDevice.isConnected) {
                         HorizontalDivider(
                             Modifier,
                             DividerDefaults.Thickness,
-                            color = textColor.copy(alpha = 0.1f)
+                            color = dialogTextColor.copy(alpha = 0.1f)
                         )
                         TechRow("Output Device", bluetoothDevice.name, TigerCyberCyan)
                         TechRow("Audio Codec", bluetoothDevice.codec, TigerCyberCyan)
@@ -181,7 +183,7 @@ fun TrackInfoCard(
                     onClick = { onToggleTechInfo(true) },
                     modifier = Modifier
                         .padding(start = 6.dp)
-                        .size(40.dp)
+                        .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
                 ) {
                     Icon(
                         imageVector = Icons.Rounded.Tune,
@@ -194,7 +196,7 @@ fun TrackInfoCard(
                     onClick = { showPlaybackRateDialog = true },
                     modifier = Modifier
                         .padding(start = 2.dp)
-                        .size(40.dp)
+                        .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
                 ) {
                     Icon(
                         imageVector = WitcherIcons.Speed,
@@ -214,7 +216,7 @@ fun TrackInfoCard(
 
                 IconButton(
                     onClick = onToggleLike,
-                    modifier = Modifier.size(44.dp)
+                    modifier = Modifier.defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
                 ) {
                     Icon(
                         imageVector = if (track.isLiked) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,

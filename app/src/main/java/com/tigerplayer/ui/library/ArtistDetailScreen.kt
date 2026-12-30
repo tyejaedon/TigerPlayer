@@ -2,7 +2,6 @@ package com.tigerplayer.ui.library
 
 import android.os.Build
 import android.widget.Toast
-import androidx.annotation.RequiresExtension
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -44,7 +43,6 @@ import com.tigerplayer.ui.theme.glassEffect
 import com.tigerplayer.ui.theme.aardBlue
 import com.tigerplayer.utils.ArtistUtils
 
-@RequiresExtension(extension = Build.VERSION_CODES.TIRAMISU, version = 15)
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun ArtistDetailsScreen(
@@ -173,7 +171,10 @@ fun ArtistDetailsScreen(
                             horizontalArrangement = Arrangement.spacedBy(16.dp),
                             modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp)
                         ) {
-                            items(artistAlbumsWithCounts) { (albumTrack, count) ->
+                            items(
+                                items = artistAlbumsWithCounts,
+                                key = { (albumTrack, _) -> "${albumTrack.album}_${albumTrack.artist}_${albumTrack.id}" }
+                            ) { (albumTrack, count) ->
                                 ArtistAlbumCard(
                                     track = albumTrack,
                                     trackCount = count,
@@ -190,7 +191,10 @@ fun ArtistDetailsScreen(
                         SectionTitle(title = "ALL MANIFESTATIONS")
                     }
 
-                    items(artistTracks) { track ->
+                    items(
+                        items = artistTracks,
+                        key = { track -> track.id }
+                    ) { track ->
                         ArchiveSongRow(
                             track = track,
                             isCurrentTrack = uiState.currentTrack?.id == track.id,

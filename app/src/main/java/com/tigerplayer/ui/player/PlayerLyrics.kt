@@ -157,14 +157,16 @@ fun LyricsDisplay(
                 var lastAnchorPos by remember { mutableLongStateOf(rawAdjustedPosition) }
                 var lastAnchorMonoTime by remember { mutableLongStateOf(android.os.SystemClock.elapsedRealtime()) }
 
-                if (rawAdjustedPosition != lastAnchorPos) {
-                    lastAnchorPos = rawAdjustedPosition
-                    lastAnchorMonoTime = android.os.SystemClock.elapsedRealtime()
+                LaunchedEffect(rawAdjustedPosition) {
+                    if (rawAdjustedPosition != lastAnchorPos) {
+                        lastAnchorPos = rawAdjustedPosition
+                        lastAnchorMonoTime = android.os.SystemClock.elapsedRealtime()
+                    }
                 }
 
                 // High-precision frame monotonic clock updated every frame via withFrameMillis
                 var frameMonotonicTime by remember { mutableLongStateOf(android.os.SystemClock.elapsedRealtime()) }
-                LaunchedEffect(lyrics, currentPosition) {
+                LaunchedEffect(lyrics) {
                     while (isActive) {
                         withFrameMillis {
                             frameMonotonicTime = android.os.SystemClock.elapsedRealtime()
@@ -326,7 +328,7 @@ private fun LyricsOffsetControls(
             IconButton(
                 onClick = { onAdjust(-500L) },
                 modifier = Modifier
-                    .size(28.dp)
+                    .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
                     .testTag(LyricsTestTags.OFFSET_DECREASE)
             ) {
                 Icon(
@@ -354,7 +356,7 @@ private fun LyricsOffsetControls(
             IconButton(
                 onClick = { onAdjust(500L) },
                 modifier = Modifier
-                    .size(28.dp)
+                    .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
                     .testTag(LyricsTestTags.OFFSET_INCREASE)
             ) {
                 Icon(
@@ -372,7 +374,7 @@ private fun LyricsOffsetControls(
  * Individual lyric row item rendered within the synchronized lyrics list. Applies dynamic 3D projection transformations
  * (scaling, rotation, alpha fading, and color blending) based on proximity to the continuous focal center index.
  *
- * @param line Content string of the lyric line.
+ * @param text Content string of the lyric line.
  * @param isActive Boolean indicating whether this row represents the active singing line.
  * @param isInterlude Boolean indicating whether to show pulsing dots instead.
  * @param currentPositionMs Current ms for drawing word fills.

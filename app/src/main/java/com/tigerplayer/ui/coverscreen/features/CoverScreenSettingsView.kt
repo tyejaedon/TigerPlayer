@@ -2,6 +2,7 @@ package com.tigerplayer.ui.coverscreen
 
 import android.view.HapticFeedbackConstants
 import android.widget.Toast
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
@@ -34,6 +35,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.rounded.Add
@@ -64,6 +66,7 @@ import androidx.compose.material.icons.rounded.ViewCarousel
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.HorizontalDivider
@@ -71,6 +74,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Surface
@@ -85,6 +89,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -102,6 +107,7 @@ import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -112,13 +118,21 @@ import com.tigerplayer.data.backup.RestoreStrategy
 import com.tigerplayer.data.local.AudioReactiveHapticsProfile
 import com.tigerplayer.data.local.CrossfeedPreset
 import com.tigerplayer.data.local.DefaultPlayerView
+import com.tigerplayer.data.local.ReplayGainMode
 import com.tigerplayer.data.local.SkipShortAudio
 import com.tigerplayer.data.local.ThemeMode
 import com.tigerplayer.data.local.TigerAccentStyle
+import com.tigerplayer.engine.CleartextNotAcknowledgedException
+import kotlinx.coroutines.launch
 import com.tigerplayer.service.HapticsDebugEvent
 import com.tigerplayer.service.HapticsDebugState
 import com.tigerplayer.ui.settings.BackupUiEvent
 import com.tigerplayer.ui.settings.SettingsViewModel
+import com.tigerplayer.ui.settings.components.ApiHealthCard
+import com.tigerplayer.ui.settings.components.HapticsDebugPanel
+import com.tigerplayer.ui.settings.components.PurgeCachesDialog
+import com.tigerplayer.ui.settings.components.StorageBreakdownSection
+import com.tigerplayer.ui.settings.components.resolveAccentColor
 import com.tigerplayer.ui.settings.SpotifyAuthErrorDialog
 import com.tigerplayer.ui.theme.SpotifyGreen
 import com.tigerplayer.ui.theme.TigerCyberCyan
@@ -145,6 +159,7 @@ fun CoverScreenSettingsView(
     val rescanState by viewModel.libraryRescanState.collectAsStateWithLifecycle()
     val connectedAccounts by viewModel.connectedAccountsState.collectAsStateWithLifecycle()
     val spotifyAuthError by viewModel.spotifyAuthError.collectAsStateWithLifecycle()
+    val lastfmAuthError by viewModel.lastfmAuthError.collectAsStateWithLifecycle()
     val musicFolders by viewModel.musicFolders.collectAsStateWithLifecycle()
     val hapticsDebug by viewModel.hapticsDebugState.collectAsStateWithLifecycle()
     val backupEvent by viewModel.backupEvent.collectAsStateWithLifecycle()
@@ -152,8 +167,18 @@ fun CoverScreenSettingsView(
     val storageEventMessage by viewModel.storageEventMessage.collectAsStateWithLifecycle()
 
     var pendingLogout by remember { mutableStateOf<String?>(null) }
+    var showNavidromeLoginDialog by remember { mutableStateOf(false) }
     var restoreStrategy by remember { mutableStateOf(RestoreStrategy.MERGE) }
     var showPurgeAllDialog by remember { mutableStateOf(false) }
+
+    BackHandler(enabled = true) {
+        when {
+            showNavidromeLoginDialog -> showNavidromeLoginDialog = false
+            pendingLogout != null -> pendingLogout = null
+            showPurgeAllDialog -> showPurgeAllDialog = false
+            else -> onClose()
+        }
+    }
 
     val addFolderLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.OpenDocumentTree()
@@ -190,57 +215,15 @@ fun CoverScreenSettingsView(
     }
 
     if (showPurgeAllDialog) {
-        AlertDialog(
-            onDismissRequest = { showPurgeAllDialog = false },
-            title = {
-                Text(
-                    text = androidx.compose.ui.res.stringResource(com.tigerplayer.R.string.storage_purge_dialog_title),
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Black,
-                    letterSpacing = 1.sp
-                )
+        PurgeCachesDialog(
+            breakdown = storageBreakdown,
+            onConfirm = {
+                view.performHapticFeedback(HapticFeedbackConstants.CONFIRM)
+                showPurgeAllDialog = false
+                viewModel.clearAllTemporaryCaches()
             },
-            text = {
-                Text(
-                    text = if (storageBreakdown.estimatedPurgeableDbBytes > 0L) {
-                        androidx.compose.ui.res.stringResource(
-                            com.tigerplayer.R.string.storage_purge_dialog_body_with_est,
-                            storageBreakdown.formattedPurgeableDiskSize,
-                            storageBreakdown.formattedEstimatedDbSize
-                        )
-                    } else {
-                        androidx.compose.ui.res.stringResource(
-                            com.tigerplayer.R.string.storage_purge_dialog_body,
-                            storageBreakdown.formattedPurgeableDiskSize
-                        )
-                    },
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            },
-            confirmButton = {
-                Button(
-                    onClick = {
-                        view.performHapticFeedback(HapticFeedbackConstants.CONFIRM)
-                        showPurgeAllDialog = false
-                        viewModel.clearAllTemporaryCaches()
-                    },
-                    colors = ButtonDefaults.buttonColors(containerColor = TigerNeonRed)
-                ) {
-                    Text(
-                        androidx.compose.ui.res.stringResource(com.tigerplayer.R.string.storage_purge_dialog_confirm),
-                        fontWeight = FontWeight.Bold
-                    )
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { showPurgeAllDialog = false }) {
-                    Text(
-                        androidx.compose.ui.res.stringResource(com.tigerplayer.R.string.storage_purge_dialog_cancel),
-                        fontWeight = FontWeight.Bold
-                    )
-                }
-            }
+            onDismiss = { showPurgeAllDialog = false },
+            isCompact = true
         )
     }
 
@@ -253,6 +236,20 @@ fun CoverScreenSettingsView(
                 viewModel.loginSpotify(context)
             },
             isCoverScreen = true
+        )
+    }
+
+    if (showNavidromeLoginDialog) {
+        CoverNavidromeLoginDialog(
+            onConnect = { url, user, pass, allowCleartext ->
+                viewModel.connectToNavidrome(url, user, pass, allowCleartext)
+            },
+            onDismiss = { showNavidromeLoginDialog = false },
+            onConnected = {
+                showNavidromeLoginDialog = false
+                Toast.makeText(context, "Connected to Navidrome", Toast.LENGTH_SHORT).show()
+            },
+            accent = resolveAccentColor(settingsState.accentStyle)
         )
     }
 
@@ -311,9 +308,12 @@ fun CoverScreenSettingsView(
         )
     }
 
-    val accent = accentColor(settingsState.accentStyle)
+    val accent = resolveAccentColor(settingsState.accentStyle)
     var crossfadeSlider by remember(settingsState.crossfadeDurationSec) {
         mutableFloatStateOf(settingsState.crossfadeDurationSec.toFloat())
+    }
+    var replayGainPreampSlider by remember(settingsState.replayGainPreampDb) {
+        mutableFloatStateOf(settingsState.replayGainPreampDb)
     }
 
     Box(
@@ -496,7 +496,7 @@ fun CoverScreenSettingsView(
                             ) {
                                 TigerAccentStyle.entries.forEach { style ->
                                     val isSelected = settingsState.accentStyle == style
-                                    val swatch = accentColor(style)
+                                    val swatch = resolveAccentColor(style)
                                     Box(
                                         modifier = Modifier
                                             .size(40.dp)
@@ -803,6 +803,89 @@ fun CoverScreenSettingsView(
                             accent = accent
                         )
 
+                        HorizontalDivider(
+                            modifier = Modifier.padding(horizontal = 14.dp),
+                            thickness = 0.5.dp,
+                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f)
+                        )
+
+                        // ReplayGain Controls (mode, preamp trim, clipping guard)
+                        Column(modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)) {
+                            Text(
+                                text = "REPLAYGAIN",
+                                style = MaterialTheme.typography.bodyMedium,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Text(
+                                text = "Normalize loudness across tracks & albums",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .horizontalScroll(rememberScrollState())
+                                    .padding(top = 8.dp),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                ReplayGainMode.entries.forEach { mode ->
+                                    FilterChip(
+                                        selected = settingsState.replayGainMode == mode,
+                                        onClick = { viewModel.setReplayGainMode(mode) },
+                                        label = { Text(mode.name, fontSize = 11.sp, fontWeight = FontWeight.Bold) },
+                                        modifier = Modifier.testTag(CoverScreenTestTags.settingsReplayGainMode(mode.name)),
+                                        colors = FilterChipDefaults.filterChipColors(
+                                            selectedContainerColor = accent.copy(alpha = 0.2f),
+                                            selectedLabelColor = accent
+                                        )
+                                    )
+                                }
+                            }
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(top = 10.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = "Preamp Trim",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                                Text(
+                                    text = String.format(java.util.Locale.US, "%+.1f dB", replayGainPreampSlider),
+                                    color = accent,
+                                    fontWeight = FontWeight.Black,
+                                    fontSize = 12.sp
+                                )
+                            }
+                            Slider(
+                                value = replayGainPreampSlider,
+                                onValueChange = { replayGainPreampSlider = it },
+                                onValueChangeFinished = {
+                                    viewModel.setReplayGainPreampDb(replayGainPreampSlider)
+                                },
+                                valueRange = -15f..15f,
+                                colors = SliderDefaults.colors(
+                                    thumbColor = accent,
+                                    activeTrackColor = accent,
+                                    inactiveTrackColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.15f)
+                                ),
+                                modifier = Modifier.testTag(CoverScreenTestTags.SETTINGS_REPLAYGAIN_PREAMP)
+                            )
+                        }
+
+                        CoverSettingsSwitchRow(
+                            headline = "Prevent Clipping",
+                            supporting = "Cap ReplayGain boost using peak metadata",
+                            icon = Icons.Rounded.GraphicEq,
+                            checked = settingsState.replayGainPreventClipping,
+                            onCheckedChange = viewModel::setReplayGainPreventClipping,
+                            accent = accent,
+                            modifier = Modifier.testTag(CoverScreenTestTags.SETTINGS_REPLAYGAIN_PREVENT_CLIPPING)
+                        )
+
                         // Equalizer / AutoEQ Entry Point (parity with SettingScreen)
                         if (onOpenEqualizer != null) {
                             HorizontalDivider(
@@ -1004,10 +1087,11 @@ fun CoverScreenSettingsView(
                                 thickness = 0.5.dp,
                                 color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f)
                             )
-                            CoverHapticsDebugPanel(
+                            HapticsDebugPanel(
                                 debugState = hapticsDebug,
                                 accent = accent,
-                                modifier = Modifier.testTag(CoverScreenTestTags.SETTINGS_HAPTICS_DEBUG)
+                                modifier = Modifier.testTag(CoverScreenTestTags.SETTINGS_HAPTICS_DEBUG),
+                                isCompact = true
                             )
                         }
                     }
@@ -1428,6 +1512,24 @@ fun CoverScreenSettingsView(
                                 ) {
                                     Text("Disconnect", fontSize = 11.sp, fontWeight = FontWeight.Bold)
                                 }
+                            } else {
+                                Button(
+                                    onClick = {
+                                        view.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+                                        showNavidromeLoginDialog = true
+                                    },
+                                    modifier = Modifier
+                                        .defaultMinSize(minHeight = 48.dp)
+                                        .minimumInteractiveComponentSize()
+                                        .testTag(CoverScreenTestTags.SETTINGS_NAVIDROME_CONNECT),
+                                    colors = ButtonDefaults.buttonColors(
+                                        containerColor = accent,
+                                        contentColor = Color.Black
+                                    ),
+                                    shape = RoundedCornerShape(8.dp)
+                                ) {
+                                    Text("Connect", fontSize = 11.sp, fontWeight = FontWeight.Black)
+                                }
                             }
                         }
 
@@ -1507,7 +1609,59 @@ fun CoverScreenSettingsView(
                             }
                         }
 
+                        if (!lastfmAuthError.isNullOrBlank()) {
+                            Surface(
+                                color = MaterialTheme.colorScheme.errorContainer,
+                                shape = RoundedCornerShape(10.dp),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 14.dp, vertical = 6.dp)
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.SpaceBetween
+                                ) {
+                                    Text(
+                                        text = lastfmAuthError.orEmpty(),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onErrorContainer,
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                    TextButton(
+                                        onClick = viewModel::dismissLastfmAuthError,
+                                        modifier = Modifier.testTag(CoverScreenTestTags.SETTINGS_LASTFM_ERROR_DISMISS)
+                                    ) {
+                                        Text("Dismiss", fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                    }
+                                }
+                            }
+                        }
+
                         if (connectedAccounts.isLastfmConnected) {
+                            if (connectedAccounts.pendingScrobbleCount > 0) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 14.dp, vertical = 4.dp),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(
+                                        text = "${connectedAccounts.pendingScrobbleCount} queued scrobble(s)",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                    OutlinedButton(
+                                        onClick = viewModel::flushPendingScrobbles,
+                                        modifier = Modifier
+                                            .defaultMinSize(minHeight = 48.dp)
+                                            .testTag(CoverScreenTestTags.SETTINGS_LASTFM_FLUSH)
+                                    ) {
+                                        Text("Flush", fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                    }
+                                }
+                            }
                             HorizontalDivider(
                                 modifier = Modifier.padding(horizontal = 14.dp),
                                 thickness = 0.5.dp,
@@ -1549,264 +1703,32 @@ fun CoverScreenSettingsView(
                     val apiStatuses by viewModel.apiStatuses.collectAsStateWithLifecycle()
                     val isCheckingApis by viewModel.isCheckingApis.collectAsStateWithLifecycle()
                     CoverSettingsCard(title = androidx.compose.ui.res.stringResource(com.tigerplayer.R.string.api_health_section_title), icon = Icons.Rounded.CloudSync, accent = accent) {
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 14.dp, vertical = 10.dp),
-                            verticalArrangement = Arrangement.spacedBy(10.dp)
-                        ) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text(
-                                        text = androidx.compose.ui.res.stringResource(com.tigerplayer.R.string.api_health_header),
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = accent,
-                                        fontWeight = FontWeight.Black,
-                                        letterSpacing = 1.sp
-                                    )
-                                    Text(
-                                        text = androidx.compose.ui.res.stringResource(com.tigerplayer.R.string.api_health_summary, apiStatuses.count { it.isConfigured }, apiStatuses.size),
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        fontSize = 11.sp
-                                    )
-                                }
-                                OutlinedButton(
-                                    onClick = { viewModel.refreshApiHealth() },
-                                    enabled = !isCheckingApis,
-                                    modifier = Modifier
-                                        .padding(start = 8.dp)
-                                        .defaultMinSize(minHeight = 48.dp)
-                                        .testTag(CoverScreenTestTags.SETTINGS_API_HEALTH_CHECK),
-                                    shape = RoundedCornerShape(10.dp),
-                                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Rounded.Refresh,
-                                        contentDescription = null,
-                                        modifier = Modifier.size(16.dp)
-                                    )
-                                    Spacer(modifier = Modifier.width(4.dp))
-                                    Text(
-                                        text = androidx.compose.ui.res.stringResource(if (isCheckingApis) com.tigerplayer.R.string.api_health_checking else com.tigerplayer.R.string.api_health_check),
-                                        fontSize = 10.sp,
-                                        fontWeight = FontWeight.Black,
-                                        maxLines = 1,
-                                        softWrap = false
-                                    )
-                                }
-                            }
-
-                            apiStatuses.forEach { api ->
-                                val badgeColor = when (api.healthState) {
-                                    com.tigerplayer.data.model.ApiHealthState.HEALTHY -> TigerToxicLime
-                                    com.tigerplayer.data.model.ApiHealthState.DEGRADED -> TigerNeonOrange
-                                    com.tigerplayer.data.model.ApiHealthState.UNCONFIGURED,
-                                    com.tigerplayer.data.model.ApiHealthState.UNREACHABLE -> TigerNeonRed
-                                    com.tigerplayer.data.model.ApiHealthState.CHECKING -> TigerCyberCyan
-                                    com.tigerplayer.data.model.ApiHealthState.UNKNOWN -> MaterialTheme.colorScheme.onSurfaceVariant
-                                }
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.SpaceBetween
-                                ) {
-                                    Column(modifier = Modifier.weight(1f)) {
-                                        Text(
-                                            text = "${api.name}  •  ${api.category}",
-                                            style = MaterialTheme.typography.labelMedium,
-                                            fontWeight = FontWeight.Bold,
-                                            color = MaterialTheme.colorScheme.onSurface,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis
-                                        )
-                                        Text(
-                                            text = "${api.endpointHost}  •  ${api.detail}",
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                            fontSize = 10.sp,
-                                            maxLines = 2,
-                                            overflow = TextOverflow.Ellipsis
-                                        )
-                                    }
-                                    Spacer(modifier = Modifier.width(6.dp))
-                                    Box(
-                                        modifier = Modifier
-                                            .clip(RoundedCornerShape(8.dp))
-                                            .background(badgeColor.copy(alpha = 0.16f))
-                                            .padding(horizontal = 7.dp, vertical = 3.dp)
-                                    ) {
-                                        Text(
-                                            text = androidx.compose.ui.res.stringResource(api.healthState.labelRes).uppercase(androidx.compose.ui.platform.LocalConfiguration.current.locales[0]),
-                                            color = badgeColor,
-                                            fontSize = 9.sp,
-                                            fontWeight = FontWeight.Black,
-                                            maxLines = 1,
-                                            softWrap = false
-                                        )
-                                    }
-                                }
-                            }
-                        }
+                        ApiHealthCard(
+                            apiStatuses = apiStatuses,
+                            isChecking = isCheckingApis,
+                            accent = accent,
+                            onRefresh = { viewModel.refreshApiHealth() },
+                            isCompact = true
+                        )
                     }
                 }
 
                 // SECTION 6B: STORAGE & CACHE (Parity with SettingScreen)
                 item(key = "section_storage") {
                     CoverSettingsCard(title = androidx.compose.ui.res.stringResource(com.tigerplayer.R.string.storage_section_title), icon = Icons.Rounded.Storage, accent = accent) {
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 14.dp, vertical = 10.dp),
-                            verticalArrangement = Arrangement.spacedBy(10.dp)
-                        ) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text(
-                                        text = androidx.compose.ui.res.stringResource(com.tigerplayer.R.string.storage_total_header),
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = accent,
-                                        fontWeight = FontWeight.Black,
-                                        letterSpacing = 1.sp
-                                    )
-                                    Text(
-                                        text = storageBreakdown.formattedTotalAppSize,
-                                        style = MaterialTheme.typography.titleLarge,
-                                        fontWeight = FontWeight.Black
-                                    )
-                                    Text(
-                                        text = androidx.compose.ui.res.stringResource(com.tigerplayer.R.string.storage_temp_cache, storageBreakdown.formattedTotalCacheSize),
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                }
-                                IconButton(
-                                    onClick = { viewModel.refreshStorageBreakdown() },
-                                    modifier = Modifier
-                                        .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
-                                        .testTag(CoverScreenTestTags.SETTINGS_STORAGE_REFRESH)
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Rounded.Refresh,
-                                        contentDescription = androidx.compose.ui.res.stringResource(com.tigerplayer.R.string.storage_refresh_cd),
-                                        tint = accent
-                                    )
-                                }
-                            }
-
-                            com.tigerplayer.ui.settings.StorageBreakdownBar(breakdown = storageBreakdown)
-
-                            CoverStorageCategoryRow(
-                                title = androidx.compose.ui.res.stringResource(com.tigerplayer.R.string.storage_cat_artwork),
-                                subtitle = androidx.compose.ui.res.stringResource(com.tigerplayer.R.string.storage_subtitle_files, storageBreakdown.artwork.formattedSize, storageBreakdown.artwork.itemCount ?: 0),
-                                color = TigerCyberCyan,
-                                onClear = if (storageBreakdown.artwork.sizeBytes > 0) {
-                                    { viewModel.clearArtworkCache() }
-                                } else null
-                            )
-                            CoverStorageCategoryRow(
-                                title = androidx.compose.ui.res.stringResource(com.tigerplayer.R.string.storage_cat_other_cache),
-                                subtitle = androidx.compose.ui.res.stringResource(com.tigerplayer.R.string.storage_subtitle_files, storageBreakdown.otherCache.formattedSize, storageBreakdown.otherCache.itemCount ?: 0),
-                                color = TigerCyberCyan.copy(alpha = 0.72f),
-                                onClear = if (storageBreakdown.otherCache.sizeBytes > 0) {
-                                    { viewModel.clearOtherCache() }
-                                } else null
-                            )
-                            CoverStorageCategoryRow(
-                                title = androidx.compose.ui.res.stringResource(com.tigerplayer.R.string.storage_cat_external_cache),
-                                subtitle = androidx.compose.ui.res.stringResource(com.tigerplayer.R.string.storage_subtitle_files, storageBreakdown.externalCache.formattedSize, storageBreakdown.externalCache.itemCount ?: 0),
-                                color = TigerCyberCyan.copy(alpha = 0.52f),
-                                onClear = if (storageBreakdown.externalCache.sizeBytes > 0) {
-                                    { viewModel.clearExternalCache() }
-                                } else null
-                            )
-                            CoverStorageCategoryRow(
-                                title = androidx.compose.ui.res.stringResource(com.tigerplayer.R.string.storage_cat_lyrics),
-                                subtitle = androidx.compose.ui.res.stringResource(com.tigerplayer.R.string.storage_subtitle_rows, storageBreakdown.lyrics.formattedSize, storageBreakdown.lyrics.itemCount ?: 0),
-                                color = TigerNeonOrange,
-                                onClear = if ((storageBreakdown.lyrics.itemCount ?: 0) > 0) {
-                                    { viewModel.clearLyricsCache() }
-                                } else null
-                            )
-                            CoverStorageCategoryRow(
-                                title = androidx.compose.ui.res.stringResource(com.tigerplayer.R.string.storage_cat_artists),
-                                subtitle = androidx.compose.ui.res.stringResource(com.tigerplayer.R.string.storage_subtitle_rows, storageBreakdown.artists.formattedSize, storageBreakdown.artists.itemCount ?: 0),
-                                color = TigerSpectralViolet,
-                                onClear = if ((storageBreakdown.artists.itemCount ?: 0) > 0) {
-                                    { viewModel.clearArtistCache() }
-                                } else null
-                            )
-                            CoverStorageCategoryRow(
-                                title = androidx.compose.ui.res.stringResource(com.tigerplayer.R.string.storage_cat_waveforms),
-                                subtitle = androidx.compose.ui.res.stringResource(com.tigerplayer.R.string.storage_subtitle_rows, storageBreakdown.waveforms.formattedSize, storageBreakdown.waveforms.itemCount ?: 0),
-                                color = TigerToxicLime,
-                                onClear = if ((storageBreakdown.waveforms.itemCount ?: 0) > 0) {
-                                    { viewModel.clearWaveformCache() }
-                                } else null
-                            )
-                            CoverStorageCategoryRow(
-                                title = androidx.compose.ui.res.stringResource(com.tigerplayer.R.string.storage_cat_database_main),
-                                subtitle = androidx.compose.ui.res.stringResource(com.tigerplayer.R.string.storage_subtitle_playlists_compact, storageBreakdown.databaseMain.formattedSize),
-                                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f),
-                                onClear = null,
-                                isProtected = true
-                            )
-                            CoverStorageCategoryRow(
-                                title = androidx.compose.ui.res.stringResource(com.tigerplayer.R.string.storage_cat_database_journal),
-                                subtitle = androidx.compose.ui.res.stringResource(com.tigerplayer.R.string.storage_subtitle_wal, storageBreakdown.databaseJournal.formattedSize),
-                                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.42f),
-                                onClear = null,
-                                isProtected = true
-                            )
-                            CoverStorageCategoryRow(
-                                title = androidx.compose.ui.res.stringResource(com.tigerplayer.R.string.storage_cat_app_files),
-                                subtitle = androidx.compose.ui.res.stringResource(com.tigerplayer.R.string.storage_subtitle_files, storageBreakdown.appFiles.formattedSize, storageBreakdown.appFiles.itemCount ?: 0),
-                                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.30f),
-                                onClear = null,
-                                isProtected = true
-                            )
-                            CoverStorageCategoryRow(
-                                title = androidx.compose.ui.res.stringResource(com.tigerplayer.R.string.storage_cat_shared_prefs),
-                                subtitle = androidx.compose.ui.res.stringResource(com.tigerplayer.R.string.storage_subtitle_files, storageBreakdown.sharedPrefs.formattedSize, storageBreakdown.sharedPrefs.itemCount ?: 0),
-                                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.30f),
-                                onClear = null,
-                                isProtected = true
-                            )
-
-                            val purgeLabel = if (storageBreakdown.estimatedPurgeableDbBytes > 0L) {
-                                androidx.compose.ui.res.stringResource(com.tigerplayer.R.string.storage_purge_all_with_est, storageBreakdown.formattedPurgeableDiskSize, storageBreakdown.formattedEstimatedDbSize)
-                            } else {
-                                androidx.compose.ui.res.stringResource(com.tigerplayer.R.string.storage_purge_all_disk, storageBreakdown.formattedPurgeableDiskSize)
-                            }
-                            OutlinedButton(
-                                onClick = { showPurgeAllDialog = true },
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .defaultMinSize(minHeight = 48.dp)
-                                    .minimumInteractiveComponentSize()
-                                    .testTag(CoverScreenTestTags.SETTINGS_STORAGE_PURGE_ALL),
-                                colors = ButtonDefaults.outlinedButtonColors(contentColor = TigerNeonRed),
-                                shape = RoundedCornerShape(10.dp),
-                                enabled = storageBreakdown.hasPurgeableItems
-                            ) {
-                                Icon(Icons.Rounded.DeleteSweep, contentDescription = null, modifier = Modifier.size(16.dp))
-                                Spacer(modifier = Modifier.width(6.dp))
-                                Text(
-                                    text = purgeLabel,
-                                    fontSize = 11.sp,
-                                    fontWeight = FontWeight.Black,
-                                    textAlign = androidx.compose.ui.text.style.TextAlign.Center
-                                )
-                            }
-                        }
+                        StorageBreakdownSection(
+                            breakdown = storageBreakdown,
+                            accent = accent,
+                            onRefresh = { viewModel.refreshStorageBreakdown() },
+                            onClearArtwork = { viewModel.clearArtworkCache() },
+                            onClearOtherCache = { viewModel.clearOtherCache() },
+                            onClearExternalCache = { viewModel.clearExternalCache() },
+                            onClearLyrics = { viewModel.clearLyricsCache() },
+                            onClearArtists = { viewModel.clearArtistCache() },
+                            onClearWaveforms = { viewModel.clearWaveformCache() },
+                            onRequestPurgeAll = { showPurgeAllDialog = true },
+                            isCompact = true
+                        )
                     }
                 }
 
@@ -1959,72 +1881,6 @@ fun CoverScreenSettingsView(
 }
 
 @Composable
-private fun CoverHapticsDebugPanel(
-    debugState: HapticsDebugState,
-    accent: Color,
-    modifier: Modifier = Modifier
-) {
-    val eventLabel = when (debugState.event) {
-        HapticsDebugEvent.IDLE -> "IDLE"
-        HapticsDebugEvent.STATUS -> "STATUS"
-        HapticsDebugEvent.SKIP -> "SKIP"
-        HapticsDebugEvent.FIRE -> "FIRE"
-    }
-
-    val reason = debugState.reason.ifBlank { "none" }
-
-    Column(
-        modifier = modifier.padding(horizontal = 14.dp, vertical = 10.dp)
-    ) {
-        Text(
-            text = "HAPTICS TELEMETRY DEBUG",
-            style = MaterialTheme.typography.labelSmall,
-            fontWeight = FontWeight.Black,
-            color = accent,
-            letterSpacing = 1.sp
-        )
-        Spacer(modifier = Modifier.height(6.dp))
-        Text(
-            text = "event=$eventLabel reason=$reason",
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurface,
-            fontWeight = FontWeight.Bold,
-            fontSize = 11.sp
-        )
-        Text(
-            text = "enabled=${debugState.enabled} playing=${debugState.isPlaying} profile=${debugState.profile.name}",
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            fontSize = 10.sp
-        )
-        Text(
-            text = "routeToSystem=${debugState.routeToSystemDecoderDsp} bitPerfect=${debugState.isBitPerfectMode} cooldown=${debugState.cooldownRemainingMs}ms",
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            fontSize = 10.sp
-        )
-        Text(
-            text = "raw=${"%.3f".format(java.util.Locale.US, debugState.rawScore)} smooth=${"%.3f".format(java.util.Locale.US, debugState.smoothedScore)} min=${"%.3f".format(java.util.Locale.US, debugState.minScore)}",
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            fontSize = 10.sp
-        )
-        Text(
-            text = "bass=${"%.3f".format(java.util.Locale.US, debugState.bass)} energy=${"%.3f".format(java.util.Locale.US, debugState.energy)} flux=${"%.3f".format(java.util.Locale.US, debugState.flux)}",
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            fontSize = 10.sp
-        )
-        Text(
-            text = "pulses=${debugState.pulseCount} amp=${debugState.amplitude} dur=${debugState.durationMs}ms",
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            fontSize = 10.sp
-        )
-    }
-}
-
-@Composable
 private fun CoverSettingsCard(
     title: String,
     icon: ImageVector,
@@ -2145,77 +2001,130 @@ private fun CoverSettingsSwitchRow(
 }
 
 @Composable
-private fun CoverStorageCategoryRow(
-    title: String,
-    subtitle: String,
-    color: Color,
-    onClear: (() -> Unit)?,
-    isProtected: Boolean = false
+private fun CoverNavidromeLoginDialog(
+    onConnect: suspend (url: String, user: String, pass: String, allowCleartext: Boolean) -> Result<Unit>,
+    onDismiss: () -> Unit,
+    onConnected: () -> Unit,
+    accent: Color
 ) {
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Row(
-            modifier = Modifier.weight(1f),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Box(
-                modifier = Modifier
-                    .size(8.dp)
-                    .clip(CircleShape)
-                    .background(color)
-            )
-            Spacer(modifier = Modifier.width(10.dp))
-            Column {
-                Text(
-                    text = title,
-                    style = MaterialTheme.typography.bodySmall,
-                    fontWeight = FontWeight.Bold
-                )
-                Text(
-                    text = subtitle,
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-        }
-        if (onClear != null) {
-            TextButton(onClick = onClear) {
-                Text(
-                    text = androidx.compose.ui.res.stringResource(com.tigerplayer.R.string.storage_clear),
-                    style = MaterialTheme.typography.labelSmall,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.error
-                )
-            }
-        } else if (isProtected) {
-            Text(
-                text = androidx.compose.ui.res.stringResource(com.tigerplayer.R.string.storage_protected),
-                style = MaterialTheme.typography.labelSmall,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
-                modifier = Modifier.padding(horizontal = 8.dp)
-            )
-        } else {
-            Text(
-                text = androidx.compose.ui.res.stringResource(com.tigerplayer.R.string.storage_empty),
-                style = MaterialTheme.typography.labelSmall,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f),
-                modifier = Modifier.padding(horizontal = 8.dp)
-            )
-        }
-    }
-}
+    var serverUrl by remember { mutableStateOf("") }
+    var username by remember { mutableStateOf("") }
+    var password by remember { mutableStateOf("") }
+    var isLoading by remember { mutableStateOf(false) }
+    var errorMessage by remember { mutableStateOf<String?>(null) }
+    var pendingCleartextUrl by remember { mutableStateOf<String?>(null) }
+    val scope = rememberCoroutineScope()
 
-private fun accentColor(accentStyle: TigerAccentStyle): Color {
-    return when (accentStyle) {
-        TigerAccentStyle.NEON_RED -> TigerNeonRed
-        TigerAccentStyle.NEON_ORANGE -> TigerNeonOrange
-        TigerAccentStyle.CYBER_CYAN -> TigerCyberCyan
-        TigerAccentStyle.TOXIC_LIME -> TigerToxicLime
-        TigerAccentStyle.SPECTRAL_VIOLET -> TigerSpectralViolet
+    fun attemptConnect(allowCleartext: Boolean) {
+        isLoading = true
+        errorMessage = null
+        scope.launch {
+            onConnect(serverUrl.trim(), username.trim(), password, allowCleartext)
+                .onSuccess { onConnected() }
+                .onFailure { error ->
+                    if (error is CleartextNotAcknowledgedException) {
+                        pendingCleartextUrl = error.url
+                    } else {
+                        errorMessage = error.message ?: "Authentication failed"
+                    }
+                }
+            isLoading = false
+        }
     }
+
+    if (pendingCleartextUrl != null) {
+        AlertDialog(
+            onDismissRequest = { pendingCleartextUrl = null },
+            title = { Text("Unencrypted HTTP?") },
+            text = {
+                Text(
+                    "Connect to ${pendingCleartextUrl.orEmpty()} without TLS? Credentials may be visible on untrusted networks.",
+                    style = MaterialTheme.typography.bodySmall
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    pendingCleartextUrl = null
+                    attemptConnect(allowCleartext = true)
+                }) {
+                    Text("ALLOW HTTP", fontWeight = FontWeight.Bold)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { pendingCleartextUrl = null }) {
+                    Text("CANCEL")
+                }
+            }
+        )
+    }
+
+    AlertDialog(
+        onDismissRequest = { if (!isLoading) onDismiss() },
+        modifier = Modifier.testTag(CoverScreenTestTags.SETTINGS_NAVIDROME_DIALOG),
+        title = {
+            Text(
+                text = "Connect Navidrome",
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold
+            )
+        },
+        text = {
+            Column(
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                OutlinedTextField(
+                    value = serverUrl,
+                    onValueChange = { serverUrl = it },
+                    label = { Text("Server URL") },
+                    placeholder = { Text("https://music.example.com") },
+                    singleLine = true,
+                    enabled = !isLoading,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                OutlinedTextField(
+                    value = username,
+                    onValueChange = { username = it },
+                    label = { Text("Username") },
+                    singleLine = true,
+                    enabled = !isLoading,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                OutlinedTextField(
+                    value = password,
+                    onValueChange = { password = it },
+                    label = { Text("Password") },
+                    singleLine = true,
+                    enabled = !isLoading,
+                    visualTransformation = PasswordVisualTransformation(),
+                    modifier = Modifier.fillMaxWidth()
+                )
+                if (!errorMessage.isNullOrBlank()) {
+                    Text(
+                        text = errorMessage.orEmpty(),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = { attemptConnect(allowCleartext = false) },
+                enabled = !isLoading && serverUrl.isNotBlank() && username.isNotBlank() && password.isNotBlank(),
+                colors = ButtonDefaults.buttonColors(containerColor = accent, contentColor = Color.Black)
+            ) {
+                if (isLoading) {
+                    CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp, color = Color.Black)
+                } else {
+                    Text("CONNECT", fontWeight = FontWeight.Black)
+                }
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss, enabled = !isLoading) {
+                Text("CANCEL")
+            }
+        }
+    )
 }

@@ -220,8 +220,12 @@ class LibraryViewModel @Inject constructor(
         _playlistSortOrder.value = order
     }
 
+    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
     fun getPlaylistTracks(playlistId: Long): Flow<List<AudioTrack>> {
-        return libraryEngine.getPlaylistTracks(playlistId, _uiState.value.allTracks)
+        return _uiState
+            .map { it.allTracks }
+            .distinctUntilChanged()
+            .flatMapLatest { tracks -> libraryEngine.getPlaylistTracks(playlistId, tracks) }
     }
 
     fun buildFolderIndex(tracks: List<AudioTrack>): Map<String, FolderTreeBuilder.FolderContents> =
