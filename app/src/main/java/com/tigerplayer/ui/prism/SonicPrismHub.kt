@@ -63,13 +63,14 @@ fun PrismInlineMixer(
     onBeatsChange: (Float) -> Unit,
     onInstrumentsChange: (Float) -> Unit,
     modifier: Modifier = Modifier,
+    telemetry: PrismSpectralTelemetry = PrismSpectralTelemetry(),
     onEnabledChange: ((Boolean) -> Unit)? = null,
     onPresetSelected: ((PrismPreset) -> Unit)? = null,
     onResetRequested: (() -> Unit)? = null,
     onSpectralAnalysisChange: ((PrismSpectralAnalysis) -> Unit)? = null,
     faderHeight: Dp = 330.dp
 ) {
-    val dominantBandIndex = state.spectralBands.indices.maxByOrNull { state.spectralBands[it] } ?: 0
+    val dominantBandIndex = telemetry.spectralBands.indices.maxByOrNull { telemetry.spectralBands[it] } ?: 0
     val dominantLabel = when (dominantBandIndex) {
         0 -> "60 Hz"
         1 -> "250 Hz"
@@ -78,9 +79,9 @@ fun PrismInlineMixer(
         4 -> "6 kHz"
         else -> "12 kHz"
     }
-    val analysisProfileLabel = remember(state.observedAnalysisMode, state.analysisCostMicros) {
-        val modeLabel = if (state.observedAnalysisMode == PrismSpectralAnalysis.FFT) "FFT" else "Bandpass"
-        val costMs = state.analysisCostMicros.coerceAtLeast(0f) / 1_000f
+    val analysisProfileLabel = remember(telemetry.observedAnalysisMode, telemetry.analysisCostMicros) {
+        val modeLabel = if (telemetry.observedAnalysisMode == PrismSpectralAnalysis.FFT) "FFT" else "Bandpass"
+        val costMs = telemetry.analysisCostMicros.coerceAtLeast(0f) / 1_000f
         "Profiler: $modeLabel ${String.format(Locale.US, "%.2f", costMs)} ms/window"
     }
 
@@ -227,7 +228,7 @@ fun PrismInlineMixer(
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
                 verticalAlignment = Alignment.Bottom
             ) {
-                state.spectralBands.forEachIndexed { index, value ->
+                telemetry.spectralBands.forEachIndexed { index, value ->
                     val barHeight = (value.coerceIn(0f, 1f) * 34f + 6f).dp
                     Box(
                         modifier = Modifier

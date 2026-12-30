@@ -147,4 +147,30 @@ class PrismViewModelTest {
         assertEquals(1f, state.beats)
         assertEquals(1f, state.instruments)
     }
+
+    @Test
+    fun `audio reactive frames update spectralTelemetry without churning uiState`() = runTest(dispatcher) {
+        val frameFlow = MutableStateFlow(AudioReactiveFrame())
+        every { adaptiveDspEngine.audioReactiveFrame } returns frameFlow
+        val viewModel = viewModel(TigerSettingsState(prismEnabled = true))
+        advanceUntilIdle()
+
+        val initialControlState = viewModel.uiState.value
+        frameFlow.value = AudioReactiveFrame(
+            spectralBands = listOf(0.1f, 0.8f, 0.3f, 0.2f, 0.4f, 0.5f),
+            analysisMode = SpectralAnalysisMode.BANDPASS,
+            analysisCostMicros = 420f
+        )
+        advanceUntilIdle()
+
+        assertEquals(initialControlState, viewModel.uiState.value)
+        assertEquals(
+            PrismSpectralTelemetry(
+                spectralBands = listOf(0.1f, 0.8f, 0.3f, 0.2f, 0.4f, 0.5f),
+                observedAnalysisMode = PrismSpectralAnalysis.BANDPASS,
+                analysisCostMicros = 420f
+            ),
+            viewModel.spectralTelemetry.value
+        )
+    }
 }

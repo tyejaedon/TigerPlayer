@@ -40,16 +40,19 @@ enum class PrismPreset(
     CUSTOM("Custom", PrismMixLevels(vocals = 1f, beats = 1f, instruments = 1f))
 }
 
+data class PrismSpectralTelemetry(
+    val spectralBands: List<Float> = List(6) { 0f },
+    val observedAnalysisMode: PrismSpectralAnalysis = PrismSpectralAnalysis.FFT,
+    val analysisCostMicros: Float = 0f
+)
+
 data class PrismUiState(
     val vocals: Float = 1f,
     val beats: Float = 1f,
     val instruments: Float = 1f,
     val isPrismEnabled: Boolean = false,
     val preset: PrismPreset = PrismPreset.BALANCED,
-    val spectralAnalysis: PrismSpectralAnalysis = PrismSpectralAnalysis.FFT,
-    val spectralBands: List<Float> = List(6) { 0f },
-    val observedAnalysisMode: PrismSpectralAnalysis = PrismSpectralAnalysis.FFT,
-    val analysisCostMicros: Float = 0f
+    val spectralAnalysis: PrismSpectralAnalysis = PrismSpectralAnalysis.FFT
 )
 
 @HiltViewModel
@@ -70,6 +73,9 @@ class PrismViewModel @Inject constructor(
 
     private val _uiState = MutableStateFlow(PrismUiState())
     val uiState: StateFlow<PrismUiState> = _uiState.asStateFlow()
+
+    private val _spectralTelemetry = MutableStateFlow(PrismSpectralTelemetry())
+    val spectralTelemetry: StateFlow<PrismSpectralTelemetry> = _spectralTelemetry.asStateFlow()
 
     private var hasHydrated = false
     private var audioReactiveJob: Job? = null
@@ -97,7 +103,7 @@ class PrismViewModel @Inject constructor(
                     SpectralAnalysisMode.BANDPASS -> PrismSpectralAnalysis.BANDPASS
                     SpectralAnalysisMode.FFT -> PrismSpectralAnalysis.FFT
                 }
-                _uiState.value = _uiState.value.copy(
+                _spectralTelemetry.value = PrismSpectralTelemetry(
                     spectralBands = bands,
                     observedAnalysisMode = observedMode,
                     analysisCostMicros = frame.analysisCostMicros.coerceAtLeast(0f)
@@ -109,7 +115,7 @@ class PrismViewModel @Inject constructor(
     private fun stopAudioReactiveCollection() {
         audioReactiveJob?.cancel()
         audioReactiveJob = null
-        _uiState.value = _uiState.value.copy(
+        _spectralTelemetry.value = _spectralTelemetry.value.copy(
             spectralBands = List(6) { 0f }
         )
     }
@@ -123,10 +129,7 @@ class PrismViewModel @Inject constructor(
                 instruments = settings.prismInstruments,
                 isPrismEnabled = settings.prismEnabled,
                 preset = resolvePreset(settings.prismVocals, settings.prismBeats, settings.prismInstruments),
-                spectralAnalysis = settings.prismSpectralAnalysis,
-                spectralBands = _uiState.value.spectralBands,
-                observedAnalysisMode = _uiState.value.observedAnalysisMode,
-                analysisCostMicros = _uiState.value.analysisCostMicros
+                spectralAnalysis = settings.prismSpectralAnalysis
             )
             _uiState.value = hydrated
             applyToEngine(hydrated)
@@ -174,10 +177,7 @@ class PrismViewModel @Inject constructor(
                         instruments = settings.prismInstruments,
                         isPrismEnabled = settings.prismEnabled,
                         preset = resolvePreset(settings.prismVocals, settings.prismBeats, settings.prismInstruments),
-                        spectralAnalysis = settings.prismSpectralAnalysis,
-                        spectralBands = _uiState.value.spectralBands,
-                        observedAnalysisMode = _uiState.value.observedAnalysisMode,
-                        analysisCostMicros = _uiState.value.analysisCostMicros
+                        spectralAnalysis = settings.prismSpectralAnalysis
                     )
                 }
                 .collect { synced ->

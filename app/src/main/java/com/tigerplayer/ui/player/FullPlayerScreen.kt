@@ -257,17 +257,19 @@ fun FullPlayerScreen(
     val hasModalOverlay = showSleepTimerSheet || showOptionsSheet || showImmersiveVisualizer || uiState.mainViewState != MainViewState.ARTWORK
     val isRenderingActive = isLifecycleActive && !hasModalOverlay
 
-    LaunchedEffect(uiState.audioReactiveFrame, isRenderingActive, uiState.isPlaying) {
+    val audioReactiveFrame by viewModel.audioReactiveFrame.collectAsStateWithLifecycle()
+
+    LaunchedEffect(audioReactiveFrame, isRenderingActive, uiState.isPlaying) {
         if (isRenderingActive) {
             val bands = if (uiState.isPlaying) {
-                uiState.audioReactiveFrame.spectralBands.ifEmpty {
+                audioReactiveFrame.spectralBands.ifEmpty {
                     listOf(
-                        uiState.audioReactiveFrame.bass,
-                        uiState.audioReactiveFrame.bass,
-                        uiState.audioReactiveFrame.mid,
-                        uiState.audioReactiveFrame.mid,
-                        uiState.audioReactiveFrame.treble,
-                        uiState.audioReactiveFrame.treble
+                        audioReactiveFrame.bass,
+                        audioReactiveFrame.bass,
+                        audioReactiveFrame.mid,
+                        audioReactiveFrame.mid,
+                        audioReactiveFrame.treble,
+                        audioReactiveFrame.treble
                     )
                 }
             } else {
@@ -704,9 +706,10 @@ private fun PlayerMainContent(
                 )
             }
             MainViewState.LYRICS -> {
+                val lyricsPosition by viewModel.currentPosition.collectAsStateWithLifecycle()
                 LyricsDisplay(
                     lyrics = uiState.currentLyrics,
-                    currentPosition = uiState.currentPosition,
+                    currentPosition = lyricsPosition,
                     textColor = dynamicTextColor,
                     manualOffsetMs = uiState.lyricsManualOffsetMs,
                     showOffsetControls = true,
@@ -880,15 +883,20 @@ private fun PlayerControlsContent(
         }
         Spacer(modifier = Modifier.height(20.dp))
         Box(modifier = Modifier.padding(horizontal = 24.dp)) {
+            val seekerPosition by viewModel.currentPosition.collectAsStateWithLifecycle()
+            val seekerWaveform by viewModel.currentWaveform.collectAsStateWithLifecycle()
+            val seekerFrame by viewModel.audioReactiveFrame.collectAsStateWithLifecycle()
             FieryWavySeeker(
                 uiState = uiState,
                 track = currentTrack,
                 onSeek = viewModel::seekTo,
                 textColor = dynamicTextColor,
                 artworkUri = currentTrack.artworkUri,
-                energy = uiState.audioReactiveFrame.energy,
-                bass = uiState.audioReactiveFrame.bass,
-                flux = uiState.audioReactiveFrame.flux
+                currentPosition = seekerPosition,
+                currentWaveform = seekerWaveform,
+                energy = seekerFrame.energy,
+                bass = seekerFrame.bass,
+                flux = seekerFrame.flux
             )
         }
         Spacer(modifier = Modifier.height(16.dp))

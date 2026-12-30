@@ -70,6 +70,7 @@ fun MiniPlayer(
     modifier: Modifier = Modifier
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val currentPosition by viewModel.currentPosition.collectAsStateWithLifecycle()
     val track = uiState.currentTrack
     val isPlaying = uiState.isPlaying
 
@@ -95,7 +96,7 @@ fun MiniPlayer(
     ) {
         if (track != null) {
             val duration = track.durationMs.coerceAtLeast(1L)
-            val progressValue = (uiState.currentPosition.toFloat() / duration)
+            val progressValue = (currentPosition.toFloat() / duration)
             val actualProgress = if (progressValue.isNaN()) 0f else progressValue.coerceIn(0f, 1f)
 
             val animatedProgress by animateFloatAsState(

@@ -28,8 +28,8 @@ fun PipVisualizerSurface(
     
     val currentTrackId = remember(uiState.currentTrack?.id) { uiState.currentTrack?.id }
     val isPlaying = uiState.isPlaying
-    val waveform = uiState.currentWaveform
-    val reactiveFrame = uiState.audioReactiveFrame
+    val waveform = playerViewModel.currentWaveform.collectAsStateWithLifecycle().value
+    val reactiveFrame = playerViewModel.audioReactiveFrame.collectAsStateWithLifecycle().value
     val trackColor = playerViewModel.trackColor.collectAsStateWithLifecycle().value
 
     Box(

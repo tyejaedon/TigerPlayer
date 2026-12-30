@@ -60,6 +60,9 @@ fun CoverScreenMiniHubContent(
     track: Track?,
     windowState: CoverScreenWindowState,
     modifier: Modifier = Modifier,
+    currentPosition: Long = 0L,
+    currentWaveform: List<Float> = emptyList(),
+    audioReactiveFrame: AudioReactiveFrame = AudioReactiveFrame(),
     isVortexImmersive: Boolean = false,
     onTogglePlayPause: () -> Unit = {},
     onSkipNext: () -> Unit = {},
@@ -98,7 +101,7 @@ fun CoverScreenMiniHubContent(
                 track = track,
                 subtitle = if (uiState.isPlaying) "NOW PLAYING" else "PAUSED",
                 lyrics = uiState.currentLyrics,
-                currentPosition = uiState.currentPosition,
+                currentPosition = currentPosition,
                 isLarge = false,
                 statsVisible = false,
                 isVortexImmersive = isVortexImmersive,
@@ -129,14 +132,14 @@ fun CoverScreenMiniHubContent(
 
         if (showWaveform) {
             CoverMicroWaveform(
-                amplitudes = uiState.currentWaveform,
-                bass = uiState.audioReactiveFrame.bass,
-                energy = uiState.audioReactiveFrame.energy,
-                flux = uiState.audioReactiveFrame.flux,
+                amplitudes = currentWaveform,
+                bass = audioReactiveFrame.bass,
+                energy = audioReactiveFrame.energy,
+                flux = audioReactiveFrame.flux,
                 isPlaying = uiState.isPlaying,
                 isRenderingActive = false,
                 duration = track?.durationMs ?: 240_000L,
-                currentPosition = uiState.currentPosition,
+                currentPosition = currentPosition,
                 onSeek = onSeek,
                 artworkUri = track?.artworkUri,
                 modifier = Modifier
@@ -174,15 +177,7 @@ private fun CoverScreenMiniHubPreview() {
     val sampleUiState = remember {
         PlayerUiState(
             currentTrack = sampleTrack,
-            isPlaying = true,
-            currentPosition = 65_000L,
-            currentWaveform = listOf(0.2f, 0.5f, 0.8f, 0.6f, 0.9f, 0.4f, 0.7f, 0.3f),
-            audioReactiveFrame = AudioReactiveFrame(
-                bass = 0.75f,
-                mid = 0.5f,
-                treble = 0.35f,
-                energy = 0.65f
-            )
+            isPlaying = true
         )
     }
 
@@ -190,6 +185,14 @@ private fun CoverScreenMiniHubPreview() {
         CoverScreenMiniHubContent(
             uiState = sampleUiState,
             track = sampleTrack,
+            currentPosition = 65_000L,
+            currentWaveform = listOf(0.2f, 0.5f, 0.8f, 0.6f, 0.9f, 0.4f, 0.7f, 0.3f),
+            audioReactiveFrame = AudioReactiveFrame(
+                bass = 0.75f,
+                mid = 0.5f,
+                treble = 0.35f,
+                energy = 0.65f
+            ),
             windowState = CoverScreenWindowState(
                 widthDp = 360,
                 heightDp = 374,
