@@ -111,7 +111,7 @@ class SafFolderScanner @Inject constructor(
             hasEmbeddedArt = picture != null && picture.isNotEmpty()
         } catch (e: Exception) {
             // Corrupt/unsupported files must not take the whole scan down with them.
-            Log.w(TAG, "Failed to read tags for $uri: ${e.message}")
+            Log.w(TAG, "Failed to read audio tags: ${e.message}")
         } finally {
             try {
                 retriever.release()

@@ -3,6 +3,7 @@ package com.tigerplayer.engine
 import android.os.Build
 import android.util.Log
 import androidx.annotation.RequiresExtension
+import com.tigerplayer.BuildConfig
 import com.tigerplayer.data.local.NavidromePrefs
 import com.tigerplayer.data.model.AudioTrack
 import com.tigerplayer.data.repository.AudioRepository
@@ -181,7 +182,9 @@ class NetworkEngine @Inject constructor(
     /** Acknowledges successful Spotify authentication. */
     fun onAuthSuccess(newToken: String) {
         val persisted = authManager.getToken() == newToken
-        Log.d("NetworkEngine", "Spotify auth success acknowledged (matches persisted token=$persisted).")
+        if (BuildConfig.DEBUG) {
+            Log.d("NetworkEngine", "Spotify auth success acknowledged (matches persisted token=$persisted).")
+        }
     }
 
     /** Ensures URL has protocol prefix and trailing slash. */

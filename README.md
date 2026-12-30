@@ -1,10 +1,9 @@
 # TigerPlayer 🐅🐺
 
-[![Latest Release](https://img.shields.io/badge/Release-v2.1.9-3DDC84?style=for-the-badge&logo=android&logoColor=black)](https://github.com/tyejaedon/TigerPlayer/releases/tag/v2.1.9)
-[![Beta Preview](https://img.shields.io/badge/Beta%20Preview-v2.2.0--beta.20-00E5FF?style=for-the-badge&logo=android&logoColor=black)](https://github.com/tyejaedon/TigerPlayer/releases)
+[![Latest Release](https://img.shields.io/badge/Release-v2.9.2-3DDC84?style=for-the-badge&logo=android&logoColor=black)](https://github.com/tyejaedon/TigerPlayer/releases/tag/v2.9.2)
 [![CI Status](https://img.shields.io/github/actions/workflow/status/tyejaedon/TigerPlayer/android-ci.yml?branch=master&style=for-the-badge&logo=githubactions&logoColor=white&label=CI)](https://github.com/tyejaedon/TigerPlayer/actions/workflows/android-ci.yml)
-[![Kotlin](https://img.shields.io/badge/Kotlin-2.2.20-7F52FF?style=for-the-badge&logo=kotlin&logoColor=white)](https://kotlinlang.org/)
-[![Target SDK](https://img.shields.io/badge/Android-10%20to%2016%20(API%2029--36)-3DDC84?style=for-the-badge&logo=android&logoColor=white)](https://developer.android.com/)
+[![Kotlin](https://img.shields.io/badge/Kotlin-2.4.20-7F52FF?style=for-the-badge&logo=kotlin&logoColor=white)](https://kotlinlang.org/)
+[![Target SDK](https://img.shields.io/badge/Android-10%20to%2017%20(API%2029--37)-3DDC84?style=for-the-badge&logo=android&logoColor=white)](https://developer.android.com/)
 [![License](https://img.shields.io/badge/License-Apache%202.0-F9A825?style=for-the-badge)](LICENSE)
 
 A high-fidelity, audiophile-grade Android music player unifying **local offline audio**, **Spotify streaming**, **5,000+ AutoEq headphone profiles**, **real-time GPU fluid visualizers**, and **flip-phone cover screen playback** in an electrifying neon aesthetic.
@@ -13,16 +12,16 @@ Built with **Kotlin**, **Jetpack Compose**, **AndroidX Media3**, **Room**, **Hil
 
 ---
 
-## 🚀 Latest Stable Release: v2.1.9
+## 🚀 Latest Stable Release: v2.9.2
 
-TigerPlayer **v2.1.9** delivers comprehensive AutoEQ configuration management (disable/remove applied profile and reset headroom/bands across all entry points), complete feature parity between Cover Screen and Main App views (interactive PEQ curve dragging, 5/10-band switcher, preamp slider, per-band toggles, bands tuning overlay, device switcher, Spatial Nexus SpaceBuds preset, Sonic Prism chips/reset, and settings visualizer/storage sections), pixel-perfect sequential active lyrics viewport centering in padded viewports, and notification media controls with a quick-like action.
+TigerPlayer **v2.9.2** delivers zero-cost bit-perfect bypass and direct Hi-Res AudioTrack output, Smart Playlists & rules engine (Room DB v19), ReplayGain controls and full Cover Screen feature parity, iPod-style 3D Cover Flow carousel, multi-signal Autoplay session radio with inline promote/clear controls, APIs Health Dashboard & Storage Breakdown, HTTPS-by-default with consented Navidrome cleartext gating, DSP headroom/fatigue tuning, consolidated UI performance/accessibility/localization hardening, and R8/CI/OAuth release hardening.
 
 | Edition | Description | Direct Download |
 |:---|:---|:---|
-| 🎵 **Full Release** | Complete feature suite: Local Library + Spotify App Remote + Online Lyrics | [Download Full Release APK (`v2.1.9`)](https://github.com/tyejaedon/TigerPlayer/releases/download/v2.1.9/app-full-release.apk) |
-| 🛡️ **FOSS Release** | 100% Free & Open Source: zero proprietary binaries, zero tracking, F-Droid reproducible | [Download FOSS Release APK (`v2.1.9`)](https://github.com/tyejaedon/TigerPlayer/releases/download/v2.1.9/app-foss-release.apk) |
+| 🎵 **Full Release** | Complete feature suite: Local Library + Navidrome + Spotify App Remote + Last.fm + YouTube Music + Online Lyrics | [Download Full Release APK (`v2.9.2`)](https://github.com/tyejaedon/TigerPlayer/releases/download/v2.9.2/app-full-release-signed.apk) |
+| 🛡️ **FOSS Release** | 100% Free & Open Source: zero proprietary binaries, zero embedded API keys, F-Droid reproducible | [Download FOSS Release APK (`v2.9.2`)](https://github.com/tyejaedon/TigerPlayer/releases/download/v2.9.2/app-foss-release-signed.apk) |
 
-> 📖 **Release Notes & Changelog:** Read the complete end-user [v2.1.9 Release Notes](docs/Release-Notes-v2.1.9.md) and technical [CHANGELOG.md](CHANGELOG.md).
+> 📖 **Release Notes & Changelog:** Read the complete end-user [v2.9.2 Release Notes](docs/Release-Notes-v2.9.2.md) and technical [CHANGELOG.md](CHANGELOG.md).
 
 ---
 

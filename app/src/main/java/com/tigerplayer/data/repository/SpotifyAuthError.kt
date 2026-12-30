@@ -84,6 +84,16 @@ data class SpotifyAuthError(
                 rawErrorCode = error
             )
 
+            "invalid_state" -> SpotifyAuthError(
+                title = "Security Verification Failed",
+                description = "The Spotify login response could not be matched to an active sign-in session. This can happen if the login expired or was interrupted.",
+                setupSteps = listOf(
+                    "Tap 'Connect' in TigerPlayer Settings to start a fresh sign-in session.",
+                    "Avoid switching away from the browser sign-in flow until redirected back to TigerPlayer."
+                ),
+                rawErrorCode = error
+            )
+
             else -> SpotifyAuthError(
                 title = "Spotify Login Failed",
                 description = "Spotify returned an authorization error while processing the login request.",

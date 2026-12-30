@@ -46,8 +46,10 @@ import com.tigerplayer.data.repository.LastFmRepository
 import com.tigerplayer.engine.scrobble.ScrobbleEngine
 import com.tigerplayer.ui.theme.TigerPlayerTheme
 import dagger.hilt.android.AndroidEntryPoint
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
+import java.security.MessageDigest
 import javax.inject.Inject
 
 @AndroidEntryPoint
@@ -73,6 +75,7 @@ class MainActivity : ComponentActivity() {
     private var isPipDisabledByUser = false
 
     private var pendingCodeVerifier: String? = null
+    private var pendingOAuthState: String? = null
 
     private val redirectUri = "tigerplayer://callback"
 
@@ -80,6 +83,9 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
+
+        pendingCodeVerifier = savedInstanceState?.getString(KEY_PENDING_CODE_VERIFIER)
+        pendingOAuthState = savedInstanceState?.getString(KEY_PENDING_OAUTH_STATE)
 
         lifecycleScope.launch {
             settingsDataStore.settingsFlow.collect { settings ->
@@ -175,26 +181,47 @@ class MainActivity : ComponentActivity() {
 
         val code = uri.getQueryParameter("code")
         val error = uri.getQueryParameter("error")
+        val returnedState = uri.getQueryParameter("state")
         val verifier = pendingCodeVerifier
+        val expectedState = pendingOAuthState
 
         when {
             code != null && verifier != null -> {
-                Log.d("SpotifyAuth", "Code acquired! Swapping for token...")
+                if (expectedState == null || returnedState == null ||
+                    !MessageDigest.isEqual(
+                        expectedState.toByteArray(Charsets.UTF_8),
+                        returnedState.toByteArray(Charsets.UTF_8)
+                    )
+                ) {
+                    Log.w("SpotifyAuth", "OAuth callback rejected due to missing or mismatched state.")
+                    authManager.setAuthError(SpotifyAuthError.fromCallback("invalid_state"))
+                    pendingCodeVerifier = null
+                    pendingOAuthState = null
+                    return
+                }
+                if (BuildConfig.DEBUG) {
+                    Log.d("SpotifyAuth", "Code acquired! Swapping for token...")
+                }
                 lifecycleScope.launch {
                     try {
                         val token = authManager.exchangeCodeForToken(code, redirectUri, verifier)
                         if (token.isNotEmpty()) {
                             authManager.clearAuthError()
                             playerViewModel.onAuthSuccess(token)
-                            Log.d("SpotifyAuth", "Token exchange complete. Spotify App Remote will connect on playback request.")
+                            if (BuildConfig.DEBUG) {
+                                Log.d("SpotifyAuth", "Token exchange complete. Spotify App Remote will connect on playback request.")
+                            }
                         } else {
                             authManager.setAuthError(SpotifyAuthError.emptyToken())
                         }
+                    } catch (ce: CancellationException) {
+                        throw ce
                     } catch (e: Exception) {
-                        Log.e("SpotifyAuth", "Ritual failed during token exchange: ${e.message}")
+                        Log.e("SpotifyAuth", "Token exchange failed: ${e.message}")
                         authManager.setAuthError(SpotifyAuthError.tokenExchangeFailed(e.message))
                     } finally {
                         pendingCodeVerifier = null
+                        pendingOAuthState = null
                     }
                 }
             }
@@ -202,6 +229,7 @@ class MainActivity : ComponentActivity() {
                 Log.e("SpotifyAuth", "Auth Error: $error")
                 authManager.setAuthError(SpotifyAuthError.fromCallback(error))
                 pendingCodeVerifier = null
+                pendingOAuthState = null
             }
             else -> {
                 Log.w("SpotifyAuth", "Redirect received with neither code nor error.")
@@ -262,7 +290,9 @@ class MainActivity : ComponentActivity() {
 
         val verifier = PkceGenerator.generateCodeVerifier()
         val challenge = PkceGenerator.generateCodeChallenge(verifier)
+        val oauthState = PkceGenerator.generateState()
         pendingCodeVerifier = verifier
+        pendingOAuthState = oauthState
 
         val scopes = SpotifyAuthManager.REQUESTED_SCOPES.joinToString(" ")
 
@@ -272,6 +302,7 @@ class MainActivity : ComponentActivity() {
             .appendQueryParameter("redirect_uri", redirectUri)
             .appendQueryParameter("code_challenge_method", "S256")
             .appendQueryParameter("code_challenge", challenge)
+            .appendQueryParameter("state", oauthState)
             .appendQueryParameter("scope", scopes)
             .build()
 
@@ -291,11 +322,22 @@ class MainActivity : ComponentActivity() {
         CustomTabsIntent.Builder().build().launchUrl(this, uri)
     }
 
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putString(KEY_PENDING_CODE_VERIFIER, pendingCodeVerifier)
+        outState.putString(KEY_PENDING_OAUTH_STATE, pendingOAuthState)
+    }
+
     private fun hasInternetConnection(): Boolean {
         val connectivityManager = getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
         val network = connectivityManager.activeNetwork ?: return false
         val capabilities = connectivityManager.getNetworkCapabilities(network) ?: return false
         return capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) &&
             capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
+    }
+
+    private companion object {
+        const val KEY_PENDING_CODE_VERIFIER = "pending_code_verifier"
+        const val KEY_PENDING_OAUTH_STATE = "pending_oauth_state"
     }
 }

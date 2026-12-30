@@ -148,6 +148,8 @@ class SpotifyRepository @Inject constructor(
         try {
             val response = spotifyApiService.getUserPlaylists("Bearer $token", limit = 1)
             response.isSuccessful
+        } catch (ce: CancellationException) {
+            throw ce
         } catch (e: Exception) {
             false
         }
@@ -206,6 +208,8 @@ class SpotifyRepository @Inject constructor(
                     limit = pageSize,
                     offset = offset
                 )
+            } catch (ce: CancellationException) {
+                throw ce
             } catch (e: Exception) {
                 Log.e(TAG, "Paged playlist fetch failed", e)
                 break
@@ -284,6 +288,8 @@ class SpotifyRepository @Inject constructor(
                 Log.e(TAG, "Track fetch rejected: ${response.code()}")
                 emptyList()
             }
+        } catch (ce: CancellationException) {
+            throw ce
         } catch (e: Exception) {
             Log.e(TAG, "Track fetch network failure", e)
             emptyList()
@@ -299,6 +305,8 @@ class SpotifyRepository @Inject constructor(
                 Log.e(TAG, "Album tracks rejected: ${response.code()}")
                 emptyList()
             }
+        } catch (ce: CancellationException) {
+            throw ce
         } catch (e: Exception) {
             Log.e(TAG, "Album tracks network failure", e)
             emptyList()

@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.util.Log
+import com.tigerplayer.BuildConfig
 import com.tigerplayer.data.local.entity.PlaybackHistoryEntity
 import com.tigerplayer.data.model.AudioTrack
 import com.tigerplayer.data.model.M3uExportResult
@@ -290,7 +291,9 @@ class LibraryEngine @Inject constructor(
     suspend fun savePlaylistOrder(playlistId: Long, reorderedTracks: List<AudioTrack>) {
         val trackIds = reorderedTracks.map { it.id }
         mediaDataRepository.updatePlaylistOrder(playlistId, trackIds)
-        Log.d("LibraryEngine", "Playlist $playlistId reordered successfully.")
+        if (BuildConfig.DEBUG) {
+            Log.d("LibraryEngine", "Playlist $playlistId reordered successfully.")
+        }
     }
 
     /** Updates playlist custom artwork taking persistable URI permission. */
@@ -298,7 +301,9 @@ class LibraryEngine @Inject constructor(
         try {
             context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
             mediaDataRepository.updatePlaylistArtwork(playlistId, uri.toString())
-            Log.d("LibraryEngine", "Artwork updated for playlist $playlistId")
+            if (BuildConfig.DEBUG) {
+                Log.d("LibraryEngine", "Artwork updated for playlist $playlistId")
+            }
         } catch (e: Exception) {
             Log.e("LibraryEngine", "Failed to secure artwork URI permission", e)
         }

@@ -1,5 +1,6 @@
 package com.tigerplayer.data.remote.api
 
+import androidx.annotation.Keep
 import com.google.gson.annotations.SerializedName
 import retrofit2.Response
 import retrofit2.http.GET
@@ -41,60 +42,68 @@ interface NavidromeApiService {
 
 // --- SUBSONIC JSON DATA MODELS ---
 
+@Keep
 data class SubsonicResponseWrapper(
     @SerializedName("subsonic-response")
     val subsonicResponse: SubsonicResponseData
 )
 
+@Keep
 data class SubsonicResponseData(
-    val status: String,
-    val version: String,
-    val playlists: SubsonicPlaylistsNode?,
-    val playlist: SubsonicSinglePlaylistNode?,
-    val randomSongs: SubsonicRandomSongsNode?, // <--- NEW: Added for bulk fetch
-    val error: SubsonicError?
+    @SerializedName("status") val status: String,
+    @SerializedName("version") val version: String,
+    @SerializedName("playlists") val playlists: SubsonicPlaylistsNode?,
+    @SerializedName("playlist") val playlist: SubsonicSinglePlaylistNode?,
+    @SerializedName("randomSongs") val randomSongs: SubsonicRandomSongsNode?, // <--- NEW: Added for bulk fetch
+    @SerializedName("error") val error: SubsonicError?
 )
 
 // NEW: Data node for getRandomSongs
+@Keep
 data class SubsonicRandomSongsNode(
-    val song: List<RemoteTrack>
+    @SerializedName("song") val song: List<RemoteTrack>
 )
 
+@Keep
 data class SubsonicPlaylistsNode(
-    val playlist: List<RemotePlaylist>
+    @SerializedName("playlist") val playlist: List<RemotePlaylist>
 )
 
+@Keep
 data class SubsonicSinglePlaylistNode(
-    val entry: List<RemoteTrack>
+    @SerializedName("entry") val entry: List<RemoteTrack>
 )
 
+@Keep
 data class RemotePlaylist(
-    val id: String,
-    val name: String,
-    val songCount: Int,
-    val duration: Int,
-    val created: String
+    @SerializedName("id") val id: String,
+    @SerializedName("name") val name: String,
+    @SerializedName("songCount") val songCount: Int,
+    @SerializedName("duration") val duration: Int,
+    @SerializedName("created") val created: String
 )
 
+@Keep
 data class RemoteTrack(
-    val id: String,
-    val title: String,
-    val album: String,
-    val artist: String,
-    val track: Int,
-    val duration: Int,
-    val suffix: String,
-    val bitRate: Int,
-    val year: Int?,
+    @SerializedName("id") val id: String,
+    @SerializedName("title") val title: String,
+    @SerializedName("album") val album: String,
+    @SerializedName("artist") val artist: String,
+    @SerializedName("track") val track: Int,
+    @SerializedName("duration") val duration: Int,
+    @SerializedName("suffix") val suffix: String,
+    @SerializedName("bitRate") val bitRate: Int,
+    @SerializedName("year") val year: Int?,
 
     @SerializedName("coverArt")
     val coverArtId: String?,    // CRITICAL: Used for the getCoverArt.view endpoint
-    val albumId: String?,
-    val genre: String?,
-    val size: Long?
+    @SerializedName("albumId") val albumId: String?,
+    @SerializedName("genre") val genre: String?,
+    @SerializedName("size") val size: Long?
 )
 
+@Keep
 data class SubsonicError(
-    val code: Int,
-    val message: String
+    @SerializedName("code") val code: Int,
+    @SerializedName("message") val message: String
 )

@@ -68,17 +68,21 @@ class NavidromeRepository @Inject constructor(
      * with a large chunk of your remote archives.
      */
     suspend fun getAllRemoteTracks(username: String, pass: String): Result<List<RemoteTrack>> = withContext(Dispatchers.IO) {
-        runCatching {
+        try {
             // Fetching up to 500 songs for a robust "Discover" experience
             val response = apiService.getRandomSongs(getAuthMap(username, pass), size = 500)
             val data = response.body()?.subsonicResponse
 
             if (response.isSuccessful && data?.status == "ok") {
-                data.randomSongs?.song ?: emptyList()
+                Result.success(data.randomSongs?.song ?: emptyList())
             } else {
                 Log.e("NavidromeRepo", "Failed to reach archives: ${response.code()}")
-                throw Exception("Could not reach the remote archives")
+                Result.failure(Exception("Could not reach the remote archives"))
             }
+        } catch (ce: CancellationException) {
+            throw ce
+        } catch (e: Exception) {
+            Result.failure(e)
         }
     }
 
@@ -87,15 +91,19 @@ class NavidromeRepository @Inject constructor(
      * Summons all playlists created by the user on the Navidrome server.
      */
     suspend fun getRemotePlaylists(username: String, pass: String): Result<List<RemotePlaylist>> = withContext(Dispatchers.IO) {
-        runCatching {
+        try {
             val response = apiService.getPlaylists(getAuthMap(username, pass))
             val data = response.body()?.subsonicResponse
 
             if (response.isSuccessful && data?.status == "ok") {
-                data.playlists?.playlist ?: emptyList()
+                Result.success(data.playlists?.playlist ?: emptyList())
             } else {
-                throw Exception("Remote collections are currently unreachable")
+                Result.failure(Exception("Remote collections are currently unreachable"))
             }
+        } catch (ce: CancellationException) {
+            throw ce
+        } catch (e: Exception) {
+            Result.failure(e)
         }
     }
 
@@ -103,16 +111,20 @@ class NavidromeRepository @Inject constructor(
      * 4. Fetch Tracks for a specific Playlist
      */
     suspend fun getRemotePlaylistTracks(playlistId: String, username: String, pass: String): Result<List<RemoteTrack>> = withContext(Dispatchers.IO) {
-        runCatching {
+        try {
             val response = apiService.getPlaylistTracks(getAuthMap(username, pass), playlistId)
             val data = response.body()?.subsonicResponse
 
             if (response.isSuccessful && data?.status == "ok") {
                 // Navidrome wraps playlist tracks in an 'entry' list
-                data.playlist?.entry ?: emptyList()
+                Result.success(data.playlist?.entry ?: emptyList())
             } else {
-                throw Exception("Failed to decrypt remote playlist entries")
+                Result.failure(Exception("Failed to decrypt remote playlist entries"))
             }
+        } catch (ce: CancellationException) {
+            throw ce
+        } catch (e: Exception) {
+            Result.failure(e)
         }
     }
 }

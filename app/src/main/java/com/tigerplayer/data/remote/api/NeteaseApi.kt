@@ -1,5 +1,7 @@
 package com.tigerplayer.data.remote.api
 
+import androidx.annotation.Keep
+import com.google.gson.annotations.SerializedName
 import retrofit2.Response
 import retrofit2.http.GET
 import retrofit2.http.Query
@@ -28,38 +30,45 @@ interface NeteaseApi {
     ): Response<NeteaseLyricResponse>
 }
 
+@Keep
 data class NeteaseSearchResponse(
-    val code: Int,
-    val result: NeteaseSearchResult?
+    @SerializedName("code") val code: Int,
+    @SerializedName("result") val result: NeteaseSearchResult?
 )
 
+@Keep
 data class NeteaseSearchResult(
-    val songs: List<NeteaseSong>?
+    @SerializedName("songs") val songs: List<NeteaseSong>?
 )
 
+@Keep
 data class NeteaseSong(
-    val id: Long,
-    val name: String,
-    val artists: List<NeteaseArtist>?,
-    val album: NeteaseAlbum?,
-    val duration: Long?
+    @SerializedName("id") val id: Long,
+    @SerializedName("name") val name: String,
+    @SerializedName("artists") val artists: List<NeteaseArtist>?,
+    @SerializedName("album") val album: NeteaseAlbum?,
+    @SerializedName("duration") val duration: Long?
 )
 
+@Keep
 data class NeteaseArtist(
-    val name: String
+    @SerializedName("name") val name: String
 )
 
+@Keep
 data class NeteaseAlbum(
-    val name: String
+    @SerializedName("name") val name: String
 )
 
+@Keep
 data class NeteaseLyricResponse(
-    val code: Int,
-    val lrc: NeteaseLyricObject?,
-    val tlyric: NeteaseLyricObject?, // Translation
-    val romalrc: NeteaseLyricObject? // Romanization
+    @SerializedName("code") val code: Int,
+    @SerializedName("lrc") val lrc: NeteaseLyricObject?,
+    @SerializedName("tlyric") val tlyric: NeteaseLyricObject?, // Translation
+    @SerializedName("romalrc") val romalrc: NeteaseLyricObject? // Romanization
 )
 
+@Keep
 data class NeteaseLyricObject(
-    val lyric: String?
+    @SerializedName("lyric") val lyric: String?
 )

@@ -1235,7 +1235,9 @@ class AudioPlayerService : MediaLibraryService() {
         val parsed = AutoEqParser.parse(rawText, profileName)
         currentProfile = parsed
         if (isBitPerfectMode) {
-            Log.i(TAG, "Bit-perfect route enabled; storing PEQ profile without activating app DSP")
+            if (BuildConfig.DEBUG) {
+                Log.i(TAG, "Bit-perfect route enabled; storing PEQ profile without activating app DSP")
+            }
             return
         }
         val wouldBypass = adaptiveDspEngine.wouldBypassWithNodes(toAcousticNodes(parsed))
