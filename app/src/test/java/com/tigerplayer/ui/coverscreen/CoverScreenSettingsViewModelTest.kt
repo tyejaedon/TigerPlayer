@@ -8,6 +8,7 @@ import com.tigerplayer.data.local.AudioReactiveHapticsProfile
 import com.tigerplayer.data.local.CrossfeedPreset
 import com.tigerplayer.data.local.DefaultPlayerView
 import com.tigerplayer.data.local.NavidromePrefs
+import com.tigerplayer.data.local.ReplayGainMode
 import com.tigerplayer.data.local.SettingsDataStore
 import com.tigerplayer.data.local.SkipShortAudio
 import com.tigerplayer.data.local.SpotifyPrefs
@@ -269,5 +270,44 @@ class CoverScreenSettingsViewModelTest {
         advanceUntilIdle()
         coVerify(exactly = 1) { settingsDataStore.setRouteToSystemDecoderDsp(false) }
         coVerify(exactly = 1) { settingsDataStore.setCrossfeedPreset(CrossfeedPreset.OFF) }
+    }
+
+    @Test
+    fun replayGainControlsPersistAndClampPreampRange() = runTest {
+        viewModel.setReplayGainMode(ReplayGainMode.ALBUM)
+        viewModel.setReplayGainPreampDb(22f)
+        viewModel.setReplayGainPreampDb(-20f)
+        viewModel.setReplayGainPreventClipping(false)
+        advanceUntilIdle()
+
+        coVerify(exactly = 1) { settingsDataStore.setReplayGainMode(ReplayGainMode.ALBUM) }
+        coVerify(exactly = 1) { settingsDataStore.setReplayGainPreampDb(15f) }
+        coVerify(exactly = 1) { settingsDataStore.setReplayGainPreampDb(-15f) }
+        coVerify(exactly = 1) { settingsDataStore.setReplayGainPreventClipping(false) }
+    }
+
+    @Test
+    fun connectToNavidromeDelegatesToNetworkEngineAndReturnsFailureWhenUnavailable() = runTest {
+        val unavailableResult = viewModel.connectToNavidrome("https://music.example.com", "u", "p")
+        assertTrue(unavailableResult.isFailure)
+
+        val networkEngine: com.tigerplayer.engine.NetworkEngine = mockk(relaxed = true)
+        coEvery { networkEngine.connectToNavidrome("https://music.example.com", "u", "p", false) } returns Result.success(Unit)
+        every { libraryEngine.getLocalAudioScanFlow(forceRefresh = true) } returns flowOf()
+        val wiredViewModel = SettingsViewModel(
+            settingsDataStore = settingsDataStore,
+            libraryEngine = libraryEngine,
+            hapticsDebugMonitor = hapticsDebugMonitor,
+            backupManager = backupManager,
+            spotifyAuthManager = spotifyAuthManager,
+            spotifyRepository = spotifyRepository,
+            navidromePrefs = navidromePrefs,
+            networkEngine = networkEngine
+        )
+
+        val result = wiredViewModel.connectToNavidrome("https://music.example.com", "u", "p")
+        advanceUntilIdle()
+        assertTrue(result.isSuccess)
+        coVerify(exactly = 1) { networkEngine.connectToNavidrome("https://music.example.com", "u", "p", false) }
     }
 }

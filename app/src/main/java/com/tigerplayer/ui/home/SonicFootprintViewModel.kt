@@ -7,6 +7,7 @@ import com.tigerplayer.data.local.dao.SonicFootprintStats
 import com.tigerplayer.data.repository.HistoryRepository
 import com.tigerplayer.engine.MetadataEngine
 import dagger.hilt.android.lifecycle.HiltViewModel
+import java.util.concurrent.ConcurrentHashMap
 import javax.inject.Inject
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -48,7 +49,7 @@ class SonicFootprintViewModel @Inject constructor(
 ) : ViewModel() {
 
     private val _timeRange = MutableStateFlow(FootprintTimeRange.LIFETIME)
-    private val artistGenreCache = linkedMapOf<String, List<String>>()
+    private val artistGenreCache = ConcurrentHashMap<String, List<String>>()
 
     @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
     val uiState: StateFlow<SonicFootprintUiState> = _timeRange.flatMapLatest { range ->

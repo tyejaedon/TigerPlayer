@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -182,7 +183,7 @@ fun TrackInfoCard(
                     onClick = { onToggleTechInfo(true) },
                     modifier = Modifier
                         .padding(start = 6.dp)
-                        .size(40.dp)
+                        .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
                 ) {
                     Icon(
                         imageVector = Icons.Rounded.Tune,
@@ -195,7 +196,7 @@ fun TrackInfoCard(
                     onClick = { showPlaybackRateDialog = true },
                     modifier = Modifier
                         .padding(start = 2.dp)
-                        .size(40.dp)
+                        .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
                 ) {
                     Icon(
                         imageVector = WitcherIcons.Speed,
@@ -215,7 +216,7 @@ fun TrackInfoCard(
 
                 IconButton(
                     onClick = onToggleLike,
-                    modifier = Modifier.size(44.dp)
+                    modifier = Modifier.defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
                 ) {
                     Icon(
                         imageVector = if (track.isLiked) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,

@@ -38,6 +38,7 @@ import com.tigerplayer.data.model.AudioTrack
 import com.tigerplayer.ui.cloud.DeezerDiscoveryViewModel
 import com.tigerplayer.ui.theme.SpotifyGreen
 import com.tigerplayer.ui.theme.WitcherIcons
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
 /**
  * Cover-screen-optimized Deezer Free API discovery view with 30-second preview playback.
@@ -47,11 +48,11 @@ fun CoverScreenDiscoverView(
     modifier: Modifier = Modifier,
     viewModel: DeezerDiscoveryViewModel = hiltViewModel()
 ) {
-    val chartTracks by viewModel.chartTracks.collectAsState()
-    val isLoading by viewModel.isLoadingCharts.collectAsState()
-    val previewTrack by viewModel.previewTrack.collectAsState()
-    val isPreviewPlaying by viewModel.isPreviewPlaying.collectAsState()
-    val remainingSeconds by viewModel.previewRemainingSeconds.collectAsState()
+    val chartTracks by viewModel.chartTracks.collectAsStateWithLifecycle()
+    val isLoading by viewModel.isLoadingCharts.collectAsStateWithLifecycle()
+    val previewTrack by viewModel.previewTrack.collectAsStateWithLifecycle()
+    val isPreviewPlaying by viewModel.isPreviewPlaying.collectAsStateWithLifecycle()
+    val remainingSeconds by viewModel.previewRemainingSeconds.collectAsStateWithLifecycle()
 
     CoverScreenDiscoverContent(
         modifier = modifier,

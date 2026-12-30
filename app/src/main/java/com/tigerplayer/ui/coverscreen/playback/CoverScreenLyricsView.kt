@@ -19,6 +19,10 @@ fun CoverScreenLyricsView(
     onDoubleTap: () -> Unit = {},
     onLongPress: () -> Unit = onDoubleTap,
     onSeek: ((Long) -> Unit)? = null,
+    manualOffsetMs: Long = 0L,
+    showOffsetControls: Boolean = false,
+    onOffsetAdjust: ((Long) -> Unit)? = null,
+    onOffsetReset: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     Box(
@@ -40,7 +44,11 @@ fun CoverScreenLyricsView(
             lyrics = lyrics,
             currentPosition = currentPosition,
             textColor = Color.White,
-            onLineClick = onSeek
+            manualOffsetMs = manualOffsetMs,
+            showOffsetControls = showOffsetControls,
+            onLineClick = onSeek,
+            onOffsetAdjust = onOffsetAdjust,
+            onOffsetReset = onOffsetReset
         )
     }
 }

@@ -1,7 +1,6 @@
 package com.tigerplayer.ui.components
 
 import android.os.Build
-import androidx.annotation.RequiresExtension
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -43,6 +42,7 @@ import com.tigerplayer.ui.player.PlayerViewModel
 import com.tigerplayer.ui.theme.WitcherIcons
 import com.tigerplayer.ui.theme.bounceClick
 import com.tigerplayer.ui.theme.glassEffect
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
 private val AardBlue = Color(0xFF007AFF)
 
@@ -113,14 +113,13 @@ fun DiscoverCarousel(
 // RECENTLY PLAYED ROW (History Stream)
 // =====================================================
 
-@RequiresExtension(extension = Build.VERSION_CODES.TIRAMISU, version = 15)
 @Composable
 fun RecentlyPlayedRow(
     tracks: List<AudioTrack>,
     viewModel: PlayerViewModel,
     onTrackClick: (AudioTrack) -> Unit
 ) {
-    val uiState by viewModel.uiState.collectAsState()
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
 
     Column {
         SectionHeader(

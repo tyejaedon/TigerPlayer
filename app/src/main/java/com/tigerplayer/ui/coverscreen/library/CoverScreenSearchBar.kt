@@ -94,7 +94,7 @@ fun CoverScreenSearchBar(
                 keyboardOptions = KeyboardOptions(
                     imeAction = ImeAction.Search,
                     keyboardType = KeyboardType.Text,
-                    autoCorrect = false
+                    autoCorrectEnabled = false
                 ),
                 keyboardActions = KeyboardActions(
                     onSearch = { keyboardController?.hide() }
@@ -138,7 +138,7 @@ fun CoverScreenSearchBar(
                         if (query.isNotEmpty()) {
                             IconButton(
                                 onClick = { onQueryChange("") },
-                                modifier = Modifier.size(24.dp)
+                                modifier = Modifier.defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
                             ) {
                                 Icon(
                                     imageVector = Icons.Filled.Close,
@@ -155,7 +155,7 @@ fun CoverScreenSearchBar(
                 onClick = onVoiceSearch,
                 enabled = voiceSearchAvailable,
                 modifier = Modifier
-                    .size(40.dp)
+                    .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
                     .testTag(CoverScreenTestTags.SEARCH_VOICE)
                     .semantics { contentDescription = "Search by voice" }
             ) {

@@ -1,7 +1,6 @@
 package com.tigerplayer.ui.home
 
 import android.os.Build
-import androidx.annotation.RequiresExtension
 import androidx.compose.animation.*
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.Canvas
@@ -55,19 +54,19 @@ import com.tigerplayer.ui.player.PlayerViewModel
 import com.tigerplayer.ui.player.StatItem
 import com.tigerplayer.ui.theme.WitcherIcons
 import com.tigerplayer.ui.theme.bounceClick
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
 // --- VANGUARD THEME CONSTANTS ---
 private val AardBlue = Color(0xFF4FC3F7)
 private val IgniRed = Color(0xFFFF5252)
 
-@RequiresExtension(extension = Build.VERSION_CODES.TIRAMISU, version = 15)
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ExpandedStatsScreen(
     viewModel: PlayerViewModel,
     onClose: () -> Unit
 ) {
-    val statsState by viewModel.detailedStatsState.collectAsState()
+    val statsState by viewModel.detailedStatsState.collectAsStateWithLifecycle()
     val filters = listOf(
         "Today",
         "This Week",
@@ -121,22 +120,31 @@ fun ExpandedStatsScreen(
     val isSearching = searchQuery.isNotEmpty()
 
     Box(modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
-        // 1. Live Animated Mesh Gradient
+        // 1. Live Animated Mesh Gradient (cached brushes, zero per-frame allocations)
+        val meshBlueBrush = remember {
+            Brush.radialGradient(
+                colors = listOf(AardBlue.copy(alpha = 0.15f), Color.Transparent),
+                center = Offset.Zero,
+                radius = 1200f
+            )
+        }
+        val meshRedBrush = remember {
+            Brush.radialGradient(
+                colors = listOf(IgniRed.copy(alpha = 0.08f), Color.Transparent),
+                center = Offset.Zero,
+                radius = 1000f
+            )
+        }
         Canvas(modifier = Modifier.fillMaxSize().blur(120.dp)) {
-            drawCircle(
-                brush = Brush.radialGradient(
-                    colors = listOf(AardBlue.copy(alpha = 0.15f), Color.Transparent),
-                    center = Offset(xOffset, size.height * 0.2f),
-                    radius = 1200f
-                )
-            )
-            drawCircle(
-                brush = Brush.radialGradient(
-                    colors = listOf(IgniRed.copy(alpha = 0.08f), Color.Transparent),
-                    center = Offset(size.width - xOffset, size.height * 0.6f),
-                    radius = 1000f
-                )
-            )
+            drawContext.canvas.save()
+            drawContext.canvas.translate(xOffset, size.height * 0.2f)
+            drawCircle(brush = meshBlueBrush, radius = 1200f, center = Offset.Zero)
+            drawContext.canvas.restore()
+
+            drawContext.canvas.save()
+            drawContext.canvas.translate(size.width - xOffset, size.height * 0.6f)
+            drawCircle(brush = meshRedBrush, radius = 1000f, center = Offset.Zero)
+            drawContext.canvas.restore()
         }
 
         Column(modifier = Modifier.fillMaxSize().statusBarsPadding().imePadding()) {

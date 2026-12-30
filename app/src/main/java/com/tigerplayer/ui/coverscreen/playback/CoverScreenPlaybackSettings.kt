@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -123,7 +124,7 @@ fun CoverScreenPlaybackSettings(
                     IconButton(
                         onClick = onClose,
                         modifier = Modifier
-                            .size(40.dp)
+                            .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
                             .testTag(CoverScreenTestTags.PLAYBACK_SETTINGS_CLOSE)
                     ) {
                         Icon(Icons.Filled.Close, contentDescription = "Close playback settings")
@@ -132,7 +133,7 @@ fun CoverScreenPlaybackSettings(
 
                 FilledTonalButton(
                     onClick = onOpenPrism,
-                    modifier = Modifier.fillMaxWidth().testTag("CoverScreenPrismButton")
+                    modifier = Modifier.fillMaxWidth().testTag(CoverScreenTestTags.PLAYBACK_PRISM_BUTTON)
                 ) {
                     Icon(
                         Icons.Rounded.GraphicEq,
@@ -145,7 +146,7 @@ fun CoverScreenPlaybackSettings(
 
                 FilledTonalButton(
                     onClick = onOpenNexus,
-                    modifier = Modifier.fillMaxWidth().testTag("CoverScreenNexusButton")
+                    modifier = Modifier.fillMaxWidth().testTag(CoverScreenTestTags.PLAYBACK_NEXUS_BUTTON)
                 ) {
                     Icon(
                         Icons.Rounded.GraphicEq,
@@ -158,7 +159,7 @@ fun CoverScreenPlaybackSettings(
 
                 FilledTonalButton(
                     onClick = onOpenSettings,
-                    modifier = Modifier.fillMaxWidth().testTag("CoverScreenSettingsButton")
+                    modifier = Modifier.fillMaxWidth().testTag(CoverScreenTestTags.PLAYBACK_SETTINGS_BUTTON)
                 ) {
                     Icon(
                         Icons.Rounded.Settings,
@@ -171,7 +172,7 @@ fun CoverScreenPlaybackSettings(
 
                 FilledTonalButton(
                     onClick = onOpenHome,
-                    modifier = Modifier.fillMaxWidth().testTag("CoverScreenHomeButton")
+                    modifier = Modifier.fillMaxWidth().testTag(CoverScreenTestTags.PLAYBACK_HOME_BUTTON)
                 ) {
                     Icon(
                         Icons.Rounded.Home,

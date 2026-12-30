@@ -22,8 +22,10 @@ import androidx.compose.material.icons.filled.AutoFixHigh
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.GraphicEq
+import androidx.compose.material.icons.rounded.Headphones
 import androidx.compose.material.icons.rounded.Timeline
 import androidx.compose.material.icons.rounded.Timer
+import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -58,11 +60,13 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.tigerplayer.data.model.AudioTrack
 import com.tigerplayer.ui.dashboard.CurationFeedMeta
 import com.tigerplayer.ui.dashboard.DashboardViewModel
+import com.tigerplayer.ui.devices.AudioDevicesHubSheet
 import com.tigerplayer.ui.equalizer.AcousticSpaceView
 import com.tigerplayer.ui.equalizer.EqualizerHubView
 import com.tigerplayer.ui.home.HomeUiState
 import com.tigerplayer.ui.home.SonicFootprintScreen
 import com.tigerplayer.ui.player.PlayerViewModel
+import com.tigerplayer.ui.prism.PrismViewModel
 import com.tigerplayer.ui.theme.TigerNeonOrange
 import com.tigerplayer.ui.theme.TigerPlayerTheme
 import com.tigerplayer.ui.theme.TigerSurfaceCharcoal
@@ -87,7 +91,9 @@ fun CoverScreenHomeView(
     onOpenEqHub: (() -> Unit)? = null,
     onOpenFootprint: (() -> Unit)? = null,
     onOpenSpatialNexus: (() -> Unit)? = null,
-    onOpenAcousticSpace: (() -> Unit)? = null
+    onOpenAcousticSpace: (() -> Unit)? = null,
+    onOpenAudioDevices: (() -> Unit)? = null,
+    onOpenPrism: (() -> Unit)? = null
 ) {
     val homeState by playerViewModel.homeUiState.collectAsStateWithLifecycle()
     val daylistTracks by dashboardViewModel.daylistTracks.collectAsStateWithLifecycle()
@@ -102,6 +108,8 @@ fun CoverScreenHomeView(
     var internalFootprintOpen by remember { mutableStateOf(false) }
     var internalSpatialNexusOpen by remember { mutableStateOf(false) }
     var internalAcousticSpaceOpen by remember { mutableStateOf(false) }
+    var internalAudioDevicesOpen by remember { mutableStateOf(false) }
+    var internalPrismOpen by remember { mutableStateOf(false) }
 
     val handleOpenDaylist = {
         if (onOpenDaylistDetail != null) {
@@ -159,6 +167,22 @@ fun CoverScreenHomeView(
         }
     }
 
+    val handleOpenAudioDevices = {
+        if (onOpenAudioDevices != null) {
+            onOpenAudioDevices()
+        } else {
+            internalAudioDevicesOpen = true
+        }
+    }
+
+    val handleOpenPrism = {
+        if (onOpenPrism != null) {
+            onOpenPrism()
+        } else {
+            internalPrismOpen = true
+        }
+    }
+
     CoverScreenHomeContent(
         homeState = homeState,
         daylistTracks = daylistTracks,
@@ -172,6 +196,8 @@ fun CoverScreenHomeView(
         onFootprintClick = handleOpenFootprint,
         onSpatialNexusClick = handleOpenSpatialNexus,
         onAcousticSpaceClick = handleOpenAcousticSpace,
+        onAudioDevicesClick = handleOpenAudioDevices,
+        onPrismClick = handleOpenPrism,
         modifier = modifier,
         onClose = onClose
     )
@@ -336,6 +362,25 @@ fun CoverScreenHomeView(
             )
         }
     }
+
+    if (internalAudioDevicesOpen) {
+        AudioDevicesHubSheet(
+            onDismiss = { internalAudioDevicesOpen = false }
+        )
+    }
+
+    if (internalPrismOpen) {
+        val prismViewModel: PrismViewModel = hiltViewModel()
+        Dialog(
+            onDismissRequest = { internalPrismOpen = false },
+            properties = DialogProperties(usePlatformDefaultWidth = false)
+        ) {
+            CoverScreenPrismView(
+                prismViewModel = prismViewModel,
+                onClose = { internalPrismOpen = false }
+            )
+        }
+    }
 }
 
 /**
@@ -355,6 +400,8 @@ fun CoverScreenHomeContent(
     onFootprintClick: () -> Unit = {},
     onSpatialNexusClick: () -> Unit = {},
     onAcousticSpaceClick: () -> Unit = {},
+    onAudioDevicesClick: () -> Unit = {},
+    onPrismClick: () -> Unit = {},
     modifier: Modifier = Modifier,
     onClose: (() -> Unit)? = null
 ) {
@@ -410,6 +457,23 @@ fun CoverScreenHomeContent(
                     CoverAcousticSpaceCard(
                         modifier = Modifier.weight(1f),
                         onClick = onAcousticSpaceClick
+                    )
+                }
+            }
+
+            // Audio Devices Hub & Sonic Prism Quick Access Row
+            item {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    CoverAudioDevicesCard(
+                        modifier = Modifier.weight(1f),
+                        onClick = onAudioDevicesClick
+                    )
+                    CoverSonicPrismCard(
+                        modifier = Modifier.weight(1f),
+                        onClick = onPrismClick
                     )
                 }
             }
@@ -551,7 +615,7 @@ fun CoverScreenCurationSection(
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .testTag(CoverScreenTestTags.DISCOVERY_VIEW),
+            .testTag(CoverScreenTestTags.HOME_CURATION_SECTION),
         verticalArrangement = Arrangement.spacedBy(6.dp)
     ) {
         Text(
@@ -862,6 +926,60 @@ fun CoverAcousticSpaceCard(
         subtitle = "Environment simulation",
         trackCount = 0,
         emptyLabel = "ENGINE",
+        onClick = {
+            if (!isInspection) {
+                try { view?.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY) } catch (_: Exception) {}
+            }
+            onClick()
+        }
+    )
+}
+
+@Composable
+fun CoverAudioDevicesCard(
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit = {}
+) {
+    val isInspection = LocalInspectionMode.current
+    val view = if (!isInspection) LocalView.current else null
+    val accentColor = Color(0xFF00E5FF)
+
+    CoverCurationCard(
+        modifier = modifier.testTag(CoverScreenTestTags.HOME_AUDIO_DEVICES_CARD),
+        accentColor = accentColor,
+        icon = Icons.Rounded.Headphones,
+        category = "OUTPUT & AUTOEQ",
+        title = "Audio Devices",
+        subtitle = "Routing & targets",
+        trackCount = 0,
+        emptyLabel = "HUB",
+        onClick = {
+            if (!isInspection) {
+                try { view?.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY) } catch (_: Exception) {}
+            }
+            onClick()
+        }
+    )
+}
+
+@Composable
+fun CoverSonicPrismCard(
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit = {}
+) {
+    val isInspection = LocalInspectionMode.current
+    val view = if (!isInspection) LocalView.current else null
+    val accentColor = Color(0xFFFF8F00)
+
+    CoverCurationCard(
+        modifier = modifier.testTag(CoverScreenTestTags.HOME_PRISM_CARD),
+        accentColor = accentColor,
+        icon = Icons.Rounded.Tune,
+        category = "STEM ISOLATOR",
+        title = "Sonic Prism",
+        subtitle = "Live band faders",
+        trackCount = 0,
+        emptyLabel = "DSP",
         onClick = {
             if (!isInspection) {
                 try { view?.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY) } catch (_: Exception) {}

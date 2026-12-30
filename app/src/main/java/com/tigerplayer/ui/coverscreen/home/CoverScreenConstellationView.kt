@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -107,6 +108,9 @@ fun CoverScreenConstellationView(
                             )
                         }
                 ) {
+                    val orbitStroke = remember {
+                        Stroke(width = 1.2f, pathEffect = PathEffect.dashPathEffect(floatArrayOf(12f, 12f)))
+                    }
                     Canvas(modifier = Modifier.fillMaxSize()) {
                         val centerX = size.width / 2f + offsetX
                         val centerY = size.height / 2f + offsetY
@@ -129,10 +133,7 @@ fun CoverScreenConstellationView(
                                     color = node.color.copy(alpha = 0.06f),
                                     radius = node.orbitRadius * scale,
                                     center = screenCenter,
-                                    style = Stroke(
-                                        width = 1f * scale,
-                                        pathEffect = PathEffect.dashPathEffect(floatArrayOf(12f, 12f))
-                                    )
+                                    style = orbitStroke
                                 )
                             }
                         }
@@ -255,8 +256,17 @@ fun CoverScreenConstellationView(
                                     Text("Explore")
                                 }
                             } else {
-                                IconButton(onClick = { selectedNode = null }) {
-                                    Text("✕", color = Color.White.copy(alpha = 0.6f))
+                                IconButton(
+                                    onClick = { selectedNode = null },
+                                    modifier = Modifier
+                                        .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
+                                        .minimumInteractiveComponentSize()
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Close,
+                                        contentDescription = "Close details",
+                                        tint = Color.White.copy(alpha = 0.72f)
+                                    )
                                 }
                             }
                         }
@@ -282,7 +292,7 @@ fun CoverScreenConstellationView(
                 if (currentAtomicArtist != null) {
                     val atomicArtistReading by remember(currentAtomicArtist) {
                         viewModel.observeArtistReading(currentAtomicArtist)
-                    }.collectAsState(initial = null)
+                    }.collectAsStateWithLifecycle(initialValue = null)
 
                     val atomicArtistNodes = remember(currentAtomicArtist, s.nodes) {
                         s.nodes.values.filter { node ->

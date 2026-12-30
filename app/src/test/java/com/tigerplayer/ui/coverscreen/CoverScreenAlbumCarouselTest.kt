@@ -185,8 +185,8 @@ class CoverScreenAlbumCarouselTest {
 
     @Test
     fun `resolveCoverScreenAlbumTarget prefers artist match and falls back safely`() {
-        val queen = CoverScreenAlbum(id = "album_q", artistId = "Queen", name = "Greatest Hits", trackCount = 2)
-        val dylan = CoverScreenAlbum(id = "album_d", artistId = "Bob Dylan", name = "Greatest Hits", trackCount = 2)
+        val queen = CoverScreenAlbum(id = "album_q", artistName = "Queen", name = "Greatest Hits", trackCount = 2)
+        val dylan = CoverScreenAlbum(id = "album_d", artistName = "Bob Dylan", name = "Greatest Hits", trackCount = 2)
         val albums = listOf(dylan, queen)
 
         assertEquals(queen, resolveCoverScreenAlbumTarget("Greatest Hits", "Queen feat. David Bowie", albums))
@@ -195,11 +195,11 @@ class CoverScreenAlbumCarouselTest {
 
         val nonMatchingArtist = resolveCoverScreenAlbumTarget("Greatest Hits", "Queen", listOf(dylan))
         assertNotEquals(dylan, nonMatchingArtist)
-        assertEquals("Queen", nonMatchingArtist.artistId)
+        assertEquals("Queen", nonMatchingArtist.artistName)
         assertEquals("album_${coverScreenAlbumKey("Greatest Hits", "Queen")}", nonMatchingArtist.id)
 
         val unloaded = resolveCoverScreenAlbumTarget("Greatest Hits", "Queen", emptyList())
-        assertEquals("Queen", unloaded.artistId)
+        assertEquals("Queen", unloaded.artistName)
         assertEquals("album_${coverScreenAlbumKey("Greatest Hits", "Queen")}", unloaded.id)
     }
 }

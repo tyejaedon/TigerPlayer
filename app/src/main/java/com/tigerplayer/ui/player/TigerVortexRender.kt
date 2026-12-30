@@ -8,6 +8,9 @@ import android.util.Log
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.tigerplayer.engine.AudioReactiveFrame
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
@@ -34,9 +37,34 @@ fun FluidVortexRenderer(
     modifier: Modifier = Modifier,
     isReducedComplexity: Boolean = false
 ) {
+    val lifecycleOwner = LocalLifecycleOwner.current
     // Remember the renderer instance so we can update it without recreating it
     val renderer = remember { TigerVortexRenderer() }
     var surfaceView by remember { mutableStateOf<GLSurfaceView?>(null) }
+
+    // Manage GLSurfaceView pause/resume strictly from playback + lifecycle transitions
+    // rather than inside AndroidView.update (which fires on every 60 FPS recomposition).
+    DisposableEffect(lifecycleOwner, surfaceView, isPlaying) {
+        val view = surfaceView
+        val observer = LifecycleEventObserver { _, event ->
+            when (event) {
+                Lifecycle.Event.ON_RESUME -> if (isPlaying) view?.onResume()
+                Lifecycle.Event.ON_PAUSE -> view?.onPause()
+                else -> Unit
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        if (view != null) {
+            if (isPlaying && lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) {
+                view.onResume()
+            } else {
+                view.onPause()
+            }
+        }
+        onDispose {
+            lifecycleOwner.lifecycle.removeObserver(observer)
+        }
+    }
 
     // Ensure GPU resources are freed on the EGL thread when the player collapses
     DisposableEffect(Unit) {
@@ -87,12 +115,7 @@ fun FluidVortexRenderer(
                 surfaceView = this
             }
         },
-        modifier = modifier,
-        update = { view ->
-            // In PiP mode, we might want to keep the render loop active but desaturated
-            // if isPlaying is false, but usually view.onPause() is fine.
-            if (isPlaying) view.onResume() else view.onPause()
-        }
+        modifier = modifier
     )
 }
 

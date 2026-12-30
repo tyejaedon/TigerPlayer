@@ -13,6 +13,7 @@ import com.tigerplayer.data.backup.RestoreStrategy
 import com.tigerplayer.data.local.AudioReactiveHapticsProfile
 import com.tigerplayer.data.local.DefaultPlayerView
 import com.tigerplayer.data.local.NavidromePrefs
+import com.tigerplayer.data.local.ReplayGainMode
 import com.tigerplayer.data.local.SettingsDataStore
 import com.tigerplayer.data.local.SkipShortAudio
 import com.tigerplayer.data.local.ThemeMode
@@ -325,6 +326,18 @@ class SettingsViewModel @Inject constructor(
         viewModelScope.launch { settingsDataStore.setGaplessPlayback(enabled) }
     }
 
+    fun setReplayGainMode(mode: ReplayGainMode) {
+        viewModelScope.launch { settingsDataStore.setReplayGainMode(mode) }
+    }
+
+    fun setReplayGainPreampDb(preampDb: Float) {
+        viewModelScope.launch { settingsDataStore.setReplayGainPreampDb(preampDb.coerceIn(-15f, 15f)) }
+    }
+
+    fun setReplayGainPreventClipping(enabled: Boolean) {
+        viewModelScope.launch { settingsDataStore.setReplayGainPreventClipping(enabled) }
+    }
+
     fun setQueueAlbumFromSelectedTrack(enabled: Boolean) {
         viewModelScope.launch { settingsDataStore.setQueueAlbumFromSelectedTrack(enabled) }
     }
@@ -477,6 +490,23 @@ class SettingsViewModel @Inject constructor(
         viewModelScope.launch {
             spotifyRepository.disconnect()
             spotifyAuthManager.logout()
+        }
+    }
+
+    /**
+     * Authenticates and persists a Navidrome server connection, then rescans the library
+     * so remote tracks appear immediately on both main and cover screens.
+     */
+    suspend fun connectToNavidrome(
+        url: String,
+        user: String,
+        pass: String,
+        allowCleartext: Boolean = false
+    ): Result<Unit> {
+        val engine = networkEngine
+            ?: return Result.failure(IllegalStateException("Network engine unavailable"))
+        return engine.connectToNavidrome(url, user, pass, allowCleartext).onSuccess {
+            triggerLibraryRescan()
         }
     }
 

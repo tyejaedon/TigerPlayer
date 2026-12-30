@@ -35,6 +35,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -90,6 +91,7 @@ import com.tigerplayer.ui.theme.bounceClick
 import com.tigerplayer.ui.theme.glassEffect
 import com.tigerplayer.utils.ArtistUtils
 import java.util.Locale
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
 private val AardBlue = Color(0xFF4FC3F7)
 private val IgniRed = Color(0xFFFF5252)
@@ -101,8 +103,8 @@ fun CoverScreenStatsView(
     onPlayTrack: (AudioTrack) -> Unit = {},
     onArtistSelected: (String) -> Unit = {}
 ) {
-    val statsState by viewModel.detailedStatsState.collectAsState()
-    val playerUiState by viewModel.uiState.collectAsState()
+    val statsState by viewModel.detailedStatsState.collectAsStateWithLifecycle()
+    val playerUiState by viewModel.uiState.collectAsStateWithLifecycle()
     val allTracks = playerUiState.allTracks
     val haptic = LocalHapticFeedback.current
 
@@ -156,32 +158,50 @@ fun CoverScreenStatsView(
     }
 
     val isSearching = searchQuery.isNotEmpty()
+    val tracksById = remember(allTracks) { allTracks.associateBy { it.id } }
+    val tracksByTitleArtist = remember(allTracks) {
+        allTracks.associateBy {
+            "${it.title.lowercase(Locale.ROOT)}|${ArtistUtils.getBaseArtist(it.artist).lowercase(Locale.ROOT)}"
+        }
+    }
+    val tracksByTitle = remember(allTracks) {
+        allTracks.associateBy { it.title.lowercase(Locale.ROOT) }
+    }
 
     Box(
         modifier = modifier
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background)
     ) {
-        // Live Animated Ambient Mesh
+        // Live Animated Ambient Mesh (cached gradient brushes, translated via graphicsLayer/draw)
+        val meshBlueBrush = remember {
+            Brush.radialGradient(
+                colors = listOf(AardBlue.copy(alpha = 0.16f), Color.Transparent),
+                center = Offset.Zero,
+                radius = 800f
+            )
+        }
+        val meshRedBrush = remember {
+            Brush.radialGradient(
+                colors = listOf(IgniRed.copy(alpha = 0.10f), Color.Transparent),
+                center = Offset.Zero,
+                radius = 700f
+            )
+        }
         Canvas(
             modifier = Modifier
                 .fillMaxSize()
                 .blur(80.dp)
         ) {
-            drawCircle(
-                brush = Brush.radialGradient(
-                    colors = listOf(AardBlue.copy(alpha = 0.16f), Color.Transparent),
-                    center = Offset(xOffset, size.height * 0.25f),
-                    radius = 800f
-                )
-            )
-            drawCircle(
-                brush = Brush.radialGradient(
-                    colors = listOf(IgniRed.copy(alpha = 0.10f), Color.Transparent),
-                    center = Offset(size.width - xOffset, size.height * 0.7f),
-                    radius = 700f
-                )
-            )
+            drawContext.canvas.save()
+            drawContext.canvas.translate(xOffset, size.height * 0.25f)
+            drawCircle(brush = meshBlueBrush, radius = 800f, center = Offset.Zero)
+            drawContext.canvas.restore()
+
+            drawContext.canvas.save()
+            drawContext.canvas.translate(size.width - xOffset, size.height * 0.7f)
+            drawCircle(brush = meshRedBrush, radius = 700f, center = Offset.Zero)
+            drawContext.canvas.restore()
         }
 
         Column(modifier = Modifier.fillMaxSize()) {
@@ -446,19 +466,23 @@ fun CoverScreenStatsView(
                                 onClick = { onArtistSelected(topArtist.name) }
                             )
                         }
-                        items(processedArtists.drop(1)) { artist ->
-                            val rank = processedArtists.indexOf(artist) + 1
+                        itemsIndexed(
+                            items = processedArtists.drop(1),
+                            key = { idx, artist -> "art_${artist.id}_${artist.name}_$idx" }
+                        ) { idx, artist ->
                             CoverStatRow(
-                                rank = rank,
+                                rank = idx + 2,
                                 item = artist,
                                 onClick = { onArtistSelected(artist.name) }
                             )
                         }
                     } else {
-                        items(processedArtists) { artist ->
-                            val rank = processedArtists.indexOf(artist) + 1
+                        itemsIndexed(
+                            items = processedArtists,
+                            key = { idx, artist -> "art_${artist.id}_${artist.name}_$idx" }
+                        ) { idx, artist ->
                             CoverStatRow(
-                                rank = rank,
+                                rank = idx + 1,
                                 item = artist,
                                 onClick = { onArtistSelected(artist.name) }
                             )
@@ -478,19 +502,20 @@ fun CoverScreenStatsView(
 
                     val maxTrackPlays = statsState.topTracks.maxOfOrNull { it.playCount } ?: 1
 
-                    items(processedTracks) { track ->
-                        val rank = processedTracks.indexOf(track) + 1
-                        val matchingTrack = remember(track, allTracks) {
-                            allTracks.firstOrNull { it.id == track.id }
-                                ?: allTracks.firstOrNull {
-                                    it.title.equals(track.name, ignoreCase = true) &&
-                                        ArtistUtils.getBaseArtist(it.artist).equals(ArtistUtils.getBaseArtist(track.secondaryText), ignoreCase = true)
-                                }
-                                ?: allTracks.firstOrNull { it.title.equals(track.name, ignoreCase = true) }
+                    itemsIndexed(
+                        items = processedTracks,
+                        key = { idx, track -> "trk_${track.id}_${track.name}_$idx" }
+                    ) { idx, track ->
+                        val matchingTrack = remember(track, tracksById, tracksByTitleArtist, tracksByTitle) {
+                            val titleKey = track.name.lowercase(Locale.ROOT)
+                            val artistKey = ArtistUtils.getBaseArtist(track.secondaryText).lowercase(Locale.ROOT)
+                            tracksById[track.id]
+                                ?: tracksByTitleArtist["$titleKey|$artistKey"]
+                                ?: tracksByTitle[titleKey]
                         }
 
                         CoverRelativeTrackStatRow(
-                            rank = rank,
+                            rank = idx + 1,
                             item = track,
                             maxPlays = maxTrackPlays,
                             isSearching = isSearching,

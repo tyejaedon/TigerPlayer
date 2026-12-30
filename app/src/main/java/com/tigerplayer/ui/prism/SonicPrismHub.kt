@@ -337,6 +337,7 @@ private fun NeonVerticalFader(
             isAntiAlias = true
             style = android.graphics.Paint.Style.STROKE
             strokeCap = android.graphics.Paint.Cap.ROUND
+            maskFilter = BlurMaskFilter(18f, BlurMaskFilter.Blur.NORMAL)
         }
     }
 
@@ -372,7 +373,6 @@ private fun NeonVerticalFader(
 
         glowPaint.color = color.copy(alpha = 0.9f).toArgbCompat()
         glowPaint.strokeWidth = 12.dp.toPx()
-        glowPaint.maskFilter = BlurMaskFilter(18f, BlurMaskFilter.Blur.NORMAL)
 
         drawContext.canvas.nativeCanvas.drawLine(
             centerX,
