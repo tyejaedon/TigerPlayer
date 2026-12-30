@@ -246,7 +246,7 @@ class PlaybackStateManagerTest {
         manager.seekTo(45_000L)
         advanceUntilIdle()
 
-        assertEquals(45_000L, manager.playbackState.value.currentPosition)
+        assertEquals(45_000L, manager.currentPosition.value)
         verify(exactly = 1) { playbackEngine.seekTo(45_000L, any()) }
     }
 

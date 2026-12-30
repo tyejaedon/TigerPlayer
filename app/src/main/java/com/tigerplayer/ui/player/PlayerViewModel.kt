@@ -74,7 +74,6 @@ data class DetailedStatsUiState(
 data class PlayerUiState(
     val searchQuery: String = "",
     val isPlaying: Boolean = false,
-    val currentPosition: Long = 0L,
     val currentTrack: AudioTrack? = null,
     val currentLyrics: Lyrics = Lyrics.None,
     val lyricsManualOffsetMs: Long = 0L,
@@ -99,9 +98,7 @@ data class PlayerUiState(
     val queue: List<AudioTrack> = emptyList(),
     val currentQueueIndex: Int = -1,
     val visualMode: PlayerVisualMode = PlayerVisualMode.ARTWORK,
-    val currentWaveform: List<Float> = emptyList(),
     val waveformSensitivity: Float = 1f,
-    val audioReactiveFrame: AudioReactiveFrame = AudioReactiveFrame(),
     val mainViewState: MainViewState = MainViewState.ARTWORK,
     val connectedBluetoothDevice: BluetoothDeviceInfo = BluetoothDeviceInfo(),
     val spotifyReauthRequired: Boolean = false,
@@ -140,53 +137,12 @@ class PlayerViewModel @Inject constructor(
     val fluidRenderer: FluidRenderer
 ) : ViewModel() {
 
-    // Backward-compatible constructor for existing tests and non-Hilt callers
-    constructor(
-        playbackEngine: PlaybackEngine,
-        mediaControllerManager: MediaControllerManager,
-        metadataEngine: MetadataEngine,
-        statsEngine: StatsEngine,
-        libraryEngine: LibraryEngine,
-        networkEngine: NetworkEngine,
-        waveformEngine: WaveformEngine,
-        adaptiveDspEngine: AdaptiveDspEngine,
-        settingsDataStore: SettingsDataStore,
-        playbackPrefs: PlaybackPrefs,
-        audioRepository: AudioRepository,
-        youtubeRepository: YouTubeRepository,
-        bluetoothDeviceManager: BluetoothDeviceManager,
-        fluidRenderer: FluidRenderer
-    ) : this(
-        playbackStateManager = PlaybackStateManager(
-            playbackEngine = playbackEngine,
-            mediaControllerManager = mediaControllerManager,
-            metadataEngine = metadataEngine,
-            statsEngine = statsEngine,
-            waveformEngine = waveformEngine,
-            adaptiveDspEngine = adaptiveDspEngine,
-            settingsDataStore = settingsDataStore,
-            playbackPrefs = playbackPrefs,
-            audioRepository = audioRepository,
-            bluetoothDeviceManager = bluetoothDeviceManager
-        ),
-        playbackEngine = playbackEngine,
-        mediaControllerManager = mediaControllerManager,
-        metadataEngine = metadataEngine,
-        statsEngine = statsEngine,
-        libraryEngine = libraryEngine,
-        networkEngine = networkEngine,
-        waveformEngine = waveformEngine,
-        adaptiveDspEngine = adaptiveDspEngine,
-        settingsDataStore = settingsDataStore,
-        playbackPrefs = playbackPrefs,
-        audioRepository = audioRepository,
-        youtubeRepository = youtubeRepository,
-        bluetoothDeviceManager = bluetoothDeviceManager,
-        fluidRenderer = fluidRenderer
-    )
-
     private val _uiState = MutableStateFlow(PlayerUiState())
     val uiState: StateFlow<PlayerUiState> = _uiState.asStateFlow()
+
+    val currentPosition: StateFlow<Long> = playbackStateManager.currentPosition
+    val currentWaveform: StateFlow<List<Float>> = playbackStateManager.currentWaveform
+    val audioReactiveFrame: StateFlow<AudioReactiveFrame> = playbackStateManager.audioReactiveFrame
 
     private val _rawSearchQuery = MutableStateFlow("")
     val rawSearchQuery: StateFlow<String> = _rawSearchQuery.asStateFlow()
@@ -254,7 +210,6 @@ class PlayerViewModel @Inject constructor(
                 _uiState.update {
                     it.copy(
                         isPlaying = pb.isPlaying,
-                        currentPosition = pb.currentPosition,
                         currentTrack = pb.currentTrack,
                         currentLyrics = pb.currentLyrics,
                         lyricsManualOffsetMs = if (pb.currentTrack?.id != it.currentTrack?.id) 0L else it.lyricsManualOffsetMs,
@@ -268,8 +223,6 @@ class PlayerViewModel @Inject constructor(
                         queue = pb.queue,
                         currentQueueIndex = pb.currentQueueIndex,
                         visualMode = pb.visualMode,
-                        currentWaveform = pb.currentWaveform,
-                        audioReactiveFrame = pb.audioReactiveFrame,
                         mainViewState = pb.mainViewState,
                         connectedBluetoothDevice = pb.connectedBluetoothDevice,
                         spotifyReauthRequired = pb.spotifyReauthRequired

@@ -119,9 +119,10 @@ internal fun CoverScreenModalOverlays(
         exit = fadeOut(),
         modifier = Modifier.fillMaxSize()
     ) {
+        val lyricsPosition by playerViewModel.currentPosition.collectAsStateWithLifecycle()
         CoverScreenLyricsView(
             lyrics = uiState.currentLyrics,
-            currentPosition = uiState.currentPosition,
+            currentPosition = lyricsPosition,
             onDoubleTap = onDismissFullBleedLyrics,
             onSeek = { timeMs -> playerViewModel.seekTo(timeMs) },
             manualOffsetMs = uiState.lyricsManualOffsetMs,

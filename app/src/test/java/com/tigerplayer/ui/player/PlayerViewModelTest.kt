@@ -74,6 +74,9 @@ class PlayerViewModelTest {
         every { playbackEngine.spotifyReauthRequired } returns MutableStateFlow(false)
         every { playbackEngine.getQueueSnapshotFlow() } returns flowOf(MediaControllerManager.QueueSnapshot())
         every { playbackStateManager.playbackState } returns MutableStateFlow(PlaybackState())
+        every { playbackStateManager.currentPosition } returns MutableStateFlow(0L)
+        every { playbackStateManager.currentWaveform } returns MutableStateFlow(emptyList())
+        every { playbackStateManager.audioReactiveFrame } returns MutableStateFlow(AudioReactiveFrame())
 
         every { mediaControllerManager.isPlaying } returns MutableStateFlow(false)
         every { mediaControllerManager.currentPosition } returns MutableStateFlow(0L)
@@ -140,6 +143,30 @@ class PlayerViewModelTest {
 
         verify(exactly = 1) { networkEngine.onAuthSuccess("token-123") }
         verify(exactly = 0) { playbackEngine.connectSpotifyRemote() }
+    }
+
+    @Test
+    fun `high-frequency position waveform and reactive frame flows do not churn uiState`() = runTest(dispatcher) {
+        val posFlow = MutableStateFlow(0L)
+        val waveFlow = MutableStateFlow<List<Float>>(emptyList())
+        val frameFlow = MutableStateFlow(AudioReactiveFrame())
+        every { playbackStateManager.currentPosition } returns posFlow
+        every { playbackStateManager.currentWaveform } returns waveFlow
+        every { playbackStateManager.audioReactiveFrame } returns frameFlow
+
+        val viewModel = viewModel()
+        advanceUntilIdle()
+
+        val before = viewModel.uiState.value
+        posFlow.value = 12_345L
+        waveFlow.value = listOf(0.2f, 0.8f)
+        frameFlow.value = AudioReactiveFrame(bass = 0.9f, energy = 0.7f)
+        advanceUntilIdle()
+
+        assertEquals(before, viewModel.uiState.value)
+        assertEquals(12_345L, viewModel.currentPosition.value)
+        assertEquals(listOf(0.2f, 0.8f), viewModel.currentWaveform.value)
+        assertEquals(0.9f, viewModel.audioReactiveFrame.value.bass)
     }
 
     @Test

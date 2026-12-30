@@ -87,6 +87,9 @@ fun CoverScreenMiniHub(
     modifier: Modifier = Modifier
 ) {
     val uiState by playerViewModel.uiState.collectAsStateWithLifecycle()
+    val currentPosition by playerViewModel.currentPosition.collectAsStateWithLifecycle()
+    val currentWaveform by playerViewModel.currentWaveform.collectAsStateWithLifecycle()
+    val audioReactiveFrame by playerViewModel.audioReactiveFrame.collectAsStateWithLifecycle()
     val sleepTimerState by playerViewModel.sleepTimerState.collectAsStateWithLifecycle()
     val daylistTracks by dashboardViewModel.daylistTracks.collectAsStateWithLifecycle()
     val discoveryWeeklyTracks by dashboardViewModel.discoveryWeeklyTracks.collectAsStateWithLifecycle()
@@ -155,17 +158,17 @@ fun CoverScreenMiniHub(
     )
     val isRenderingActive = isLifecycleActive && !hasModalOverlay
 
-    LaunchedEffect(uiState.audioReactiveFrame, isRenderingActive, uiState.isPlaying) {
+    LaunchedEffect(audioReactiveFrame, isRenderingActive, uiState.isPlaying) {
         if (isRenderingActive) {
             val bands = if (uiState.isPlaying) {
-                uiState.audioReactiveFrame.spectralBands.ifEmpty {
+                audioReactiveFrame.spectralBands.ifEmpty {
                     listOf(
-                        uiState.audioReactiveFrame.bass,
-                        uiState.audioReactiveFrame.bass,
-                        uiState.audioReactiveFrame.mid,
-                        uiState.audioReactiveFrame.mid,
-                        uiState.audioReactiveFrame.treble,
-                        uiState.audioReactiveFrame.treble
+                        audioReactiveFrame.bass,
+                        audioReactiveFrame.bass,
+                        audioReactiveFrame.mid,
+                        audioReactiveFrame.mid,
+                        audioReactiveFrame.treble,
+                        audioReactiveFrame.treble
                     )
                 }
             } else {
@@ -406,7 +409,7 @@ fun CoverScreenMiniHub(
                             track = track,
                             subtitle = stringResource(R.string.coverscreen_status_flex_mode_active),
                             lyrics = uiState.currentLyrics,
-                            currentPosition = uiState.currentPosition,
+                            currentPosition = currentPosition,
                             isLarge = true,
                             statsVisible = false,
                             isVortexImmersive = isVortexImmersive,
@@ -516,7 +519,7 @@ fun CoverScreenMiniHub(
                         track = track,
                         subtitle = if (uiState.isPlaying) stringResource(R.string.coverscreen_status_now_playing) else stringResource(R.string.coverscreen_status_paused),
                         lyrics = uiState.currentLyrics,
-                        currentPosition = uiState.currentPosition,
+                        currentPosition = currentPosition,
                         isLarge = false,
                         statsVisible = false,
                         isVortexImmersive = isVortexImmersive,
@@ -608,14 +611,14 @@ fun CoverScreenMiniHub(
             modifier = Modifier.align(Alignment.BottomCenter)
         ) {
             CoverMicroWaveform(
-                amplitudes = uiState.currentWaveform,
-                bass = uiState.audioReactiveFrame.bass,
-                energy = uiState.audioReactiveFrame.energy,
-                flux = uiState.audioReactiveFrame.flux,
+                amplitudes = currentWaveform,
+                bass = audioReactiveFrame.bass,
+                energy = audioReactiveFrame.energy,
+                flux = audioReactiveFrame.flux,
                 isPlaying = uiState.isPlaying,
                 isRenderingActive = isRenderingActive,
                 duration = track?.durationMs ?: 1L,
-                currentPosition = uiState.currentPosition,
+                currentPosition = currentPosition,
                 onSeek = { playerViewModel.seekTo(it) },
                 artworkUri = track?.artworkUri,
                 modifier = Modifier

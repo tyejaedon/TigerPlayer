@@ -28,9 +28,11 @@ fun FieryWavySeeker(
     textColor: Color,
     modifier: Modifier = Modifier,
     artworkUri: Any? = track.artworkUri,
-    energy: Float = uiState.audioReactiveFrame.energy,
-    bass: Float = uiState.audioReactiveFrame.bass,
-    flux: Float = uiState.audioReactiveFrame.flux,
+    currentPosition: Long = 0L,
+    currentWaveform: List<Float> = emptyList(),
+    energy: Float = 0f,
+    bass: Float = 0f,
+    flux: Float = 0f,
     baseWaveAmplitude: Dp = (8 * uiState.waveformSensitivity).dp
 ) {
     PlayerWaveform(
@@ -40,6 +42,8 @@ fun FieryWavySeeker(
         textColor = textColor,
         modifier = modifier,
         artworkUri = artworkUri,
+        currentPosition = currentPosition,
+        currentWaveform = currentWaveform,
         energy = energy,
         bass = bass,
         flux = flux,

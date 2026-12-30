@@ -45,7 +45,6 @@ import javax.inject.Singleton
  */
 data class PlaybackState(
     val isPlaying: Boolean = false,
-    val currentPosition: Long = 0L,
     val currentTrack: AudioTrack? = null,
     val currentLyrics: Lyrics = Lyrics.None,
     val artistImageUrl: String? = null,
@@ -58,8 +57,6 @@ data class PlaybackState(
     val queue: List<AudioTrack> = emptyList(),
     val currentQueueIndex: Int = -1,
     val visualMode: PlayerVisualMode = PlayerVisualMode.ARTWORK,
-    val currentWaveform: List<Float> = emptyList(),
-    val audioReactiveFrame: AudioReactiveFrame = AudioReactiveFrame(),
     val mainViewState: MainViewState = MainViewState.ARTWORK,
     val connectedBluetoothDevice: BluetoothDeviceInfo = BluetoothDeviceInfo(),
     val spotifyReauthRequired: Boolean = false
@@ -114,13 +111,22 @@ class PlaybackStateManager(
     private val _playbackState = MutableStateFlow(PlaybackState())
     val playbackState: StateFlow<PlaybackState> = _playbackState.asStateFlow()
 
+    private val _currentPosition = MutableStateFlow(0L)
+    val currentPosition: StateFlow<Long> = _currentPosition.asStateFlow()
+
+    private val _currentWaveform = MutableStateFlow<List<Float>>(emptyList())
+    val currentWaveform: StateFlow<List<Float>> = _currentWaveform.asStateFlow()
+
+    private val _audioReactiveFrame = MutableStateFlow(AudioReactiveFrame())
+    val audioReactiveFrame: StateFlow<AudioReactiveFrame> = _audioReactiveFrame.asStateFlow()
+
     private var audioReactiveJob: Job? = null
 
     private fun startAudioReactiveCollection() {
         audioReactiveJob?.cancel()
         audioReactiveJob = scope.launch {
             adaptiveDspEngine.audioReactiveFrame.collect { frame ->
-                _playbackState.update { it.copy(audioReactiveFrame = frame) }
+                _audioReactiveFrame.value = frame
             }
         }
     }
@@ -128,7 +134,7 @@ class PlaybackStateManager(
     private fun stopAudioReactiveCollection() {
         audioReactiveJob?.cancel()
         audioReactiveJob = null
-        _playbackState.update { it.copy(audioReactiveFrame = AudioReactiveFrame()) }
+        _audioReactiveFrame.value = AudioReactiveFrame()
     }
 
     private val _activeSource = MutableStateFlow(MediaSource.LOCAL)
@@ -143,11 +149,6 @@ class PlaybackStateManager(
         .map { it.isPlaying }
         .distinctUntilChanged()
         .stateIn(scope, SharingStarted.Eagerly, false)
-
-    val currentPosition: StateFlow<Long> = _playbackState
-        .map { it.currentPosition }
-        .distinctUntilChanged()
-        .stateIn(scope, SharingStarted.Eagerly, 0L)
 
     val currentTrack: StateFlow<AudioTrack?> = _playbackState
         .map { it.currentTrack }
@@ -181,7 +182,7 @@ class PlaybackStateManager(
         scope.launch {
             mediaControllerManager.currentPosition.collect { pos ->
                 if (_activeSource.value == MediaSource.SPOTIFY) return@collect
-                _playbackState.update { it.copy(currentPosition = pos) }
+                _currentPosition.value = pos
             }
         }
 
@@ -192,15 +193,15 @@ class PlaybackStateManager(
 
                 if (spotifyTrack == null) {
                     if (_activeSource.value == MediaSource.SPOTIFY) {
+                        _currentPosition.value = 0L
+                        _currentWaveform.value = emptyList()
                         _playbackState.update {
                             it.copy(
                                 currentTrack = null,
                                 isPlaying = false,
-                                currentPosition = 0L,
                                 isShuffleEnabled = mediaControllerManager.shuffleModeEnabled.value,
                                 currentLyrics = Lyrics.None,
-                                artistImageUrl = null,
-                                currentWaveform = emptyList()
+                                artistImageUrl = null
                             )
                         }
                         _activeSource.value = MediaSource.LOCAL
@@ -218,16 +219,18 @@ class PlaybackStateManager(
                 }
 
                 _activeSource.value = MediaSource.SPOTIFY
+                _currentPosition.value = spotifyState.positionMs
+                if (isNewSpotifyTrack) {
+                    _currentWaveform.value = emptyList()
+                }
 
                 _playbackState.update { state ->
                     state.copy(
                         currentTrack = spotifyTrack,
                         isPlaying = spotifyState.isPlaying,
-                        currentPosition = spotifyState.positionMs,
                         isShuffleEnabled = spotifyState.isShuffleEnabled,
                         currentLyrics = if (isNewSpotifyTrack) Lyrics.None else state.currentLyrics,
-                        artistImageUrl = if (isNewSpotifyTrack) null else state.artistImageUrl,
-                        currentWaveform = if (isNewSpotifyTrack) emptyList() else state.currentWaveform
+                        artistImageUrl = if (isNewSpotifyTrack) null else state.artistImageUrl
                     )
                 }
 
@@ -403,12 +406,12 @@ class PlaybackStateManager(
                     }
 
                     val track = resolvedTrack ?: return@collectLatest
+                    _currentWaveform.value = emptyList()
                     _playbackState.update {
                         it.copy(
                             currentTrack = track,
                             currentLyrics = Lyrics.None,
-                            artistImageUrl = null,
-                            currentWaveform = emptyList()
+                            artistImageUrl = null
                         )
                     }
 
@@ -438,7 +441,7 @@ class PlaybackStateManager(
 
                     scope.launch(Dispatchers.IO) {
                         val realWaveform = waveformEngine.getWaveform(track)
-                        _playbackState.update { it.copy(currentWaveform = realWaveform) }
+                        _currentWaveform.value = realWaveform
                     }
                 }
         }
@@ -498,7 +501,7 @@ class PlaybackStateManager(
     }
 
     fun seekTo(positionMs: Long) {
-        _playbackState.update { it.copy(currentPosition = positionMs) }
+        _currentPosition.value = positionMs
         playbackEngine.seekTo(positionMs, _playbackState.value.currentTrack)
     }
 

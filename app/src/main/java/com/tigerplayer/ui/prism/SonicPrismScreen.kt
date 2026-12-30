@@ -48,9 +48,11 @@ fun SonicPrismRoute(
     modifier: Modifier = Modifier
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val telemetry by viewModel.spectralTelemetry.collectAsStateWithLifecycle()
 
     SonicPrismScreen(
         state = state,
+        telemetry = telemetry,
         onBackClick = onBackClick,
         onVocalsChange = viewModel::updateVocals,
         onBeatsChange = viewModel::updateBeats,
@@ -82,7 +84,8 @@ fun SonicPrismScreen(
     onPresetSelected: (PrismPreset) -> Unit,
     onResetRequested: () -> Unit,
     onSpectralAnalysisChange: ((PrismSpectralAnalysis) -> Unit)? = null,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    telemetry: PrismSpectralTelemetry = PrismSpectralTelemetry()
 ) {
     val ambientBrush = rememberTigerAmbientGradient(TigerCyberCyan, baseTopAlpha = 0.18f)
 
@@ -167,6 +170,7 @@ fun SonicPrismScreen(
 
                     PrismInlineMixer(
                         state = state,
+                        telemetry = telemetry,
                         onVocalsChange = onVocalsChange,
                         onBeatsChange = onBeatsChange,
                         onInstrumentsChange = onInstrumentsChange,

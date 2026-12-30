@@ -29,6 +29,7 @@ fun ImmersiveVisualizerScreen(
     onClose: () -> Unit
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val audioFrame by viewModel.audioReactiveFrame.collectAsStateWithLifecycle()
 
     // We reuse the NexusSpatialCanvas which already wraps FluidRenderEngine inside AndroidView
     com.tigerplayer.ui.theme.TigerDarkColorOverlay {
@@ -36,7 +37,7 @@ fun ImmersiveVisualizerScreen(
             NexusSpatialCanvas(
                 nodes = uiState.spatialNodes,
                 curvePoints = uiState.frequencyCurvePoints,
-                audioFrame = uiState.audioReactiveFrame,
+                audioFrame = audioFrame,
                 modifier = Modifier.fillMaxSize(),
                 onNodeDragged = viewModel::moveSpatialNode
             )
