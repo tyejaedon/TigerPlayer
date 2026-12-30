@@ -37,6 +37,7 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PagerDefaults
 import androidx.compose.foundation.pager.PagerSnapDistance
+import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
@@ -213,6 +214,68 @@ internal fun coverScreenAlbumKey(albumName: String, artistName: String): String 
     return "${normAlbum.length}_${normAlbum}_$normArtist"
 }
 
+@Composable
+internal fun rememberAnchoredCarouselPagerState(
+    itemIds: List<String>,
+    initialPage: Int,
+    initialAnchorId: String?,
+    isSearchFiltered: Boolean,
+    onPositionChanged: (index: Int, anchorId: String?) -> Unit
+): PagerState {
+    val resolvedInitialPage = remember(itemIds, initialAnchorId, initialPage) {
+        resolveCarouselIndex(itemIds, initialAnchorId, initialPage)
+    }
+    val pagerState = rememberPagerState(
+        initialPage = resolvedInitialPage,
+        pageCount = { itemIds.size }
+    )
+    val latestAnchorId by rememberUpdatedState(initialAnchorId)
+    val latestOnPositionChanged by rememberUpdatedState(onPositionChanged)
+
+    // Serialize anchor restoration strictly BEFORE settled-page persistence so clearing search,
+    // library reloads, mid-drag updates, or partial initial loads never overwrite the saved anchor.
+    LaunchedEffect(pagerState, itemIds, isSearchFiltered) {
+        val plan = planCarouselAnchorSync(
+            itemIds = itemIds,
+            initialAnchorId = latestAnchorId,
+            currentPage = pagerState.currentPage,
+            settledPage = pagerState.settledPage,
+            isSearchFiltered = isSearchFiltered,
+            isScrollInProgress = pagerState.isScrollInProgress
+        )
+        if (!plan.shouldSyncOrPersist) return@LaunchedEffect
+
+        var lastEmitted = plan.initialBaselineIndex
+        if (plan.waitForIdleBeforePersisting) {
+            snapshotFlow { pagerState.isScrollInProgress }.first { !it }
+            val landed = pagerState.settledPage.coerceIn(0, itemIds.lastIndex)
+            val anchorLoaded = latestAnchorId == null || latestAnchorId in itemIds
+            if (shouldEmitSettledAnchor(landed, isScrollInProgress = false, lastEmittedPage = lastEmitted, itemCount = itemIds.size) || anchorLoaded) {
+                lastEmitted = landed
+                latestOnPositionChanged(landed, itemIds.getOrNull(landed))
+            }
+        } else {
+            plan.restoreTargetIndex?.let { target ->
+                if (target in itemIds.indices && pagerState.currentPage != target) {
+                    pagerState.scrollToPage(target)
+                }
+            }
+        }
+
+        snapshotFlow { pagerState.settledPage to pagerState.isScrollInProgress }
+            .filter { (_, scrolling) -> !scrolling }
+            .map { (settled, _) -> settled.coerceIn(0, itemIds.lastIndex) }
+            .distinctUntilChanged()
+            .collect { settled ->
+                if (shouldEmitSettledAnchor(settled, isScrollInProgress = false, lastEmittedPage = lastEmitted, itemCount = itemIds.size)) {
+                    lastEmitted = settled
+                    latestOnPositionChanged(settled, itemIds.getOrNull(settled))
+                }
+            }
+    }
+    return pagerState
+}
+
 internal fun resolveCoverScreenAlbumTarget(
     albumName: String,
     artistHint: String?,
@@ -220,7 +283,7 @@ internal fun resolveCoverScreenAlbumTarget(
 ): CoverScreenAlbum {
     if (!artistHint.isNullOrBlank()) {
         val targetKey = coverScreenAlbumKey(albumName, artistHint)
-        localAlbums.firstOrNull { coverScreenAlbumKey(it.name, it.artistId) == targetKey }
+        localAlbums.firstOrNull { coverScreenAlbumKey(it.name, it.artistName) == targetKey }
             ?.let { return it }
     } else {
         val targetAlbum = PlaybackQueuePolicy.normalizeAlbumKey(albumName)
@@ -229,7 +292,7 @@ internal fun resolveCoverScreenAlbumTarget(
     }
     return CoverScreenAlbum(
         id = "album_${coverScreenAlbumKey(albumName, artistHint.orEmpty())}",
-        artistId = artistHint.orEmpty(),
+        artistName = artistHint.orEmpty(),
         name = albumName,
         trackCount = 1
     )
@@ -271,9 +334,8 @@ internal fun AlbumPicker(
                     initialAnchorId = initialCarouselAnchorId,
                     onPositionChanged = onCarouselPositionChanged,
                     selectedAlbumKeys = selectedAlbumKeys,
-                    supportsMultiSelect = supportsMultiSelect,
                     onAlbumClick = { album ->
-                        val albumKey = coverScreenAlbumKey(album.name, album.artistId)
+                        val albumKey = coverScreenAlbumKey(album.name, album.artistName)
                         if (selectedAlbumKeys.isNotEmpty()) {
                             haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                             selectedAlbumKeys = PlaybackQueuePolicy.toggleOrderedSelection(selectedAlbumKeys, albumKey)
@@ -283,7 +345,7 @@ internal fun AlbumPicker(
                     },
                     onAlbumLongClick = if (supportsMultiSelect) {
                         { album ->
-                            val albumKey = coverScreenAlbumKey(album.name, album.artistId)
+                            val albumKey = coverScreenAlbumKey(album.name, album.artistName)
                             haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                             selectedAlbumKeys = PlaybackQueuePolicy.toggleOrderedSelection(selectedAlbumKeys, albumKey)
                         }
@@ -303,7 +365,7 @@ internal fun AlbumPicker(
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     items(albums, key = CoverScreenAlbum::id) { album ->
-                        val albumKey = coverScreenAlbumKey(album.name, album.artistId)
+                        val albumKey = coverScreenAlbumKey(album.name, album.artistName)
                         val orderIndex = selectedAlbumKeys.indexOf(albumKey).takeIf { it >= 0 }?.plus(1)
                         CoverScreenAlbumCard(
                             album = album,
@@ -330,7 +392,7 @@ internal fun AlbumPicker(
 
             if (selectedAlbumKeys.isNotEmpty()) {
                 val selectedAlbums = remember(selectedAlbumKeys, albums) {
-                    val byKey = albums.associateBy { coverScreenAlbumKey(it.name, it.artistId) }
+                    val byKey = albums.associateBy { coverScreenAlbumKey(it.name, it.artistName) }
                     selectedAlbumKeys.mapNotNull { byKey[it] }
                 }
                 MultiAlbumSelectionBar(
@@ -367,64 +429,19 @@ private fun CoverScreenAlbumCarousel(
     initialAnchorId: String?,
     onPositionChanged: (index: Int, anchorId: String?) -> Unit,
     selectedAlbumKeys: List<String>,
-    supportsMultiSelect: Boolean,
     onAlbumClick: (CoverScreenAlbum) -> Unit,
     onAlbumLongClick: ((CoverScreenAlbum) -> Unit)?
 ) {
     val albumIds = remember(albums) { albums.map(CoverScreenAlbum::id) }
-    val resolvedInitialPage = remember(albumIds, initialAnchorId, initialPage) {
-        resolveCarouselIndex(albumIds, initialAnchorId, initialPage)
-    }
-    val pagerState = rememberPagerState(
-        initialPage = resolvedInitialPage,
-        pageCount = { albums.size }
+    val pagerState = rememberAnchoredCarouselPagerState(
+        itemIds = albumIds,
+        initialPage = initialPage,
+        initialAnchorId = initialAnchorId,
+        isSearchFiltered = isSearchFiltered,
+        onPositionChanged = onPositionChanged
     )
     val coroutineScope = rememberCoroutineScope()
     val haptic = LocalHapticFeedback.current
-    val latestAnchorId by rememberUpdatedState(initialAnchorId)
-    val latestOnPositionChanged by rememberUpdatedState(onPositionChanged)
-
-    // Serialize anchor restoration strictly BEFORE settled-page persistence so clearing search,
-    // library reloads, mid-drag updates, or partial initial loads never overwrite the saved anchor.
-    LaunchedEffect(pagerState, albumIds, isSearchFiltered) {
-        val plan = planCarouselAnchorSync(
-            itemIds = albumIds,
-            initialAnchorId = latestAnchorId,
-            currentPage = pagerState.currentPage,
-            settledPage = pagerState.settledPage,
-            isSearchFiltered = isSearchFiltered,
-            isScrollInProgress = pagerState.isScrollInProgress
-        )
-        if (!plan.shouldSyncOrPersist) return@LaunchedEffect
-
-        var lastEmitted = plan.initialBaselineIndex
-        if (plan.waitForIdleBeforePersisting) {
-            snapshotFlow { pagerState.isScrollInProgress }.first { !it }
-            val landed = pagerState.settledPage.coerceIn(0, albumIds.lastIndex)
-            val anchorLoaded = latestAnchorId == null || latestAnchorId in albumIds
-            if (shouldEmitSettledAnchor(landed, isScrollInProgress = false, lastEmittedPage = lastEmitted, itemCount = albumIds.size) || anchorLoaded) {
-                lastEmitted = landed
-                latestOnPositionChanged(landed, albumIds.getOrNull(landed))
-            }
-        } else {
-            plan.restoreTargetIndex?.let { target ->
-                if (target in albumIds.indices && pagerState.currentPage != target) {
-                    pagerState.scrollToPage(target)
-                }
-            }
-        }
-
-        snapshotFlow { pagerState.settledPage to pagerState.isScrollInProgress }
-            .filter { (_, scrolling) -> !scrolling }
-            .map { (settled, _) -> settled.coerceIn(0, albumIds.lastIndex) }
-            .distinctUntilChanged()
-            .collect { settled ->
-                if (shouldEmitSettledAnchor(settled, isScrollInProgress = false, lastEmittedPage = lastEmitted, itemCount = albumIds.size)) {
-                    lastEmitted = settled
-                    latestOnPositionChanged(settled, albumIds.getOrNull(settled))
-                }
-            }
-    }
 
     val activeIndex = pagerState.currentPage.coerceIn(0, albums.lastIndex)
     val activeAlbum = albums[activeIndex]
@@ -497,7 +514,7 @@ private fun CoverScreenAlbumCarousel(
                 val pageOffsetProvider = {
                     (pagerState.currentPage - page) + pagerState.currentPageOffsetFraction
                 }
-                val albumKey = coverScreenAlbumKey(album.name, album.artistId)
+                val albumKey = coverScreenAlbumKey(album.name, album.artistName)
                 val orderIndex = selectedAlbumKeys.indexOf(albumKey).takeIf { it >= 0 }?.plus(1)
                 val isSelected = orderIndex != null
                 val description = if (orderIndex != null) {
@@ -683,7 +700,7 @@ private fun CoverScreenAlbumCarousel(
                         color = Color.White
                     )
                     Text(
-                        text = album.artistId.uppercase(androidx.compose.ui.platform.LocalConfiguration.current.locales[0]),
+                        text = album.artistName.uppercase(androidx.compose.ui.platform.LocalConfiguration.current.locales[0]),
                         style = MaterialTheme.typography.labelSmall,
                         fontWeight = FontWeight.Bold,
                         color = animatedAccent.copy(alpha = 0.92f),
@@ -999,7 +1016,7 @@ internal fun CoverScreenAlbumCard(
                     .padding(horizontal = 6.dp, vertical = 2.dp)
             ) {
                 Text(
-                    text = "${album.trackCount} CHANTS",
+                    text = "${album.trackCount} TRACKS",
                     color = Color.White,
                     style = MaterialTheme.typography.labelSmall,
                     fontWeight = FontWeight.Black,
@@ -1021,9 +1038,9 @@ internal fun CoverScreenAlbumCard(
             color = MaterialTheme.colorScheme.onSurface
         )
 
-        // Artist ID / name in uppercase
+        // Artist name in uppercase
         Text(
-            text = album.artistId.uppercase(androidx.compose.ui.platform.LocalConfiguration.current.locales[0]),
+            text = album.artistName.uppercase(androidx.compose.ui.platform.LocalConfiguration.current.locales[0]),
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             fontWeight = FontWeight.Bold,
@@ -1056,13 +1073,13 @@ internal fun buildCoverScreenAlbums(tracks: List<AudioTrack>): List<CoverScreenA
                 ?: first.artist.trim().ifBlank { "Unknown Artist" }
             CoverScreenAlbum(
                 id = "album_${coverScreenAlbumKey(first.album, dominantArtist)}",
-                artistId = dominantArtist,
+                artistName = dominantArtist,
                 name = first.album.trim(),
                 trackCount = albumTracks.size,
                 artworkUrl = albumTracks.firstNotNullOfOrNull { it.artworkUri }?.toString()?.takeUnless { it.isBlank() }
             )
         }
-        .sortedWith(compareBy({ it.name.lowercase(java.util.Locale.ROOT) }, { it.artistId.lowercase(java.util.Locale.ROOT) }))
+        .sortedWith(compareBy({ it.name.lowercase(java.util.Locale.ROOT) }, { it.artistName.lowercase(java.util.Locale.ROOT) }))
 }
 
 /**
@@ -1078,9 +1095,9 @@ internal fun filterCoverScreenAlbums(
     if (trimmed.isEmpty()) return albums
 
     return albums.filter { album ->
-        val albumKey = coverScreenAlbumKey(album.name, album.artistId)
+        val albumKey = coverScreenAlbumKey(album.name, album.artistName)
         album.name.contains(trimmed, ignoreCase = true) ||
-            album.artistId.contains(trimmed, ignoreCase = true) ||
+            album.artistName.contains(trimmed, ignoreCase = true) ||
             tracks.any { track ->
                 coverScreenAlbumKey(track.album, track.artist) == albumKey &&
                     (track.title.contains(trimmed, ignoreCase = true) ||
@@ -1101,11 +1118,11 @@ internal fun getCoverScreenAlbumTracks(
 ): List<AudioTrack> {
     if (album == null) return emptyList()
     val deduped = tracks.distinctBy { it.id }
-    val matching = if (album.artistId.isBlank()) {
+    val matching = if (album.artistName.isBlank()) {
         val normAlbum = PlaybackQueuePolicy.normalizeAlbumKey(album.name)
         deduped.filter { PlaybackQueuePolicy.normalizeAlbumKey(it.album) == normAlbum }
     } else {
-        val targetKey = coverScreenAlbumKey(album.name, album.artistId)
+        val targetKey = coverScreenAlbumKey(album.name, album.artistName)
         deduped.filter { coverScreenAlbumKey(it.album, it.artist) == targetKey }
     }
     return PlaybackQueuePolicy.sortAlbumTracks(matching)

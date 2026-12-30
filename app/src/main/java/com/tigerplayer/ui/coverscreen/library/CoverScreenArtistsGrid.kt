@@ -86,7 +86,7 @@ import com.tigerplayer.utils.ArtistUtils
 
 data class CoverScreenAlbum(
     val id: String,
-    val artistId: String,
+    val artistName: String,
     val name: String,
     val trackCount: Int,
     val artworkUrl: String? = null
@@ -149,9 +149,9 @@ fun CoverScreenArtistsGrid(
             val displayImage = remember(artist, albums, tracks, baseName) {
                 artist.imageUrl?.takeIf { it.isNotBlank() }
                     ?: albums.firstOrNull { album ->
-                        album.artistId.equals(artist.id, ignoreCase = true) ||
-                            album.artistId.equals(artist.name, ignoreCase = true) ||
-                            ArtistUtils.getBaseArtist(album.artistId).equals(baseName, ignoreCase = true)
+                        album.artistName.equals(artist.id, ignoreCase = true) ||
+                            album.artistName.equals(artist.name, ignoreCase = true) ||
+                            ArtistUtils.getBaseArtist(album.artistName).equals(baseName, ignoreCase = true)
                     }?.artworkUrl
                     ?: tracks.firstOrNull { track ->
                         ArtistUtils.getBaseArtist(track.artist).equals(baseName, ignoreCase = true)
@@ -159,9 +159,9 @@ fun CoverScreenArtistsGrid(
             }
             val computedAlbumCount = remember(artist, albums, baseName) {
                 val matchingCount = albums.count { album ->
-                    album.artistId.equals(artist.id, ignoreCase = true) ||
-                        album.artistId.equals(artist.name, ignoreCase = true) ||
-                        ArtistUtils.getBaseArtist(album.artistId).equals(baseName, ignoreCase = true)
+                    album.artistName.equals(artist.id, ignoreCase = true) ||
+                        album.artistName.equals(artist.name, ignoreCase = true) ||
+                        ArtistUtils.getBaseArtist(album.artistName).equals(baseName, ignoreCase = true)
                 }
                 if (matchingCount > 0) matchingCount else artist.albumCount
             }
