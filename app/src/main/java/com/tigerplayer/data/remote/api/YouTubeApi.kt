@@ -1,5 +1,7 @@
 package com.tigerplayer.data.remote.api
 
+import androidx.annotation.Keep
+import com.google.gson.annotations.SerializedName
 import retrofit2.http.GET
 import retrofit2.http.Query
 
@@ -14,31 +16,37 @@ interface OfficialYouTubeDataSource {
     ): YouTubeSearchResponse
 }
 
+@Keep
 data class YouTubeSearchResponse(
-    val items: List<YouTubeSearchItem>
+    @SerializedName("items") val items: List<YouTubeSearchItem>
 )
 
+@Keep
 data class YouTubeSearchItem(
-    val id: YouTubeId,
-    val snippet: YouTubeSnippet
+    @SerializedName("id") val id: YouTubeId,
+    @SerializedName("snippet") val snippet: YouTubeSnippet
 )
 
+@Keep
 data class YouTubeId(
-    val videoId: String
+    @SerializedName("videoId") val videoId: String
 )
 
+@Keep
 data class YouTubeSnippet(
-    val title: String,
-    val channelTitle: String,
-    val thumbnails: YouTubeThumbnails
+    @SerializedName("title") val title: String,
+    @SerializedName("channelTitle") val channelTitle: String,
+    @SerializedName("thumbnails") val thumbnails: YouTubeThumbnails
 )
 
+@Keep
 data class YouTubeThumbnails(
-    val default: YouTubeThumbnail,
-    val medium: YouTubeThumbnail,
-    val high: YouTubeThumbnail
+    @SerializedName("default") val default: YouTubeThumbnail,
+    @SerializedName("medium") val medium: YouTubeThumbnail,
+    @SerializedName("high") val high: YouTubeThumbnail
 )
 
+@Keep
 data class YouTubeThumbnail(
-    val url: String
+    @SerializedName("url") val url: String
 )

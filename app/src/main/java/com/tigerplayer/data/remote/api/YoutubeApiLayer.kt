@@ -36,7 +36,9 @@ class YouTubeRepositoryImpl @Inject constructor(
         withContext(ioDispatcher) {
             try {
                 if (cache.containsKey(query)) {
-                    Log.d("YouTubeRepo", "Returning cached results for: $query")
+                    if (BuildConfig.DEBUG) {
+                        Log.d("YouTubeRepo", "Returning cached search results")
+                    }
                     return@withContext Result.success(cache[query]!!)
                 }
 
@@ -60,7 +62,7 @@ class YouTubeRepositoryImpl @Inject constructor(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                Log.e("YouTubeRepo", "Official YouTube API search failed for query: $query", e)
+                Log.e("YouTubeRepo", "Official YouTube API search failed", e)
                 Result.failure(e)
             }
         }

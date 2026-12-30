@@ -3,6 +3,7 @@ package com.tigerplayer.ui.cloud
 import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.tigerplayer.BuildConfig
 import com.tigerplayer.data.remote.model.SpotifyTrack
 import com.tigerplayer.engine.PlaybackEngine
 import com.tigerplayer.data.repository.SpotifyRepository
@@ -77,7 +78,9 @@ class CloudViewModel @Inject constructor(
                 .filter { it.isNotEmpty() }
                 .take(1) // Automatically cancels itself after the first valid emission
                 .collect {
-                    Log.d("CloudVM", "Initial token detected! Initiating cloud sync...")
+                    if (BuildConfig.DEBUG) {
+                        Log.d("CloudVM", "Initial token detected! Initiating cloud sync...")
+                    }
                     forceRefreshArchives()
                 }
         }

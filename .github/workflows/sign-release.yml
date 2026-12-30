@@ -25,19 +25,19 @@ jobs:
 
     steps:
       - name: Checkout code
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
 
       - name: Set up JDK 17
-        uses: actions/setup-java@v6.3.0
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           java-version: '17'
           distribution: 'temurin'
           cache: gradle
 
       - name: Set up Android build tools
-        uses: android-actions/setup-android@v4.0.4
+        uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd # v4.0.4
         with:
           packages: "platform-tools build-tools;36.0.0"
 
@@ -201,7 +201,9 @@ jobs:
 
       - name: Upload signed APKs to release
         run: |
+          set -euo pipefail
           TAG="${{ steps.tag.outputs.tag }}"
+          VER="${TAG#v}"
 
           echo "Uploading signed APKs to release ${TAG}..."
 
@@ -212,7 +214,29 @@ jobs:
             --repo "${{ github.repository }}" \
             --clobber
 
-          echo "Successfully uploaded signed APKs!"
+          RELEASE_NOTES=$(printf '%s\n' \
+            "## TigerPlayer ${TAG}" \
+            "" \
+            "Signed production release verified with APK Signature Scheme v2." \
+            "" \
+            "### Included Assets" \
+            "- **Full Flavor (\`app-full-release-signed.apk\`):** Local library, Navidrome, Spotify App Remote, Last.fm, YouTube Music, and online lyrics." \
+            "- **FOSS Flavor (\`app-foss-release-signed.apk\`):** 100% open-source reproducible build with zero proprietary binaries or embedded API keys." \
+            "- **App Bundle (\`app-full-release.aab\`):** Unsigned Play Store distributable bundle." \
+            "- **Checksums (\`SHA256SUMS-signed.txt\` / \`SHA256SUMS.txt\`):** SHA-256 verification digests." \
+            "- **R8 Mappings & SBOM:** \`mapping-full.txt\`, \`mapping-foss.txt\`, \`tigerplayer-sbom.spdx.json\`.")
+
+          CHANGELOG_SECTION=$(awk -v ver="$VER" '$0 ~ "^## \\[" ver "\\]" {flag=1; next} /^## \[/{flag=0} flag' CHANGELOG.md | sed '/./,$!d')
+          if [[ -n "$CHANGELOG_SECTION" ]]; then
+            RELEASE_NOTES="${RELEASE_NOTES}"$'\n\n'"### Changelog"$'\n\n'"${CHANGELOG_SECTION}"
+          fi
+
+          gh release edit "${TAG}" \
+            --repo "${{ github.repository }}" \
+            --title "TigerPlayer ${TAG}" \
+            --notes "$RELEASE_NOTES"
+
+          echo "Successfully uploaded signed APKs and updated release notes!"
         env:
           GH_TOKEN: ${{ github.token }}
 

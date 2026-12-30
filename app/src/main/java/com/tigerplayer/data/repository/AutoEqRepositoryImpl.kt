@@ -5,6 +5,7 @@ import android.util.Log
 import com.google.gson.Gson
 import com.google.gson.annotations.SerializedName
 import com.google.gson.reflect.TypeToken
+import com.tigerplayer.BuildConfig
 import com.tigerplayer.data.model.AutoEqBand
 import com.tigerplayer.data.model.HeadphoneSearchResult
 import com.tigerplayer.data.model.HeadphoneSpecs
@@ -86,7 +87,9 @@ class AutoEqRepositoryImpl @Inject constructor(
 
                         _modelsFlow.value = searchResults
                         isLoaded = true
-                        Log.d(TAG, "Successfully indexed ${searchResults.size} AutoEq profiles from assets.")
+                        if (BuildConfig.DEBUG) {
+                            Log.d(TAG, "Successfully indexed ${searchResults.size} AutoEq profiles from assets.")
+                        }
                         searchResults
                     }
                 }
@@ -209,7 +212,9 @@ class AutoEqRepositoryImpl @Inject constructor(
                     }
                 } catch (e: Exception) {
                     if (e is CancellationException) throw e
-                    Log.d(TAG, "GraphicEQ asset not loaded from $assetPath: ${e.message}")
+                    if (BuildConfig.DEBUG) {
+                        Log.d(TAG, "GraphicEQ asset not loaded from $assetPath: ${e.message}")
+                    }
                 }
             }
             if (!isGraphicLoaded) {

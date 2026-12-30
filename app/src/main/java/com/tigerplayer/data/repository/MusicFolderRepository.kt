@@ -76,7 +76,7 @@ class MusicFolderRepository @Inject constructor(
         } catch (e: Exception) {
             // Permission grant may already be gone (e.g. re-granted elsewhere) - not fatal, the
             // folder row is removed either way.
-            Log.w(TAG, "Failed to release URI permission for $uriString: ${e.message}")
+            Log.w(TAG, "Failed to release persistable URI permission: ${e.message}")
         }
     }
 

@@ -30,6 +30,7 @@ import androidx.media3.common.util.UnstableApi
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionCommand
 import androidx.media3.session.SessionToken
+import com.tigerplayer.BuildConfig
 import com.tigerplayer.data.local.PlaybackPrefs
 import com.tigerplayer.data.local.SettingsDataStore
 import com.tigerplayer.data.model.AudioTrack
@@ -292,7 +293,9 @@ class MediaControllerManager @Inject constructor(
             (current == null || !current.isConnected) && (!isConnecting || isConnectStaleLocked())
         }
         if (shouldInit) {
-            Log.i("MediaManager", "App resumed with disconnected controller. Re-initializing...")
+            if (BuildConfig.DEBUG) {
+                Log.i("MediaManager", "App resumed with disconnected controller. Re-initializing...")
+            }
             initializeController(resetRetryBudget = true)
             return
         }
@@ -946,7 +949,9 @@ class MediaControllerManager @Inject constructor(
                 controller.prepare()
             }
             controller.play()
-            Log.d("MediaManager", "Auto-resumed playback on $route route connection")
+            if (BuildConfig.DEBUG) {
+                Log.d("MediaManager", "Auto-resumed playback on $route route connection")
+            }
         }
     }
 
