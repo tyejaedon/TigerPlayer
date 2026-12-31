@@ -912,6 +912,10 @@ class AdaptiveDspEngineTest {
             val engine = AdaptiveDspEngine(mockSpeakerPlusExternalDeviceContext(type, "External DAC"))
             engine.setSpectralAnalysisActive(false)
             engine.setIsLosslessStream(false)
+            // Apply an active EQ node so the DSP pipeline runs rather than hitting flat bypass.
+            engine.updateAcousticNodes(
+                listOf(AcousticNode("widen_probe", "Mid", FilterType.PEAKING, 1_000f, 0.5f, 1.0f))
+            )
             engine.configure(AudioFormat(sampleRate, 2, C.ENCODING_PCM_16BIT))
 
             val input = buildLeftPannedSineBuffer(sampleRate, 400f, 1_024, 0.7f)
@@ -921,6 +925,79 @@ class AdaptiveDspEngineTest {
             // Active DSP headphone widening introduces subtle -0.01 * L into R (R != 0)
             assertTrue("Headphone widening should recognize device type $type (rmsR=$rmsR)", rmsR > 0.002f)
         }
+    }
+
+    @Test
+    fun lossyStream_flatOnNeutralHeadphonesWithoutSpectral_bypassesDspAndPreservesSamples() {
+        val sampleRate = 48_000
+        for (type in listOf(
+            AudioDeviceInfo.TYPE_BLUETOOTH_A2DP,
+            AudioDeviceInfo.TYPE_USB_DEVICE,
+            AudioDeviceInfo.TYPE_WIRED_HEADPHONES
+        )) {
+            val engine = AdaptiveDspEngine(mockSpeakerPlusExternalDeviceContext(type, "Neutral Output"))
+            engine.setSpectralAnalysisActive(false)
+            engine.setIsLosslessStream(false)
+            engine.configure(AudioFormat(sampleRate, 2, C.ENCODING_PCM_16BIT))
+
+            assertFalse("Flat lossy stream without spectral analysis should bypass DSP for type=$type", engine.isActive())
+            assertEquals(
+                SignalPathDspMode.DIRECT_BIT_PERFECT_BYPASS,
+                engine.signalPathState.value.dspMode
+            )
+
+            val input = buildLeftPannedSineBuffer(sampleRate, 400f, 1_024, 0.7f)
+            val expectedBytes = ByteArray(input.remaining())
+            input.duplicate().get(expectedBytes)
+
+            engine.queueInput(input)
+            val output = engine.getOutput()
+            val actualBytes = ByteArray(output.remaining())
+            output.get(actualBytes)
+
+            assertArrayEquals(
+                "Bypassed flat lossy stream must pass PCM bytes through unmodified for type=$type",
+                expectedBytes,
+                actualBytes
+            )
+        }
+    }
+
+    @Test
+    fun lossyStream_staysActiveForBuiltInSpeakerSpectralAnalysisOrNonFlatEq() {
+        val sampleRate = 48_000
+
+        // 1. Built-in speaker has device compensation filters -> stays active
+        val speakerEngine = AdaptiveDspEngine(mockContext())
+        speakerEngine.setSpectralAnalysisActive(false)
+        speakerEngine.setIsLosslessStream(false)
+        speakerEngine.configure(AudioFormat(sampleRate, 2, C.ENCODING_PCM_16BIT))
+        assertTrue("Built-in speaker device compensation must keep lossy DSP active", speakerEngine.isActive())
+
+        // 2. Neutral headphones with active spectral analysis -> stays active and emits flow updates
+        val btEngine = AdaptiveDspEngine(
+            mockSpeakerPlusExternalDeviceContext(AudioDeviceInfo.TYPE_BLUETOOTH_A2DP, "BT Headphones")
+        )
+        btEngine.setSpectralAnalysisActive(false)
+        btEngine.setIsLosslessStream(false)
+        btEngine.configure(AudioFormat(sampleRate, 2, C.ENCODING_PCM_16BIT))
+        assertFalse(btEngine.isActive())
+        assertFalse(btEngine.spectralAnalysisActiveFlow.value)
+
+        btEngine.setSpectralAnalysisActive(true)
+        assertTrue("Active spectral analysis must activate lossy DSP", btEngine.isActive())
+        assertTrue(btEngine.spectralAnalysisActiveFlow.value)
+        assertEquals(SignalPathDspMode.FLOAT_32_PEQ_ACTIVE, btEngine.signalPathState.value.dspMode)
+
+        btEngine.setSpectralAnalysisActive(false)
+        assertFalse("Disabling spectral analysis should restore flat lossy bypass", btEngine.isActive())
+        assertFalse(btEngine.spectralAnalysisActiveFlow.value)
+
+        // 3. Non-flat EQ keeps lossy DSP active
+        btEngine.updateAcousticNodes(
+            listOf(AcousticNode("eq1", "Bass", FilterType.LOW_SHELF, 100f, 3.0f, 0.707f))
+        )
+        assertTrue("Non-flat EQ must keep lossy DSP active", btEngine.isActive())
     }
 
     @Test
