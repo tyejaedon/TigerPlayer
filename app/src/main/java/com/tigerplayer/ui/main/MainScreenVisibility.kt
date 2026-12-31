@@ -4,8 +4,9 @@ import com.tigerplayer.navigation.Screen
 
 fun shouldShowBottomNavigation(
     currentRoute: String?,
-    isImmersiveOverlayVisible: Boolean
+    isImmersiveOverlayVisible: Boolean,
+    isImeVisible: Boolean = false
 ): Boolean {
-    return !isImmersiveOverlayVisible && currentRoute != Screen.SonicPrism.route
+    return !isImmersiveOverlayVisible && !isImeVisible && currentRoute != Screen.SonicPrism.route
 }
 

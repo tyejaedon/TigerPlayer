@@ -13,6 +13,9 @@ the terse, per-change log — add an entry here in the same PR as the change, un
 
 ## [Unreleased]
 
+### Fixed
+- **Main Screen & Cover Screen Search UX (IME Bar & Options Sheet)**: added `android:windowSoftInputMode="adjustResize"` on `MainActivity`, consumed `Scaffold` window insets in `MainActivity` and `MainScreen`, hid the bottom navigation / mini-player bar while the software keyboard is visible, reduced bottom list padding while IME is open to eliminate the black bar above the keyboard, and wired `SongOptionsSheet` (via long-press and 3-dot overflow button) for searched tracks across Home, Library, and Cover Screen search results. (closes #602)
+
 ### Changed
 - **Flat Lossy DSP Bypass & Hardware Offload**: updated `AdaptiveDspEngine.shouldBypassDsp()` to allow zero-cost passthrough bypass on lossy streams (MP3, AAC, Opus, etc.) when EQ is flat, effects/ReplayGain/preamp are neutral, device compensation is empty, and spectral analysis is inactive; updated `AudioPlayerService.shouldAllowOffload()` to allow hardware audio offload whenever DSP is bypassed and automatically re-sync offload when `spectralAnalysisActiveFlow` toggles. (closes #610)
 

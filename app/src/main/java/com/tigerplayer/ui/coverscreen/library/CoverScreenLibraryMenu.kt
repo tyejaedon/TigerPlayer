@@ -93,6 +93,7 @@ import com.tigerplayer.ui.coverscreen.library.CoverScreenSmartPlaylistDetailView
 import com.tigerplayer.ui.dashboard.DashboardViewModel
 import com.tigerplayer.ui.library.SmartPlaylistViewModel
 import com.tigerplayer.ui.library.SmartRuleEditorState
+import com.tigerplayer.ui.library.SongOptionsSheet
 import com.tigerplayer.ui.library.toEditorState
 import com.tigerplayer.ui.library.toSmartPredicate
 import com.tigerplayer.ui.player.PlayerViewModel
@@ -240,6 +241,7 @@ fun CoverScreenLibraryMenu(
         playlistToEdit = null
     }
     var searchActive by rememberSaveable { mutableStateOf(showSearchInitially) }
+    var searchTrackForOptions by remember { mutableStateOf<AudioTrack?>(null) }
     var searchQuery by rememberSaveable { mutableStateOf("") }
     var debouncedSearchQuery by remember { mutableStateOf("") }
     var voiceSearchError by remember { mutableStateOf<String?>(null) }
@@ -732,6 +734,12 @@ fun CoverScreenLibraryMenu(
                             view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
                             playerViewModel.addToQueue(track)
                         },
+                        onTrackOptionsClick = { track ->
+                            keyboardController?.hide()
+                            focusManager.clearFocus()
+                            view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+                            searchTrackForOptions = track
+                        },
                         modifier = Modifier
                             .fillMaxSize()
                             .weight(1f)
@@ -1023,6 +1031,48 @@ fun CoverScreenLibraryMenu(
                         )
                     }
                 }
+            }
+
+            searchTrackForOptions?.let { selectedTrack ->
+                SongOptionsSheet(
+                    track = selectedTrack,
+                    playlists = playlists,
+                    onDismiss = { searchTrackForOptions = null },
+                    onPlayNext = {
+                        playerViewModel.addNextToQueue(selectedTrack)
+                        searchTrackForOptions = null
+                    },
+                    onAddToQueue = {
+                        playerViewModel.addToQueue(selectedTrack)
+                        searchTrackForOptions = null
+                    },
+                    onAddToPlaylist = { playlistId ->
+                        playerViewModel.addTrackToPlaylist(playlistId, selectedTrack)
+                        searchTrackForOptions = null
+                    },
+                    onToggleLike = {
+                        playerViewModel.toggleTrackLikeStatus(selectedTrack)
+                    },
+                    onGoToAlbum = { albumName ->
+                        searchTrackForOptions = null
+                        searchActive = false
+                        goToAlbum(albumName, selectedTrack.artist)
+                    },
+                    onQueueAdded = {
+                        android.widget.Toast.makeText(
+                            context,
+                            "${it.title} added to queue",
+                            android.widget.Toast.LENGTH_SHORT
+                        ).show()
+                    },
+                    onPlaylistAdded = { song, playlist ->
+                        android.widget.Toast.makeText(
+                            context,
+                            "${song.title} added to ${playlist.name}",
+                            android.widget.Toast.LENGTH_SHORT
+                        ).show()
+                    }
+                )
             }
         }
     }
