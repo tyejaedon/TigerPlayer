@@ -5,16 +5,22 @@ import android.opengl.EGL14
 import android.opengl.EGLContext
 import android.opengl.GLES30
 import android.opengl.GLSurfaceView
+import android.util.Log
 import com.tigerplayer.engine.graphics.FrameBuffer
+import com.tigerplayer.engine.graphics.GlCapabilityPolicy
 import com.tigerplayer.engine.graphics.PingPongBuffer
 import com.tigerplayer.engine.graphics.Shader
 import com.tigerplayer.engine.graphics.FluidMathUtils
 import com.tigerplayer.utils.FluidShaders
 import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import javax.inject.Inject
 import javax.inject.Singleton
 import javax.microedition.khronos.egl.EGLConfig
 import javax.microedition.khronos.opengles.GL10
+import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicReference
 import kotlin.math.max
 
@@ -75,6 +81,18 @@ open class FluidRenderer @Inject constructor(
 
     /** Active EGL context tracked to detect context loss and avoid stale GL handle reuse. */
     private val currentEglContext = AtomicReference<EGLContext?>(null)
+    private val activeOwnerToken = AtomicInteger(0)
+
+    private var _glFailureState: MutableStateFlow<Boolean>? = null
+    private val mutableGlFailureState: MutableStateFlow<Boolean>
+        get() = _glFailureState ?: MutableStateFlow(false).also { _glFailureState = it }
+    val glFailureState: StateFlow<Boolean>
+        get() = mutableGlFailureState.asStateFlow()
+
+    @Volatile private var isGlReady = false
+    @Volatile private var hasGlFailure = false
+    private var rgbaFboSpec = GlCapabilityPolicy.RGBA_16F
+    private var scalarFboSpec = GlCapabilityPolicy.R_16F
 
     // Thread-safe atomic references for asynchronous audio engine inputs
     private var _currentEnergy: AtomicReference<List<Float>>? = null
@@ -139,10 +157,23 @@ open class FluidRenderer @Inject constructor(
     private var idleFrameCount = 0
 
     companion object {
+        private const val TAG = "FluidRenderer"
         /** Fallback RGB color tokens pre-allocated to prevent render-loop GC churn. */
         private val DEFAULT_C1 = floatArrayOf(0.8f, 0.3f, 0.1f)
         private val DEFAULT_C2 = floatArrayOf(0.6f, 0.15f, 0.9f)
         private val DEFAULT_C3 = floatArrayOf(0.1f, 0.7f, 0.8f)
+    }
+
+    /** Registers the active host view token so a detaching stale view cannot release live GPU state. */
+    fun registerOwner(token: Int) {
+        activeOwnerToken.set(token)
+    }
+
+    /** Releases GPU resources only if [token] is still the active owner of this singleton renderer. */
+    fun releaseIfOwner(token: Int) {
+        if (activeOwnerToken.compareAndSet(token, 0)) {
+            release()
+        }
     }
 
     /** Updates the audio frequency band energies driving fluid forces. */
@@ -161,54 +192,70 @@ open class FluidRenderer @Inject constructor(
     override fun onSurfaceCreated(gl: GL10?, config: EGLConfig?) {
         val eglContext = EGL14.eglGetCurrentContext()
         val previousContext = currentEglContext.get()
-        if (eglContext != null && eglContext != EGL14.EGL_NO_CONTEXT && eglContext == previousContext) {
+        if (eglContext != null && eglContext != EGL14.EGL_NO_CONTEXT && eglContext == previousContext && isGlReady) {
             return
         }
         if (previousContext != null && previousContext != EGL14.EGL_NO_CONTEXT) {
-            release()
+            // The previous EGLContext was replaced/lost; never call glDelete* with stale handles
+            // against the new context (which causes driver crashes on PowerVR/Mali GPUs).
+            resetHandlesForLostContext()
         }
         currentEglContext.set(eglContext)
+        isGlReady = false
+        hasGlFailure = false
+        mutableGlFailureState.value = false
 
-        GLES30.glClearColor(0f, 0f, 0f, 0f)
-        GLES30.glDisable(GLES30.GL_DEPTH_TEST)
+        try {
+            GLES30.glClearColor(0f, 0f, 0f, 0f)
+            GLES30.glDisable(GLES30.GL_DEPTH_TEST)
 
-        // Initialize simulation ping-pong buffers and FBOs
-        velocityRes = PingPongBuffer(simWidth, simHeight)
-        densityRes = PingPongBuffer(simWidth, simHeight)
-        pressureRes = PingPongBuffer(
-            simWidth, simHeight,
-            FluidConfig.SCALAR_INTERNAL_FORMAT,
-            FluidConfig.SCALAR_FORMAT
-        )
-        divergenceRes = FrameBuffer(
-            simWidth, simHeight,
-            FluidConfig.SCALAR_INTERNAL_FORMAT,
-            FluidConfig.SCALAR_FORMAT
-        )
-        curlRes = FrameBuffer(
-            simWidth, simHeight,
-            FluidConfig.SCALAR_INTERNAL_FORMAT,
-            FluidConfig.SCALAR_FORMAT
-        )
+            val extensions = runCatching { GLES30.glGetString(GLES30.GL_EXTENSIONS) }.getOrNull()
+            rgbaFboSpec = GlCapabilityPolicy.selectRgbaFboFormat(extensions)
+            scalarFboSpec = GlCapabilityPolicy.selectScalarFboFormat(extensions)
 
-        // Compile and link simulation and post-processing shaders
-        advectionShader = Shader(FluidShaders.vert, FluidShaders.advectionFrag)
-        curlShader = Shader(FluidShaders.vert, FluidShaders.curlFrag)
-        vorticityShader = Shader(FluidShaders.vert, FluidShaders.vorticityFrag)
-        divergenceShader = Shader(FluidShaders.vert, FluidShaders.divergenceFrag)
-        pressureShader = Shader(FluidShaders.vert, FluidShaders.pressureFrag)
-        gradientSubtractShader = Shader(FluidShaders.vert, FluidShaders.gradientSubtractFrag)
-        splatShader = Shader(FluidShaders.vert, FluidShaders.splatFrag)
-        displayShader = Shader(FluidShaders.vert, FluidShaders.displayFrag)
-        bloomPrefilterShader = Shader(FluidShaders.vert, FluidShaders.bloomPrefilterFrag)
-        blurShader = Shader(FluidShaders.vert, FluidShaders.blurFrag)
-        bloomCompositeShader = Shader(FluidShaders.vert, FluidShaders.bloomCompositeFrag)
+            // Initialize simulation ping-pong buffers and FBOs
+            velocityRes = PingPongBuffer(simWidth, simHeight, rgbaFboSpec.internalFormat, rgbaFboSpec.format, rgbaFboSpec.type)
+            densityRes = PingPongBuffer(simWidth, simHeight, rgbaFboSpec.internalFormat, rgbaFboSpec.format, rgbaFboSpec.type)
+            pressureRes = PingPongBuffer(simWidth, simHeight, scalarFboSpec.internalFormat, scalarFboSpec.format, scalarFboSpec.type)
+            divergenceRes = FrameBuffer(simWidth, simHeight, scalarFboSpec.internalFormat, scalarFboSpec.format, scalarFboSpec.type)
+            curlRes = FrameBuffer(simWidth, simHeight, scalarFboSpec.internalFormat, scalarFboSpec.format, scalarFboSpec.type)
 
-        setupQuad()
-        if (screenWidth > 0 && screenHeight > 0) {
-            rebuildPostFxBuffers(screenWidth, screenHeight)
+            val allSimBuffersComplete =
+                velocityRes?.isComplete == true &&
+                    densityRes?.isComplete == true &&
+                    pressureRes?.isComplete == true &&
+                    divergenceRes?.isComplete == true &&
+                    curlRes?.isComplete == true
+            if (!allSimBuffersComplete) {
+                throw IllegalStateException("One or more simulation FBOs failed completeness even after 8-bit fallback")
+            }
+
+            // Compile and link simulation and post-processing shaders
+            advectionShader = Shader(FluidShaders.vert, FluidShaders.advectionFrag)
+            curlShader = Shader(FluidShaders.vert, FluidShaders.curlFrag)
+            vorticityShader = Shader(FluidShaders.vert, FluidShaders.vorticityFrag)
+            divergenceShader = Shader(FluidShaders.vert, FluidShaders.divergenceFrag)
+            pressureShader = Shader(FluidShaders.vert, FluidShaders.pressureFrag)
+            gradientSubtractShader = Shader(FluidShaders.vert, FluidShaders.gradientSubtractFrag)
+            splatShader = Shader(FluidShaders.vert, FluidShaders.splatFrag)
+            displayShader = Shader(FluidShaders.vert, FluidShaders.displayFrag)
+            bloomPrefilterShader = Shader(FluidShaders.vert, FluidShaders.bloomPrefilterFrag)
+            blurShader = Shader(FluidShaders.vert, FluidShaders.blurFrag)
+            bloomCompositeShader = Shader(FluidShaders.vert, FluidShaders.bloomCompositeFrag)
+
+            setupQuad()
+            if (screenWidth > 0 && screenHeight > 0) {
+                rebuildPostFxBuffers(screenWidth, screenHeight)
+            }
+            lastFrameTime = System.nanoTime()
+            isGlReady = true
+        } catch (e: RuntimeException) {
+            Log.e(TAG, "FluidRenderer initialization failed; disabling GPU visualizer safely", e)
+            hasGlFailure = true
+            mutableGlFailureState.value = true
+            isGlReady = false
+            runCatching { release() }
         }
-        lastFrameTime = System.nanoTime()
     }
 
     /** Sets up the vertex array object and vertex buffer object for rendering a full-screen quad. */
@@ -232,22 +279,40 @@ open class FluidRenderer @Inject constructor(
     override fun onSurfaceChanged(gl: GL10?, width: Int, height: Int) {
         screenWidth = width
         screenHeight = height
-        rebuildPostFxBuffers(width, height)
+        if (!isGlReady || hasGlFailure) return
+        try {
+            rebuildPostFxBuffers(width, height)
+        } catch (e: RuntimeException) {
+            Log.e(TAG, "FluidRenderer failed to rebuild post-FX buffers; disabling GPU visualizer safely", e)
+            hasGlFailure = true
+            mutableGlFailureState.value = true
+            isGlReady = false
+            runCatching { release() }
+        }
     }
 
     override fun onDrawFrame(gl: GL10?) {
-        GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, 0)
-        GLES30.glClearColor(0.0f, 0.0f, 0.0f, 0.0f)
-        GLES30.glClear(GLES30.GL_COLOR_BUFFER_BIT)
+        if (!isGlReady || hasGlFailure) return
+        try {
+            GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, 0)
+            GLES30.glClearColor(0.0f, 0.0f, 0.0f, 0.0f)
+            GLES30.glClear(GLES30.GL_COLOR_BUFFER_BIT)
 
-        val currentTime = System.nanoTime()
-        val dt = ((currentTime - lastFrameTime) / 1_000_000_000f).coerceIn(0.008f, 0.022f)
-        lastFrameTime = currentTime
-        ambientTimeSec += dt
+            val currentTime = System.nanoTime()
+            val dt = ((currentTime - lastFrameTime) / 1_000_000_000f).coerceIn(0.008f, 0.022f)
+            lastFrameTime = currentTime
+            ambientTimeSec += dt
 
-        injectForces()
-        stepSimulation(dt)
-        renderToDisplay()
+            injectForces()
+            stepSimulation(dt)
+            renderToDisplay()
+        } catch (e: RuntimeException) {
+            Log.e(TAG, "FluidRenderer draw failure; disabling GPU visualizer safely", e)
+            hasGlFailure = true
+            mutableGlFailureState.value = true
+            isGlReady = false
+            runCatching { release() }
+        }
     }
 
     /** Injects audio-reactive forces and density splats into the velocity and density fields. */
@@ -543,16 +608,44 @@ open class FluidRenderer @Inject constructor(
         bloomPingRes?.release()
         bloomPongRes?.release()
 
-        sceneRes = FrameBuffer(width, height)
+        sceneRes = FrameBuffer(width, height, rgbaFboSpec.internalFormat, rgbaFboSpec.format, rgbaFboSpec.type)
         val bloomW = max(1, width / 2)
         val bloomH = max(1, height / 2)
-        bloomPrefilterRes = FrameBuffer(bloomW, bloomH)
-        bloomPingRes = FrameBuffer(bloomW, bloomH)
-        bloomPongRes = FrameBuffer(bloomW, bloomH)
+        bloomPrefilterRes = FrameBuffer(bloomW, bloomH, rgbaFboSpec.internalFormat, rgbaFboSpec.format, rgbaFboSpec.type)
+        bloomPingRes = FrameBuffer(bloomW, bloomH, rgbaFboSpec.internalFormat, rgbaFboSpec.format, rgbaFboSpec.type)
+        bloomPongRes = FrameBuffer(bloomW, bloomH, rgbaFboSpec.internalFormat, rgbaFboSpec.format, rgbaFboSpec.type)
+    }
+
+    /** Drops references to handles belonging to a lost EGLContext without calling glDelete* on the new context. */
+    private fun resetHandlesForLostContext() {
+        quadVao = 0
+        quadVbo = 0
+        velocityRes = null
+        densityRes = null
+        pressureRes = null
+        divergenceRes = null
+        curlRes = null
+        sceneRes = null
+        bloomPrefilterRes = null
+        bloomPingRes = null
+        bloomPongRes = null
+        advectionShader = null
+        curlShader = null
+        vorticityShader = null
+        divergenceShader = null
+        pressureShader = null
+        gradientSubtractShader = null
+        splatShader = null
+        displayShader = null
+        bloomPrefilterShader = null
+        blurShader = null
+        bloomCompositeShader = null
+        isGlReady = false
     }
 
     /** Releases all GPU resources, shaders, and FBOs. */
     fun release() {
+        isGlReady = false
         if (quadVao != 0) {
             GLES30.glDeleteVertexArrays(1, intArrayOf(quadVao), 0)
             quadVao = 0

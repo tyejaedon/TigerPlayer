@@ -5,10 +5,12 @@ import android.opengl.EGL14
 import android.opengl.EGLContext
 import android.opengl.GLES20
 import android.opengl.GLES30
+import com.tigerplayer.engine.graphics.FrameBuffer
 import com.tigerplayer.ui.player.TigerVortexRenderer
 import io.mockk.mockk
 import java.nio.Buffer
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
 import org.junit.Before
@@ -38,7 +40,7 @@ class FluidRendererLifecycleTest {
     }
 
     @Test
-    fun `FluidRenderer skips re-init for same EGLContext and releases on new EGLContext`() {
+    fun `FluidRenderer skips re-init for same EGLContext and resets stale handles safely on new EGLContext`() {
         val ctx1 = mockk<EGLContext>(relaxed = true)
         val ctx2 = mockk<EGLContext>(relaxed = true)
         val appContext = mockk<Context>(relaxed = true)
@@ -49,41 +51,85 @@ class FluidRendererLifecycleTest {
         // Same EGLContext -> must no-op (no duplicate VAO/shader creation)
         renderer.onSurfaceCreated(null, null)
         assertEquals(1, ShadowGles30.genVaoCalls)
+        assertFalse(renderer.glFailureState.value)
 
-        // New EGLContext -> must release previous resources and rebuild
+        // New EGLContext -> must reset stale handles WITHOUT calling glDelete* on the new context
         ShadowEgl14.currentContext = ctx2
         renderer.onSurfaceCreated(null, null)
-        assertEquals(1, ShadowGles30.deleteVaoCalls)
+        assertEquals(0, ShadowGles30.deleteVaoCalls)
         assertEquals(2, ShadowGles30.genVaoCalls)
 
-        // Second release after first release must not double-delete VAO/VBO
+        // Stale owner token must not release live resources
+        renderer.registerOwner(100)
+        renderer.registerOwner(200)
+        renderer.releaseIfOwner(100)
+        assertEquals(0, ShadowGles30.deleteVaoCalls)
+
+        // Active owner release deletes once; repeated release must not double-delete VAO/VBO
+        renderer.releaseIfOwner(200)
         renderer.release()
-        renderer.release()
-        assertEquals(2, ShadowGles30.deleteVaoCalls)
+        assertEquals(1, ShadowGles30.deleteVaoCalls)
     }
 
     @Test
-    fun `TigerVortexRenderer throws on shader compile failure`() {
+    fun `FluidRenderer degrades gracefully without throwing when shader compilation fails`() {
+        ShadowGles20.compileStatus = 0
+        ShadowGles20.shaderInfoLog = "powervr shader error"
+
+        val renderer = FluidRenderer(mockk(relaxed = true))
+        ShadowEgl14.currentContext = mockk(relaxed = true)
+        renderer.onSurfaceCreated(null, null)
+
+        assertTrue("Failure state must be flagged for UI fallback", renderer.glFailureState.value)
+        // Drawing after failure must be a safe no-op
+        renderer.onDrawFrame(null)
+    }
+
+    @Test
+    fun `FrameBuffer falls back from half-float to 8-bit when half-float FBO is incomplete`() {
+        ShadowGles20.fboStatuses.addAll(
+            listOf(
+                GLES20.GL_FRAMEBUFFER_INCOMPLETE_ATTACHMENT,
+                GLES20.GL_FRAMEBUFFER_COMPLETE
+            )
+        )
+
+        val fb = FrameBuffer(64, 64, GLES30.GL_RGBA16F, GLES30.GL_RGBA, GLES30.GL_HALF_FLOAT)
+        assertTrue("Fallback 8-bit FBO should complete", fb.isComplete)
+        assertEquals(
+            listOf(GLES30.GL_HALF_FLOAT, GLES30.GL_UNSIGNED_BYTE),
+            ShadowGles20.texImageTypes
+        )
+    }
+
+    @Test
+    fun `TigerVortexRenderer compileAndLinkProgram throws on shader compile failure and onSurfaceCreated catches safely`() {
         ShadowGles20.compileStatus = 0
         ShadowGles20.shaderInfoLog = "vortex syntax error"
 
         val renderer = TigerVortexRenderer()
         try {
-            renderer.onSurfaceCreated(null, null)
+            renderer.compileAndLinkProgram()
             fail("Expected IllegalStateException on TigerVortexRenderer shader compile failure")
         } catch (e: IllegalStateException) {
             assertTrue(e.message.orEmpty().contains("vortex syntax error"))
         }
+
+        var notified = false
+        val safeRenderer = TigerVortexRenderer(onGlFailure = { notified = true })
+        safeRenderer.onSurfaceCreated(null, null)
+        assertTrue(safeRenderer.hasFailed)
+        assertTrue(notified)
     }
 
     @Test
-    fun `TigerVortexRenderer throws on program link failure`() {
+    fun `TigerVortexRenderer compileAndLinkProgram throws and deletes program on link failure`() {
         ShadowGles20.linkStatus = 0
         ShadowGles20.programInfoLog = "vortex link error"
 
         val renderer = TigerVortexRenderer()
         try {
-            renderer.onSurfaceCreated(null, null)
+            renderer.compileAndLinkProgram()
             fail("Expected IllegalStateException on TigerVortexRenderer program link failure")
         } catch (e: IllegalStateException) {
             assertTrue(e.message.orEmpty().contains("vortex link error"))
@@ -109,26 +155,38 @@ class FluidRendererLifecycleTest {
             var linkStatus: Int = GLES20.GL_TRUE
             var shaderInfoLog: String = ""
             var programInfoLog: String = ""
+            var extensions: String = "GL_EXT_color_buffer_float"
             val deletedPrograms = mutableListOf<Int>()
+            val texImageTypes = mutableListOf<Int>()
+            val fboStatuses = ArrayDeque<Int>()
 
             fun reset() {
                 compileStatus = GLES20.GL_TRUE
                 linkStatus = GLES20.GL_TRUE
                 shaderInfoLog = ""
                 programInfoLog = ""
+                extensions = "GL_EXT_color_buffer_float"
                 deletedPrograms.clear()
+                texImageTypes.clear()
+                fboStatuses.clear()
             }
 
+            @JvmStatic @Implementation fun glGetString(name: Int): String? =
+                if (name == GLES20.GL_EXTENSIONS) extensions else ""
+            @JvmStatic @Implementation fun glClear(mask: Int) = Unit
             @JvmStatic @Implementation fun glClearColor(r: Float, g: Float, b: Float, a: Float) = Unit
             @JvmStatic @Implementation fun glDisable(cap: Int) = Unit
             @JvmStatic @Implementation fun glGenTextures(n: Int, textures: IntArray, offset: Int) { textures[offset] = 10 }
             @JvmStatic @Implementation fun glBindTexture(target: Int, texture: Int) = Unit
-            @JvmStatic @Implementation fun glTexImage2D(t: Int, l: Int, i: Int, w: Int, h: Int, b: Int, f: Int, ty: Int, p: Buffer?) = Unit
+            @JvmStatic @Implementation fun glTexImage2D(t: Int, l: Int, i: Int, w: Int, h: Int, b: Int, f: Int, ty: Int, p: Buffer?) {
+                texImageTypes += ty
+            }
             @JvmStatic @Implementation fun glTexParameteri(target: Int, pname: Int, param: Int) = Unit
             @JvmStatic @Implementation fun glGenFramebuffers(n: Int, fbos: IntArray, offset: Int) { fbos[offset] = 20 }
             @JvmStatic @Implementation fun glBindFramebuffer(target: Int, fbo: Int) = Unit
             @JvmStatic @Implementation fun glFramebufferTexture2D(t: Int, a: Int, tt: Int, tex: Int, l: Int) = Unit
-            @JvmStatic @Implementation fun glCheckFramebufferStatus(target: Int): Int = GLES20.GL_FRAMEBUFFER_COMPLETE
+            @JvmStatic @Implementation fun glCheckFramebufferStatus(target: Int): Int =
+                fboStatuses.removeFirstOrNull() ?: GLES20.GL_FRAMEBUFFER_COMPLETE
             @JvmStatic @Implementation fun glGenBuffers(n: Int, buffers: IntArray, offset: Int) { buffers[offset] = 40 }
             @JvmStatic @Implementation fun glBindBuffer(target: Int, buffer: Int) = Unit
             @JvmStatic @Implementation fun glBufferData(target: Int, size: Int, data: Buffer?, usage: Int) = Unit
