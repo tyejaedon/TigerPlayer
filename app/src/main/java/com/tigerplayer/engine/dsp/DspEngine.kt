@@ -219,6 +219,7 @@ class AdaptiveDspEngine @Inject constructor(
     fun setSpectralAnalysisActive(active: Boolean) {
         if (isSpectralAnalysisActive != active) {
             isSpectralAnalysisActive = active
+            _spectralAnalysisActiveFlow.value = active
             if (!active) {
                 fftSpectralAnalyzer.reset()
                 analysisFrameCounter = 0
@@ -226,10 +227,14 @@ class AdaptiveDspEngine @Inject constructor(
                 spectralBandAccumulators.fill(0f)
                 _audioReactiveFrame.value = AudioReactiveFrame()
             }
+            publishSignalPathState()
         }
     }
 
     fun isSpectralAnalysisActive(): Boolean = isSpectralAnalysisActive
+
+    private val _spectralAnalysisActiveFlow = MutableStateFlow(isSpectralAnalysisActive)
+    val spectralAnalysisActiveFlow: StateFlow<Boolean> = _spectralAnalysisActiveFlow.asStateFlow()
 
     private fun updateSpectralAnalysisState() {
         val shouldRun = isAppInForeground && (hasActiveVisualizer || hasActiveHaptics)
@@ -599,7 +604,6 @@ class AdaptiveDspEngine @Inject constructor(
 
     private fun shouldBypassDsp(nodes: List<AcousticNode> = pendingNodes): Boolean {
         if (isBitPerfect) return true
-        if (!isLosslessStream) return false
         val eqFlat = isEqEffectivelyFlat(nodes)
         val envBypassed = acousticEnvironmentMode == AcousticEnvironmentMode.STUDIO
         val crossfeedBypassed = crossfeedPreset == CrossfeedPreset.OFF || isBuiltInSpeakerOutput
@@ -608,7 +612,16 @@ class AdaptiveDspEngine @Inject constructor(
             abs(currentReplayGain - 1.0f) <= 0.0001f
         val preampBypassed = abs(userPreampDb) <= 0.001f &&
             abs(currentUserPreampGain - 1.0f) <= 0.0001f
-        return eqFlat && envBypassed && crossfeedBypassed && prismBypassed && replayGainBypassed && preampBypassed
+        val deviceCompBypassed = isLosslessStream || deviceCompensationNodes.isEmpty()
+        val spectralBypassed = isLosslessStream || !isSpectralAnalysisActive
+        return eqFlat &&
+            envBypassed &&
+            crossfeedBypassed &&
+            prismBypassed &&
+            replayGainBypassed &&
+            preampBypassed &&
+            deviceCompBypassed &&
+            spectralBypassed
     }
 
     private fun bitDepthForEncoding(encoding: Int): Int = when (encoding) {

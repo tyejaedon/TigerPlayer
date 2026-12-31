@@ -16,6 +16,9 @@ the terse, per-change log — add an entry here in the same PR as the change, un
 ### Fixed
 - **Background CPU, Wake Lock & Battery Drain**: switched `AudioPlayerService` from unconditional `C.WAKE_MODE_NETWORK` to dynamic `C.WAKE_MODE_LOCAL` for offline playback (`C.WAKE_MODE_NETWORK` only for remote stream URIs); made `WaveformCaptureProcessor.isActive()` return `false` when capture is inactive; defaulted `AdaptiveDspEngine` spectral FFT analysis to off with an independent `setHapticsAnalysisActive` gate for active full-player haptics; batched `BluetoothDeviceManager` listening-time DataStore writes to every 30s (plus flush on stop/disconnect); gated `PlaybackWidgetUpdater` on installed widgets and interactive screen state with a 15s tick; paused `MetadataEngine`'s auto-download lyrics crawler while backgrounded and increased its idle backoff to 15 minutes. (closes #606)
 
+### Changed
+- **Flat Lossy DSP Bypass & Hardware Offload**: updated `AdaptiveDspEngine.shouldBypassDsp()` to allow zero-cost passthrough bypass on lossy streams (MP3, AAC, Opus, etc.) when EQ is flat, effects/ReplayGain/preamp are neutral, device compensation is empty, and spectral analysis is inactive; updated `AudioPlayerService.shouldAllowOffload()` to allow hardware audio offload whenever DSP is bypassed and automatically re-sync offload when `spectralAnalysisActiveFlow` toggles. (closes #610)
+
 ## [2.9.2] - 2026-12-30
 
 ### Added
