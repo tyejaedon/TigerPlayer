@@ -85,6 +85,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
@@ -467,6 +468,15 @@ class AudioPlayerService : MediaLibraryService() {
                 .distinctUntilChanged()
                 .collect { preset ->
                     adaptiveDspEngine.setCrossfeedPreset(preset)
+                    syncOffloadWithDspIfChanged()
+                }
+        }
+
+        serviceScope.launch {
+            adaptiveDspEngine.spectralAnalysisActiveFlow
+                .drop(1)
+                .distinctUntilChanged()
+                .collect {
                     syncOffloadWithDspIfChanged()
                 }
         }
@@ -1241,7 +1251,7 @@ class AudioPlayerService : MediaLibraryService() {
             return
         }
         val wouldBypass = adaptiveDspEngine.wouldBypassWithNodes(toAcousticNodes(parsed))
-        val wantOffload = adaptiveDspEngine.isLosslessStream() && wouldBypass
+        val wantOffload = wouldBypass
         if (wantOffload != lastOffloadEnabled) {
             val audioManager = getSystemService(Context.AUDIO_SERVICE) as? AudioManager
             val (deviceType, candidateDevice) = resolveActiveOutputDevice(audioManager)
@@ -1281,7 +1291,7 @@ class AudioPlayerService : MediaLibraryService() {
     }
 
     private fun shouldAllowOffload(): Boolean {
-        return isBitPerfectMode || (adaptiveDspEngine.isLosslessStream() && !adaptiveDspEngine.isActive())
+        return isBitPerfectMode || !adaptiveDspEngine.isActive()
     }
 
     private fun syncSignalPathOutputState(

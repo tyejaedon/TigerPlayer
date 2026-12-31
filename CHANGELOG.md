@@ -16,6 +16,9 @@ the terse, per-change log — add an entry here in the same PR as the change, un
 ### Fixed
 - **Visualizer OpenGL ES Crash Safety (PowerVR / Budget GPUs)**: added `GlCapabilityPolicy` and `SafeEglConfigChooser` (preferring depth-0 RGBA8888 with safe fallbacks instead of requiring 16-bit depth); probed `EXT_color_buffer_float`/`EXT_color_buffer_half_float` and added automatic `GL_RGBA8`/`GL_R8` fallback in `FrameBuffer` when half-float attachments fail completeness; stopped `FluidRenderer` from calling `glDelete*` with stale handles across replaced `EGLContext`s and guarded singleton teardown with view owner tokens; wrapped `FluidRenderer` and `TigerVortexRenderer` GL lifecycle callbacks so shader/FBO failures degrade gracefully to fallback visuals on both Main and Cover Screens instead of crashing `GLThread`. (closes #603)
 
+### Changed
+- **Flat Lossy DSP Bypass & Hardware Offload**: updated `AdaptiveDspEngine.shouldBypassDsp()` to allow zero-cost passthrough bypass on lossy streams (MP3, AAC, Opus, etc.) when EQ is flat, effects/ReplayGain/preamp are neutral, device compensation is empty, and spectral analysis is inactive; updated `AudioPlayerService.shouldAllowOffload()` to allow hardware audio offload whenever DSP is bypassed and automatically re-sync offload when `spectralAnalysisActiveFlow` toggles. (closes #610)
+
 ## [2.9.2] - 2026-12-30
 
 ### Added
