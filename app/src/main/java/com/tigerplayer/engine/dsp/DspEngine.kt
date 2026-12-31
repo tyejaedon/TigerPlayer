@@ -170,8 +170,9 @@ class AdaptiveDspEngine @Inject constructor(
     private var analysisCostMicrosSmoothed = 0f
 
     @Volatile private var isAppInForeground = true
-    @Volatile private var hasActiveVisualizer = true
-    @Volatile private var isSpectralAnalysisActive = true
+    @Volatile private var hasActiveVisualizer = false
+    @Volatile private var hasActiveHaptics = false
+    @Volatile private var isSpectralAnalysisActive = false
 
     private val processLifecycleObserver = object : DefaultLifecycleObserver {
         override fun onStart(owner: LifecycleOwner) {
@@ -205,6 +206,14 @@ class AdaptiveDspEngine @Inject constructor(
     }
 
     /**
+     * Toggles whether audio-reactive haptics on the active full player need spectral frames.
+     */
+    fun setHapticsAnalysisActive(active: Boolean) {
+        hasActiveHaptics = active
+        updateSpectralAnalysisState()
+    }
+
+    /**
      * Directly controls whether spectral FFT analysis and audio-reactive frame emissions are active.
      */
     fun setSpectralAnalysisActive(active: Boolean) {
@@ -223,7 +232,7 @@ class AdaptiveDspEngine @Inject constructor(
     fun isSpectralAnalysisActive(): Boolean = isSpectralAnalysisActive
 
     private fun updateSpectralAnalysisState() {
-        val shouldRun = isAppInForeground && hasActiveVisualizer
+        val shouldRun = isAppInForeground && (hasActiveVisualizer || hasActiveHaptics)
         setSpectralAnalysisActive(shouldRun)
     }
 

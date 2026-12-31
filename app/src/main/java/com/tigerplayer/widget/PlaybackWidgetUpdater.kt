@@ -4,8 +4,10 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.net.Uri
+import android.os.PowerManager
 import android.util.Log
 import androidx.compose.ui.graphics.toArgb
+import androidx.glance.appwidget.GlanceAppWidgetManager
 import androidx.glance.appwidget.updateAll
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
@@ -41,6 +43,7 @@ class PlaybackWidgetUpdater @Inject constructor(
 ) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val imageLoader by lazy { Coil.imageLoader(context) }
+    private val powerManager by lazy { context.getSystemService(Context.POWER_SERVICE) as? PowerManager }
 
     private var attachedPlayer: Player? = null
     private var progressTickerJob: Job? = null
@@ -101,8 +104,23 @@ class PlaybackWidgetUpdater @Inject constructor(
         progressTickerJob = scope.launch {
             while (isActive) {
                 delay(PROGRESS_TICK_MS)
-                syncFromPlayer(forceArtworkRefresh = false)
+                if (powerManager?.isInteractive != false) {
+                    syncFromPlayer(forceArtworkRefresh = false)
+                }
             }
+        }
+    }
+
+    private suspend fun hasInstalledWidgets(): Boolean {
+        return try {
+            GlanceAppWidgetManager(context)
+                .getGlanceIds(TigerPlayerWidget::class.java)
+                .isNotEmpty()
+        } catch (ce: CancellationException) {
+            throw ce
+        } catch (e: Exception) {
+            Log.w(TAG, "Failed to query installed widget instances", e)
+            false
         }
     }
 
@@ -115,6 +133,7 @@ class PlaybackWidgetUpdater @Inject constructor(
 
     private suspend fun syncFromPlayer(forceArtworkRefresh: Boolean) {
         val player = attachedPlayer ?: return
+        if (!hasInstalledWidgets()) return
         val mediaItem = player.currentMediaItem
         val metadata = player.mediaMetadata
         val trackId = mediaItem?.mediaId.orEmpty()
@@ -225,7 +244,7 @@ class PlaybackWidgetUpdater @Inject constructor(
 
     companion object {
         private const val TAG = "PlaybackWidgetUpdater"
-        private const val PROGRESS_TICK_MS = 5_000L
+        private const val PROGRESS_TICK_MS = 15_000L
         private const val ARTWORK_SIZE_PX = 256
         private const val ARTWORK_CACHE_DIR = "widget_art"
         private const val ARTWORK_FILE_NAME = "current_artwork.png"
