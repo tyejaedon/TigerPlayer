@@ -675,8 +675,12 @@ class AdaptiveDspEngineTest {
     fun isActive_reflectsFlatBypassVsActiveDspAndBitPerfectOverride() {
         val engine = AdaptiveDspEngine(mockHeadphonesContext())
 
-        // Lossy 16-bit stream with DSP enabled remains active
+        // Lossy 16-bit stream on neutral headphones with spectral analysis off bypasses DSP
         engine.configure(AudioFormat(48_000, 2, C.ENCODING_PCM_16BIT))
+        assertFalse("Flat lossy stream without spectral analysis should bypass processor", engine.isActive())
+
+        // Enabling spectral analysis activates the processor for lossy streams
+        engine.setSpectralAnalysisActive(true)
         assertTrue("Lossy non-bypassed stream should keep processor active", engine.isActive())
 
         // Bit-perfect flag disables processor immediately
