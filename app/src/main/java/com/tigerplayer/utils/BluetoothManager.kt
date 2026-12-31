@@ -61,6 +61,8 @@ class BluetoothDeviceManager @Inject constructor(
     private val managerScope = CoroutineScope(Dispatchers.Main + SupervisorJob())
     private var listeningJob: Job? = null
     private var lastUpdateTime: Long = 0L
+    private var lastPersistedListeningTimeMs: Long = 0L
+    private var lastPersistedAtMs: Long = 0L
     private var activeGatt: BluetoothGatt? = null
 
     // Standard BLE Battery Service UUIDs
@@ -140,6 +142,8 @@ class BluetoothDeviceManager @Inject constructor(
                     if (device != null) {
                         managerScope.launch {
                             val savedTime = playbackPrefs.getBtListeningTime(device.address).first()
+                            lastPersistedListeningTimeMs = savedTime
+                            lastPersistedAtMs = System.currentTimeMillis()
 
                             // 1. Instantly fetch using reflection rather than waiting for broadcast
                             val instantBattery = getBatteryLevelViaReflection(device)
@@ -277,8 +281,11 @@ class BluetoothDeviceManager @Inject constructor(
 
     @RequiresPermission(Manifest.permission.BLUETOOTH_CONNECT)
     private fun disconnectAndClear() {
+        flushListeningTime()
         activeGatt?.close()
         activeGatt = null
+        lastPersistedListeningTimeMs = 0L
+        lastPersistedAtMs = 0L
         _connectedDevice.update { BluetoothDeviceInfo() }
     }
 
@@ -288,10 +295,14 @@ class BluetoothDeviceManager @Inject constructor(
 
     fun startTrackingListeningTime() {
         if (listeningJob?.isActive == true) return
-        lastUpdateTime = System.currentTimeMillis()
+        val startNow = System.currentTimeMillis()
+        lastUpdateTime = startNow
+        if (lastPersistedAtMs == 0L) {
+            lastPersistedAtMs = startNow
+        }
         listeningJob = managerScope.launch {
             while (isActive) {
-                delay(1000)
+                delay(BT_TICK_INTERVAL_MS)
                 val now = System.currentTimeMillis()
                 val delta = now - lastUpdateTime
                 lastUpdateTime = now
@@ -300,15 +311,39 @@ class BluetoothDeviceManager @Inject constructor(
                 if (current.isConnected && current.address.isNotEmpty()) {
                     val newTime = current.listeningTimeMs + delta
                     _connectedDevice.update { it.copy(listeningTimeMs = newTime) }
-                    playbackPrefs.saveBtListeningTime(current.address, newTime)
+                    if (now - lastPersistedAtMs >= BT_PERSIST_INTERVAL_MS) {
+                        lastPersistedAtMs = now
+                        lastPersistedListeningTimeMs = newTime
+                        playbackPrefs.saveBtListeningTime(current.address, newTime)
+                    }
                 }
             }
         }
     }
 
     fun stopTrackingListeningTime() {
+        flushListeningTime()
         listeningJob?.cancel()
         listeningJob = null
+    }
+
+    private fun flushListeningTime() {
+        val current = _connectedDevice.value
+        if (!current.isConnected || current.address.isEmpty()) return
+        if (current.listeningTimeMs > lastPersistedListeningTimeMs) {
+            val address = current.address
+            val totalTime = current.listeningTimeMs
+            lastPersistedListeningTimeMs = totalTime
+            lastPersistedAtMs = System.currentTimeMillis()
+            managerScope.launch {
+                playbackPrefs.saveBtListeningTime(address, totalTime)
+            }
+        }
+    }
+
+    companion object {
+        internal const val BT_TICK_INTERVAL_MS = 5_000L
+        internal const val BT_PERSIST_INTERVAL_MS = 30_000L
     }
 
     private fun hasBluetoothConnectPermission(): Boolean {

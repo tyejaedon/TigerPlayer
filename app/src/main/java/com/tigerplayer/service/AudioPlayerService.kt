@@ -207,6 +207,7 @@ class AudioPlayerService : MediaLibraryService() {
     private var lastDirectOutputDecision: DirectOutputDecision? = null
     private var lastPreferredAudioDeviceId: Int? = null
     private var lastOffloadEnabled = false
+    private var lastWakeMode: Int = C.WAKE_MODE_LOCAL
 
     private val vibrator: Vibrator? by lazy {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
@@ -356,7 +357,7 @@ class AudioPlayerService : MediaLibraryService() {
             .setLoadControl(loadControl)
             .setAudioAttributes(audioAttributes, true)
             .setHandleAudioBecomingNoisy(true)
-            .setWakeMode(C.WAKE_MODE_NETWORK)
+            .setWakeMode(C.WAKE_MODE_LOCAL)
             .setMaxSeekToPreviousPositionMs(
                 com.tigerplayer.engine.playback.PlaybackQueuePolicy.PREVIOUS_RESTART_THRESHOLD_MS
             )
@@ -400,6 +401,7 @@ class AudioPlayerService : MediaLibraryService() {
                     audioReactiveHapticsEnabled = enabled
                     logHapticDebug("audio_reactive_haptics_enabled=$enabled")
                     publishHapticsStatus(reason = "toggle_change")
+                    adaptiveDspEngine.setHapticsAnalysisActive(enabled && fullPlayerActive)
                     if (!enabled) {
                         lastAudioReactiveHapticAtMs = 0L
                         hapticScoreSmoothed = 0f
@@ -427,6 +429,7 @@ class AudioPlayerService : MediaLibraryService() {
                     fullPlayerActive = active
                     logHapticDebug("full_player_active=$active")
                     publishHapticsStatus(reason = "full_player_visibility_change")
+                    adaptiveDspEngine.setHapticsAnalysisActive(audioReactiveHapticsEnabled && active)
                     if (!active) {
                         lastAudioReactiveHapticAtMs = 0L
                         hapticScoreSmoothed = 0f
@@ -547,6 +550,7 @@ class AudioPlayerService : MediaLibraryService() {
                 codecErrorRetryJob?.cancel()
                 codecErrorRetryJob = null
                 updateReplayGainForMediaItem(mediaItem)
+                updateWakeModeForMediaItem(mediaItem)
                 observeCurrentTrackLikeStatus(mediaItem)
             }
             override fun onTracksChanged(tracks: androidx.media3.common.Tracks) {
@@ -589,6 +593,7 @@ class AudioPlayerService : MediaLibraryService() {
             .build()
 
         playbackWidgetUpdater.attach(player)
+        updateWakeModeForMediaItem(player.currentMediaItem)
         observeCurrentTrackLikeStatus(player.currentMediaItem)
         invalidateCustomLayout()
     }
@@ -1327,6 +1332,15 @@ class AudioPlayerService : MediaLibraryService() {
         )
     }
 
+    private fun updateWakeModeForMediaItem(mediaItem: MediaItem?) {
+        val uri = mediaItem?.localConfiguration?.uri ?: mediaItem?.requestMetadata?.mediaUri
+        val targetMode = resolveWakeModeForUri(uri)
+        if (targetMode != lastWakeMode && !isPlayerReleased) {
+            lastWakeMode = targetMode
+            player.setWakeMode(targetMode)
+        }
+    }
+
     private fun observeCurrentTrackLikeStatus(mediaItem: MediaItem?) {
         currentLikeObserverJob?.cancel()
         currentLikeObserverJob = null
@@ -1777,6 +1791,14 @@ class AudioPlayerService : MediaLibraryService() {
  * on every item (which previously triggered O(N^2) Room queries on the service main looper).
  * Returns `null` if any item requires voice search or browse-container expansion.
  */
+internal fun resolveWakeModeForUri(uri: android.net.Uri?): Int {
+    val scheme = uri?.scheme?.lowercase() ?: return C.WAKE_MODE_LOCAL
+    return when (scheme) {
+        "http", "https", "navidrome", "rtsp", "rtmp" -> C.WAKE_MODE_NETWORK
+        else -> C.WAKE_MODE_LOCAL
+    }
+}
+
 internal fun resolvePlayableItemsSynchronously(mediaItems: List<MediaItem>): List<MediaItem>? {
     if (mediaItems.isEmpty()) return emptyList()
     if (!mediaItems.first().requestMetadata.searchQuery.isNullOrBlank()) return null
