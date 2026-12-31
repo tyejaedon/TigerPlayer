@@ -112,6 +112,7 @@ object CoverScreenTestTags {
     fun searchResultAlbum(id: String): String = "cover_screen_search_album_$id"
     fun searchResultTrack(id: String): String = "cover_screen_search_track_$id"
     fun searchResultQueue(id: String): String = "cover_screen_search_queue_$id"
+    fun searchResultOptions(id: String): String = "cover_screen_search_options_$id"
     fun queueItem(id: String, index: Int): String = "cover_screen_queue_item_${id}_$index"
     fun queueDragHandle(index: Int): String = "cover_screen_queue_drag_handle_$index"
     fun queueTrack(id: String): String = "cover_screen_queue_track_$id"

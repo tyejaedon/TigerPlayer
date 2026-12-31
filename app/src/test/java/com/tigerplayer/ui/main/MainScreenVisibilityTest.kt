@@ -22,5 +22,16 @@ class MainScreenVisibilityTest {
     fun `bottom navigation hides while an immersive overlay is visible`() {
         assertFalse(shouldShowBottomNavigation(currentRoute = "tab_home", isImmersiveOverlayVisible = true))
     }
+
+    @Test
+    fun `bottom navigation hides while software keyboard is visible`() {
+        assertFalse(
+            shouldShowBottomNavigation(
+                currentRoute = "tab_home",
+                isImmersiveOverlayVisible = false,
+                isImeVisible = true
+            )
+        )
+    }
 }
 

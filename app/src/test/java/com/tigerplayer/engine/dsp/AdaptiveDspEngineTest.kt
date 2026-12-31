@@ -97,6 +97,7 @@ class AdaptiveDspEngineTest {
         val engine = AdaptiveDspEngine(mockContext())
         val sampleRate = 48_000
         engine.configure(AudioFormat(sampleRate, 2, C.ENCODING_PCM_16BIT))
+        engine.setSpectralAnalysisActive(true)
 
         val lowTone = buildStereoSineBuffer(sampleRate, frequencyHz = 60f, frames = 12_288, amplitude = 0.72f)
         engine.queueInput(lowTone)
@@ -436,6 +437,22 @@ class AdaptiveDspEngineTest {
         assertTrue("Bass should be computed when spectral analysis is re-enabled", activeFrame.bass > 0f)
     }
 
+    @Test
+    fun spectralAnalysis_defaultsOff_andRespectsIndependentHapticsGate() {
+        val engine = AdaptiveDspEngine(mockContext())
+        assertFalse("Spectral analysis must default to off to avoid background CPU burn", engine.isSpectralAnalysisActive())
+
+        engine.setHapticsAnalysisActive(true)
+        assertTrue("Haptics gate should enable spectral analysis in foreground", engine.isSpectralAnalysisActive())
+
+        engine.setVisualizerActive(true)
+        engine.setHapticsAnalysisActive(false)
+        assertTrue("Active visualizer should keep spectral analysis running", engine.isSpectralAnalysisActive())
+
+        engine.setVisualizerActive(false)
+        assertFalse("Clearing both gates should disable spectral analysis", engine.isSpectralAnalysisActive())
+    }
+
     private fun buildLeftPannedSineBuffer(
         sampleRate: Int,
         frequencyHz: Float,
@@ -658,8 +675,12 @@ class AdaptiveDspEngineTest {
     fun isActive_reflectsFlatBypassVsActiveDspAndBitPerfectOverride() {
         val engine = AdaptiveDspEngine(mockHeadphonesContext())
 
-        // Lossy 16-bit stream with DSP enabled remains active
+        // Lossy 16-bit stream on neutral headphones with spectral analysis off bypasses DSP
         engine.configure(AudioFormat(48_000, 2, C.ENCODING_PCM_16BIT))
+        assertFalse("Flat lossy stream without spectral analysis should bypass processor", engine.isActive())
+
+        // Enabling spectral analysis activates the processor for lossy streams
+        engine.setSpectralAnalysisActive(true)
         assertTrue("Lossy non-bypassed stream should keep processor active", engine.isActive())
 
         // Bit-perfect flag disables processor immediately

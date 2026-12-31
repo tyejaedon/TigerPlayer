@@ -185,12 +185,13 @@ fun HomeScreen(
 
     val keyboardController = LocalSoftwareKeyboardController.current
     val focusManager = LocalFocusManager.current
+    val isImeVisible = WindowInsets.ime.getBottom(androidx.compose.ui.platform.LocalDensity.current) > 0
 
     Box(modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).imePadding()) {
         LazyColumn(
             state = listState,
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(bottom = 140.dp)
+            contentPadding = PaddingValues(bottom = if (isImeVisible) 16.dp else 140.dp)
         ) {
             item {
                 HomeHeader(
@@ -228,6 +229,12 @@ fun HomeScreen(
                         onNavigatetoArtist(artist)
                     },
                     artistDetails = artistDetails,
+                    onTrackOptionsClick = { track ->
+                        keyboardController?.hide()
+                        focusManager.clearFocus()
+                        hapticFeedback.performHapticFeedback(HapticFeedbackType.LongPress)
+                        searchTrackForOptions = track
+                    },
                     onTrackSelected = {
                         keyboardController?.hide()
                         focusManager.clearFocus()
@@ -497,9 +504,16 @@ fun HomeScreen(
                 viewModel.addNextToQueue(selectedTrack)
                 searchTrackForOptions = null
             },
+            onAddToQueue = {
+                viewModel.addToQueue(selectedTrack)
+                searchTrackForOptions = null
+            },
             onAddToPlaylist = { playlistId ->
                 viewModel.addTrackToPlaylist(playlistId, selectedTrack)
                 searchTrackForOptions = null
+            },
+            onToggleLike = {
+                viewModel.toggleTrackLikeStatus(selectedTrack)
             },
             onGoToAlbum = { albumName ->
                 isSearchActive = false

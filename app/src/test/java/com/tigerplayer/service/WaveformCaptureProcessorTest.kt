@@ -18,6 +18,7 @@ class WaveformCaptureProcessorTest {
         processor.configure(format)
 
         assertFalse("Capture should be inactive by default", processor.isWaveformCaptureActive())
+        assertFalse("Processor should report inactive to Media3 when capture is disabled", processor.isActive())
 
         val input = ByteBuffer.allocateDirect(1024).order(ByteOrder.nativeOrder())
         for (i in 0 until 256) {
@@ -42,6 +43,7 @@ class WaveformCaptureProcessorTest {
 
         processor.setWaveformCaptureActive(true)
         assertTrue(processor.isWaveformCaptureActive())
+        assertTrue("Processor should report active when capture is enabled", processor.isActive())
 
         val input = ByteBuffer.allocateDirect(1024).order(ByteOrder.nativeOrder())
         for (i in 0 until 256) {
@@ -61,6 +63,7 @@ class WaveformCaptureProcessorTest {
         // When deactivated, state is reset
         processor.setWaveformCaptureActive(false)
         assertFalse(processor.isWaveformCaptureActive())
+        assertFalse("Processor should report inactive again after deactivation", processor.isActive())
         assertTrue("Waveform should reset to all zeros when deactivated", processor.waveform.value.all { it == 0f })
     }
 }
