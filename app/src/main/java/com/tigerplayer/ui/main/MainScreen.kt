@@ -20,6 +20,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
@@ -159,6 +160,7 @@ fun MainScreen(
 
     val tabs = navigationPreset.tabs
     val isLightTheme = MaterialTheme.colorScheme.background.luminance() > 0.5f
+    val isImeVisible = WindowInsets.ime.getBottom(LocalDensity.current) > 0
 
     Box(modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
 
@@ -180,7 +182,8 @@ fun MainScreen(
                 val destination = backStack?.destination
                 val shouldShowBottomNavigation = shouldShowBottomNavigation(
                     currentRoute = destination?.route,
-                    isImmersiveOverlayVisible = isImmersiveOverlayVisible
+                    isImmersiveOverlayVisible = isImmersiveOverlayVisible,
+                    isImeVisible = isImeVisible
                 )
 
                 AnimatedVisibility(
@@ -279,6 +282,7 @@ fun MainScreen(
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(bottom = padding.calculateBottomPadding())
+                    .consumeWindowInsets(padding)
             ) {
                 NavHost(
                     navController = tabNavController,

@@ -138,6 +138,10 @@ fun LibraryScreen(
 
     val keyboardController = LocalSoftwareKeyboardController.current
     val focusManager = LocalFocusManager.current
+    val hapticFeedback = LocalHapticFeedback.current
+    val playlists by viewModel.customPlaylists.collectAsStateWithLifecycle(initialValue = emptyList())
+    var searchTrackForOptions by remember { mutableStateOf<AudioTrack?>(null) }
+    val isImeVisible = WindowInsets.ime.getBottom(androidx.compose.ui.platform.LocalDensity.current) > 0
 
     Column(
         modifier = Modifier
@@ -170,7 +174,7 @@ fun LibraryScreen(
             if (rawSearchQuery.isNotEmpty()) {
                 LazyColumn(
                     modifier = Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(bottom = 120.dp)
+                    contentPadding = PaddingValues(bottom = if (isImeVisible) 16.dp else 120.dp)
                 ) {
                     // Passed artistDetails downstream to render HD search results
                     renderSearchResults(
@@ -193,6 +197,12 @@ fun LibraryScreen(
                         onTrackSelected = {
                             keyboardController?.hide()
                             focusManager.clearFocus()
+                        },
+                        onTrackOptionsClick = { track ->
+                            keyboardController?.hide()
+                            focusManager.clearFocus()
+                            hapticFeedback.performHapticFeedback(HapticFeedbackType.LongPress)
+                            searchTrackForOptions = track
                         }
                     )
                 }
@@ -211,6 +221,52 @@ fun LibraryScreen(
                 }
             }
         }
+    }
+
+    searchTrackForOptions?.let { selectedTrack ->
+        SongOptionsSheet(
+            track = selectedTrack,
+            playlists = playlists,
+            onDismiss = {
+                hapticFeedback.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                searchTrackForOptions = null
+            },
+            onPlayNext = {
+                viewModel.addNextToQueue(selectedTrack)
+                searchTrackForOptions = null
+            },
+            onAddToQueue = {
+                viewModel.addToQueue(selectedTrack)
+                searchTrackForOptions = null
+            },
+            onAddToPlaylist = { playlistId ->
+                viewModel.addTrackToPlaylist(playlistId, selectedTrack)
+                searchTrackForOptions = null
+            },
+            onToggleLike = {
+                viewModel.toggleTrackLikeStatus(selectedTrack)
+            },
+            onGoToAlbum = { albumName ->
+                isSearchActive = false
+                viewModel.clearSearch()
+                onNavigateToAlbum(albumName)
+                searchTrackForOptions = null
+            },
+            onQueueAdded = {
+                Toast.makeText(
+                    context,
+                    "${it.title} added to queue",
+                    Toast.LENGTH_SHORT
+                ).show()
+            },
+            onPlaylistAdded = { song, playlist ->
+                Toast.makeText(
+                    context,
+                    "${song.title} added to ${playlist.name}",
+                    Toast.LENGTH_SHORT
+                ).show()
+            }
+        )
     }
 }
 
@@ -1793,7 +1849,8 @@ fun LazyListScope.renderSearchResults(
     onNavigateToAlbum: (String) -> Unit,
     onNavigatetoArtist: (String) -> Unit,
     artistDetails: Map<String, ArtistDetails>,
-    onTrackSelected: (() -> Unit)? = null
+    onTrackSelected: (() -> Unit)? = null,
+    onTrackOptionsClick: ((AudioTrack) -> Unit)? = null
 ) {
     if (matchedArtists.isNotEmpty()) {
         item {
@@ -1918,6 +1975,20 @@ fun LazyListScope.renderSearchResults(
                     focusManager.clearFocus()
                     onTrackSelected?.invoke()
                     viewModel.playTrack(track)
+                },
+                onLongClick = onTrackOptionsClick?.let { openOptions ->
+                    {
+                        keyboardController?.hide()
+                        focusManager.clearFocus()
+                        openOptions(track)
+                    }
+                },
+                onOptionsClick = onTrackOptionsClick?.let { openOptions ->
+                    {
+                        keyboardController?.hide()
+                        focusManager.clearFocus()
+                        openOptions(track)
+                    }
                 }
             )
         }

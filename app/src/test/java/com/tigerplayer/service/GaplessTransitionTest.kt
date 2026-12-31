@@ -71,8 +71,8 @@ class GaplessTransitionTest {
         val engine = spyk(AdaptiveDspEngine(context))
         val format = AudioFormat(44_100, 2, C.ENCODING_PCM_16BIT)
 
-        val firstOutFormat = engine.configure(format)
         engine.setAcousticEnvironmentMode(AcousticEnvironmentMode.CONCERT_HALL)
+        val firstOutFormat = engine.configure(format)
 
         val track1 = buildContinuousCosineBuffer(44_100, 440f, startFrame = 0, frames = 1024, amplitude = 0.6f)
         engine.queueInput(track1)
