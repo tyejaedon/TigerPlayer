@@ -13,6 +13,9 @@ the terse, per-change log — add an entry here in the same PR as the change, un
 
 ## [Unreleased]
 
+### Fixed
+- **Main Screen & Cover Screen Search UX (IME Bar & Options Sheet)**: added `android:windowSoftInputMode="adjustResize"` on `MainActivity`, consumed `Scaffold` window insets in `MainActivity` and `MainScreen`, hid the bottom navigation / mini-player bar while the software keyboard is visible, reduced bottom list padding while IME is open to eliminate the black bar above the keyboard, and wired `SongOptionsSheet` (via long-press and 3-dot overflow button) for searched tracks across Home, Library, and Cover Screen search results. (closes #602)
+
 ## [2.9.2] - 2026-12-30
 
 ### Added
