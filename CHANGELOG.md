@@ -13,6 +13,9 @@ the terse, per-change log — add an entry here in the same PR as the change, un
 
 ## [Unreleased]
 
+### Changed
+- **Flat Lossy DSP Bypass & Hardware Offload**: updated `AdaptiveDspEngine.shouldBypassDsp()` to allow zero-cost passthrough bypass on lossy streams (MP3, AAC, Opus, etc.) when EQ is flat, effects/ReplayGain/preamp are neutral, device compensation is empty, and spectral analysis is inactive; updated `AudioPlayerService.shouldAllowOffload()` to allow hardware audio offload whenever DSP is bypassed and automatically re-sync offload when `spectralAnalysisActiveFlow` toggles. (closes #610)
+
 ## [2.9.2] - 2026-12-30
 
 ### Added
