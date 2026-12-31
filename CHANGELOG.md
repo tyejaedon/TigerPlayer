@@ -13,6 +13,9 @@ the terse, per-change log — add an entry here in the same PR as the change, un
 
 ## [Unreleased]
 
+### Fixed
+- **Visualizer OpenGL ES Crash Safety (PowerVR / Budget GPUs)**: added `GlCapabilityPolicy` and `SafeEglConfigChooser` (preferring depth-0 RGBA8888 with safe fallbacks instead of requiring 16-bit depth); probed `EXT_color_buffer_float`/`EXT_color_buffer_half_float` and added automatic `GL_RGBA8`/`GL_R8` fallback in `FrameBuffer` when half-float attachments fail completeness; stopped `FluidRenderer` from calling `glDelete*` with stale handles across replaced `EGLContext`s and guarded singleton teardown with view owner tokens; wrapped `FluidRenderer` and `TigerVortexRenderer` GL lifecycle callbacks so shader/FBO failures degrade gracefully to fallback visuals on both Main and Cover Screens instead of crashing `GLThread`. (closes #603)
+
 ## [2.9.2] - 2026-12-30
 
 ### Added

@@ -19,12 +19,19 @@ class FrameBuffer(
     val width: Int,
     val height: Int,
     internalFormat: Int = GLES30.GL_RGBA16F,
-    format: Int = GLES30.GL_RGBA
+    format: Int = GLES30.GL_RGBA,
+    type: Int = GLES30.GL_HALF_FLOAT
 ) {
     /** The OpenGL texture ID generated for color attachment. */
-    val texture: Int
+    var texture: Int = 0
+        private set
     /** The OpenGL framebuffer object (FBO) identifier. */
-    val fbo: Int
+    var fbo: Int = 0
+        private set
+    /** Whether the framebuffer attachment passed completeness validation. */
+    var isComplete: Boolean = false
+        private set
+    private var isReleased: Boolean = false
 
     init {
         val textures = IntArray(1)
@@ -32,18 +39,7 @@ class FrameBuffer(
         texture = textures[0]
         GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, texture)
 
-        // Allocate half-float texture storage for HDR fluid simulation
-        GLES30.glTexImage2D(
-            GLES30.GL_TEXTURE_2D,
-            0,
-            internalFormat,
-            width,
-            height,
-            0,
-            format,
-            GLES30.GL_HALF_FLOAT,
-            null
-        )
+        allocateStorage(internalFormat, format, type)
 
         // Use LINEAR filtering for smooth fluid advection and clamping to edge
         GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_MIN_FILTER, GLES30.GL_LINEAR)
@@ -57,17 +53,44 @@ class FrameBuffer(
         GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, fbo)
         GLES30.glFramebufferTexture2D(GLES30.GL_FRAMEBUFFER, GLES30.GL_COLOR_ATTACHMENT0, GLES30.GL_TEXTURE_2D, texture, 0)
 
-        // Verify framebuffer completeness
-        val status = GLES30.glCheckFramebufferStatus(GLES30.GL_FRAMEBUFFER)
-        if (status != GLES30.GL_FRAMEBUFFER_COMPLETE) {
-            Log.e("TigerGraphics", "Incomplete Framebuffer: $status")
+        var status = GLES30.glCheckFramebufferStatus(GLES30.GL_FRAMEBUFFER)
+        if (status != GLES30.GL_FRAMEBUFFER_COMPLETE && type == GLES30.GL_HALF_FLOAT) {
+            val fallback = GlCapabilityPolicy.fallbackFormatFor(format)
+            Log.w(
+                "TigerGraphics",
+                "Half-float FBO incomplete (status=0x${Integer.toHexString(status)}); falling back to 8-bit"
+            )
+            GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, texture)
+            allocateStorage(fallback.internalFormat, fallback.format, fallback.type)
+            GLES30.glFramebufferTexture2D(GLES30.GL_FRAMEBUFFER, GLES30.GL_COLOR_ATTACHMENT0, GLES30.GL_TEXTURE_2D, texture, 0)
+            status = GLES30.glCheckFramebufferStatus(GLES30.GL_FRAMEBUFFER)
         }
 
-        clear()
+        isComplete = status == GLES30.GL_FRAMEBUFFER_COMPLETE
+        if (!isComplete) {
+            Log.e("TigerGraphics", "Incomplete Framebuffer: 0x${Integer.toHexString(status)}")
+        } else {
+            clear()
+        }
+    }
+
+    private fun allocateStorage(internalFormat: Int, format: Int, type: Int) {
+        GLES30.glTexImage2D(
+            GLES30.GL_TEXTURE_2D,
+            0,
+            internalFormat,
+            width,
+            height,
+            0,
+            format,
+            type,
+            null
+        )
     }
 
     /** Clears the framebuffer color attachment to transparent black (0, 0, 0, 0). */
     fun clear() {
+        if (!isComplete || isReleased) return
         GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, fbo)
         GLES30.glClearColor(0f, 0f, 0f, 0f)
         GLES30.glClear(GLES30.GL_COLOR_BUFFER_BIT)
@@ -81,6 +104,7 @@ class FrameBuffer(
      * @param useVao Whether to use vertex array objects (reserved for future extensions).
      */
     fun write(shader: Shader, useVao: Boolean = false) {
+        if (!isComplete || isReleased) return
         GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, fbo)
         GLES30.glViewport(0, 0, width, height)
         shader.use()
@@ -89,8 +113,17 @@ class FrameBuffer(
 
     /** Releases GPU resources (framebuffer and texture objects) associated with this instance. */
     fun release() {
-        GLES30.glDeleteFramebuffers(1, intArrayOf(fbo), 0)
-        GLES30.glDeleteTextures(1, intArrayOf(texture), 0)
+        if (isReleased) return
+        isReleased = true
+        isComplete = false
+        if (fbo != 0) {
+            GLES30.glDeleteFramebuffers(1, intArrayOf(fbo), 0)
+            fbo = 0
+        }
+        if (texture != 0) {
+            GLES30.glDeleteTextures(1, intArrayOf(texture), 0)
+            texture = 0
+        }
     }
 }
 
@@ -107,10 +140,13 @@ class PingPongBuffer(
     val width: Int,
     val height: Int,
     internalFormat: Int = GLES30.GL_RGBA16F,
-    format: Int = GLES30.GL_RGBA
+    format: Int = GLES30.GL_RGBA,
+    type: Int = GLES30.GL_HALF_FLOAT
 ) {
-    private var primary = FrameBuffer(width, height, internalFormat, format)
-    private var secondary = FrameBuffer(width, height, internalFormat, format)
+    private var primary = FrameBuffer(width, height, internalFormat, format, type)
+    private var secondary = FrameBuffer(width, height, internalFormat, format, type)
+
+    val isComplete: Boolean get() = primary.isComplete && secondary.isComplete
 
     /** Returns the texture ID of the current readable buffer. */
     val readTexture get() = primary.texture

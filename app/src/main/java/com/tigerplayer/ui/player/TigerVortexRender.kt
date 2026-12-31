@@ -2,16 +2,25 @@
 package com.tigerplayer.ui.player
 
 import android.annotation.SuppressLint
+import android.opengl.EGL14
+import android.opengl.EGLContext
 import android.opengl.GLES30
 import android.opengl.GLSurfaceView
 import android.util.Log
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.tigerplayer.engine.AudioReactiveFrame
+import com.tigerplayer.engine.graphics.GlCapabilityPolicy
+import com.tigerplayer.engine.graphics.SafeEglConfigChooser
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.nio.FloatBuffer
@@ -37,9 +46,24 @@ fun FluidVortexRenderer(
     modifier: Modifier = Modifier,
     isReducedComplexity: Boolean = false
 ) {
+    val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
+    val isGles30Supported = remember(context) { GlCapabilityPolicy.isGles30Supported(context) }
+    var glFailed by remember { mutableStateOf(false) }
+
+    if (!isGles30Supported || glFailed) {
+        Box(
+            modifier = modifier.background(
+                Brush.verticalGradient(
+                    colors = listOf(Color(0xFF12060A), Color(0xFF050508))
+                )
+            )
+        )
+        return
+    }
+
     // Remember the renderer instance so we can update it without recreating it
-    val renderer = remember { TigerVortexRenderer() }
+    val renderer = remember { TigerVortexRenderer(onGlFailure = { glFailed = true }) }
     var surfaceView by remember { mutableStateOf<GLSurfaceView?>(null) }
 
     // Manage GLSurfaceView pause/resume strictly from playback + lifecycle transitions
@@ -48,17 +72,17 @@ fun FluidVortexRenderer(
         val view = surfaceView
         val observer = LifecycleEventObserver { _, event ->
             when (event) {
-                Lifecycle.Event.ON_RESUME -> if (isPlaying) view?.onResume()
-                Lifecycle.Event.ON_PAUSE -> view?.onPause()
+                Lifecycle.Event.ON_RESUME -> if (isPlaying) runCatching { view?.onResume() }
+                Lifecycle.Event.ON_PAUSE -> runCatching { view?.onPause() }
                 else -> Unit
             }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
         if (view != null) {
             if (isPlaying && lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) {
-                view.onResume()
+                runCatching { view.onResume() }
             } else {
-                view.onPause()
+                runCatching { view.onPause() }
             }
         }
         onDispose {
@@ -100,16 +124,17 @@ fun FluidVortexRenderer(
     }
 
     AndroidView(
-        factory = { context ->
-            GLSurfaceView(context).apply {
+        factory = { viewContext ->
+            GLSurfaceView(viewContext).apply {
                 setEGLContextClientVersion(3) // Ensure OpenGL ES 3.0
-                
+                setEGLConfigChooser(SafeEglConfigChooser())
+
                 // PIP OPTIMIZATION: Ensure the surface is on top to prevent flicker
                 if (isReducedComplexity) {
                     setZOrderOnTop(true)
                     holder.setFormat(android.graphics.PixelFormat.TRANSLUCENT)
                 }
-                
+
                 setRenderer(renderer)
                 renderMode = GLSurfaceView.RENDERMODE_CONTINUOUSLY
                 surfaceView = this
@@ -123,11 +148,17 @@ fun FluidVortexRenderer(
 // 2. MIDDLE LAYER: OPENGL RENDERER
 // ============================================================================
 
-class TigerVortexRenderer : GLSurfaceView.Renderer {
+class TigerVortexRenderer(
+    private val onGlFailure: (() -> Unit)? = null
+) : GLSurfaceView.Renderer {
 
     private var program = 0
     private var vbo = 0
     private var noiseTexture = 0
+    private val currentEglContext = AtomicReference<EGLContext?>(null)
+    @Volatile private var isGlReady = false
+    @Volatile var hasFailed: Boolean = false
+        private set
 
     // Handles to shader variables
     private var positionHandle = 0
@@ -212,9 +243,55 @@ class TigerVortexRenderer : GLSurfaceView.Renderer {
     }
 
     override fun onSurfaceCreated(gl: GL10?, config: EGLConfig?) {
-        GLES30.glClearColor(0.0f, 0.0f, 0.0f, 1.0f)
+        val eglContext = EGL14.eglGetCurrentContext()
+        val previousContext = currentEglContext.get()
+        if (previousContext != null && previousContext != EGL14.EGL_NO_CONTEXT && previousContext != eglContext) {
+            program = 0
+            vbo = 0
+            noiseTexture = 0
+        }
+        currentEglContext.set(eglContext)
+        isGlReady = false
+        hasFailed = false
 
-        // Compile and link shaders
+        try {
+            GLES30.glClearColor(0.0f, 0.0f, 0.0f, 1.0f)
+            program = compileAndLinkProgram()
+
+            // Generate and bind Vertex Buffer Object
+            val vboIds = IntArray(1)
+            GLES30.glGenBuffers(1, vboIds, 0)
+            vbo = vboIds[0]
+
+            GLES30.glBindBuffer(GLES30.GL_ARRAY_BUFFER, vbo)
+            GLES30.glBufferData(GLES30.GL_ARRAY_BUFFER, vertexBuffer.capacity() * 4, vertexBuffer, GLES30.GL_STATIC_DRAW)
+
+            // NOISE GENERATION: Pre-compute noise to save GPU cycles
+            noiseTexture = generateNoiseTexture()
+
+            // Get variable handles
+            positionHandle = GLES30.glGetAttribLocation(program, "a_Position")
+            timeHandle = GLES30.glGetUniformLocation(program, "u_time")
+            resolutionHandle = GLES30.glGetUniformLocation(program, "u_resolution")
+            audioHandle = GLES30.glGetUniformLocation(program, "u_audioData")
+            bandsLowHandle = GLES30.glGetUniformLocation(program, "u_bandsLow")
+            bandsHighHandle = GLES30.glGetUniformLocation(program, "u_bandsHigh")
+            energyHandle = GLES30.glGetUniformLocation(program, "u_energy")
+            fluxHandle = GLES30.glGetUniformLocation(program, "u_flux")
+            seedHandle = GLES30.glGetUniformLocation(program, "u_seed")
+            noiseHandle = GLES30.glGetUniformLocation(program, "u_noiseTex")
+            complexityHandle = GLES30.glGetUniformLocation(program, "u_reducedComplexity")
+            isGlReady = true
+        } catch (e: RuntimeException) {
+            Log.e("TigerVortexRenderer", "Visualizer initialization failed; falling back safely", e)
+            hasFailed = true
+            isGlReady = false
+            runCatching { release() }
+            onGlFailure?.invoke()
+        }
+    }
+
+    internal fun compileAndLinkProgram(): Int {
         val vertexShader = compileShader(GLES30.GL_VERTEX_SHADER, VortexShaders.VERTEX_SHADER)
         val fragmentShader = try {
             compileShader(GLES30.GL_FRAGMENT_SHADER, VortexShaders.FRAGMENT_SHADER)
@@ -245,31 +322,7 @@ class TigerVortexRenderer : GLSurfaceView.Renderer {
             program = 0
             throw IllegalStateException("Shader program linking failed:\n$infoLog")
         }
-        program = linkedProgram
-
-        // Generate and bind Vertex Buffer Object
-        val vboIds = IntArray(1)
-        GLES30.glGenBuffers(1, vboIds, 0)
-        vbo = vboIds[0]
-
-        GLES30.glBindBuffer(GLES30.GL_ARRAY_BUFFER, vbo)
-        GLES30.glBufferData(GLES30.GL_ARRAY_BUFFER, vertexBuffer.capacity() * 4, vertexBuffer, GLES30.GL_STATIC_DRAW)
-
-        // NOISE GENERATION: Pre-compute noise to save GPU cycles
-        noiseTexture = generateNoiseTexture()
-
-        // Get variable handles
-        positionHandle = GLES30.glGetAttribLocation(program, "a_Position")
-        timeHandle = GLES30.glGetUniformLocation(program, "u_time")
-        resolutionHandle = GLES30.glGetUniformLocation(program, "u_resolution")
-        audioHandle = GLES30.glGetUniformLocation(program, "u_audioData")
-        bandsLowHandle = GLES30.glGetUniformLocation(program, "u_bandsLow")
-        bandsHighHandle = GLES30.glGetUniformLocation(program, "u_bandsHigh")
-        energyHandle = GLES30.glGetUniformLocation(program, "u_energy")
-        fluxHandle = GLES30.glGetUniformLocation(program, "u_flux")
-        seedHandle = GLES30.glGetUniformLocation(program, "u_seed")
-        noiseHandle = GLES30.glGetUniformLocation(program, "u_noiseTex")
-        complexityHandle = GLES30.glGetUniformLocation(program, "u_reducedComplexity")
+        return linkedProgram
     }
 
     override fun onSurfaceChanged(gl: GL10?, w: Int, h: Int) {
@@ -279,6 +332,7 @@ class TigerVortexRenderer : GLSurfaceView.Renderer {
     }
 
     override fun onDrawFrame(gl: GL10?) {
+        if (!isGlReady || hasFailed || program == 0) return
         GLES30.glClear(GLES30.GL_COLOR_BUFFER_BIT)
         GLES30.glUseProgram(program)
 
@@ -420,7 +474,7 @@ object VortexShaders {
         float fbm(vec2 p) {
             float v = 0.0;
             float a = 0.5;
-            mat2 rot = mat2(cos(0.5), sin(0.5), -sin(0.5), cos(0.50));
+            mat2 rot = mat2(0.87758256, 0.47942554, -0.47942554, 0.87758256);
             int octaves = (u_reducedComplexity == 1) ? 2 : 4;
             for (int i = 0; i < octaves; ++i) {
                 v += a * noise(p);
@@ -432,7 +486,7 @@ object VortexShaders {
         
         void main() {
             vec2 p = (v_uv - 0.5) * 2.0;
-            p.x *= u_resolution.x / u_resolution.y;
+            p.x *= u_resolution.x / max(u_resolution.y, 1.0);
 
             float seedA = 0.75 + fract(u_seed * 13.7) * 0.65;
             float seedB = 0.55 + fract(u_seed * 29.3) * 0.70;
