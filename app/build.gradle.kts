@@ -34,7 +34,7 @@ configure<ApplicationExtension> {
         val resolvedVersionName = project.findProperty("VERSION_NAME")?.toString()
             ?: System.getenv("BETA_VERSION_NAME")
             ?: System.getenv("VERSION_NAME")
-            ?: "2.9.2.1"
+            ?: "2.9.3"
 
         // Unified monotonic SemVer versionCode scheme (issue #551):
         // - Historical exceptions preserved:
