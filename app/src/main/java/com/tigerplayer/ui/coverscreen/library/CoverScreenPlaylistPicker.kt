@@ -722,6 +722,10 @@ internal fun SpotifyPlaylistPicker(
     onAlbumSelected: ((com.tigerplayer.data.remote.model.SpotifyAlbum) -> Unit)? = null,
     reauthRequired: Boolean = false,
     isRemoteConnected: Boolean = true,
+    spotifyPlaybackStatus: com.tigerplayer.data.repository.SpotifyPlaybackStatus =
+        com.tigerplayer.data.repository.SpotifyPlaybackStatus.Idle,
+    onRetrySpotifyPlayback: () -> Unit = {},
+    onDismissSpotifyError: () -> Unit = {},
     onReconnectSpotify: (() -> Unit)? = null,
     onOpenYouTube: (() -> Unit)? = null
 ) {
@@ -729,6 +733,19 @@ internal fun SpotifyPlaylistPicker(
         contentPadding = PaddingValues(12.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp)
     ) {
+        if (spotifyPlaybackStatus !is com.tigerplayer.data.repository.SpotifyPlaybackStatus.Idle &&
+            spotifyPlaybackStatus !is com.tigerplayer.data.repository.SpotifyPlaybackStatus.Ready
+        ) {
+            item(key = "spotify_status_banner") {
+                com.tigerplayer.ui.cloud.SpotifyStatusBanner(
+                    status = spotifyPlaybackStatus,
+                    onRetry = onRetrySpotifyPlayback,
+                    onDismiss = onDismissSpotifyError,
+                    onReauthorize = onReconnectSpotify,
+                    compact = true
+                )
+            }
+        }
         if (onOpenYouTube != null) {
             item(key = "youtube_entry") {
                 OutlinedButton(

@@ -1,5 +1,6 @@
 package com.tigerplayer.data.repository
 
+import android.app.Activity
 import android.util.Log
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -15,6 +16,12 @@ class SpotifyAppRemoteClientImpl @Inject constructor() : SpotifyAppRemoteClient 
     private val tag = "SpotifyAppRemote"
 
     override val isSupported: Boolean = false
+
+    override val isConnected: Boolean = false
+
+    override fun registerActivity(activity: Activity?) = Unit
+
+    override fun setCommandErrorListener(listener: ((Throwable) -> Unit)?) = Unit
 
     override fun connect(
         clientId: String,
@@ -42,4 +49,3 @@ class SpotifyAppRemoteClientImpl @Inject constructor() : SpotifyAppRemoteClient 
     override fun toggleShuffle() = Unit
     override fun toggleRepeat() = Unit
 }
-

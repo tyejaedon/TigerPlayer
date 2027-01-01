@@ -4,6 +4,7 @@ import android.util.Log
 import com.tigerplayer.data.model.AudioTrack
 import com.tigerplayer.data.remote.model.SpotifyTrack
 import com.tigerplayer.data.repository.SpotifyPlaybackState
+import com.tigerplayer.data.repository.SpotifyPlaybackStatus
 import com.tigerplayer.data.repository.SpotifyRepository
 import com.tigerplayer.service.MediaControllerManager
 import kotlinx.coroutines.flow.*
@@ -36,6 +37,8 @@ class PlaybackEngine @Inject constructor(
     val spotifyPlaybackState: Flow<SpotifyPlaybackState?> = spotifyRepository.spotifyPlaybackState
     /** State flow indicating whether Spotify re-authentication is required. */
     val spotifyReauthRequired: StateFlow<Boolean> = spotifyRepository.reauthRequired
+    /** Structured progress/error status flow for Spotify App Remote playback attempts. */
+    val spotifyPlaybackStatus: StateFlow<SpotifyPlaybackStatus> = spotifyRepository.playbackStatus
 
     init {
         mediaControllerManager.onSleepTimerExpired = { pauseActiveTransport() }
@@ -123,6 +126,12 @@ class PlaybackEngine @Inject constructor(
         mediaControllerManager.pause()
         spotifyRepository.playCollection(uri, displayName)
     }
+
+    /** Retries the most recent Spotify playback request (or reconnects). */
+    fun retrySpotifyPlayback() = spotifyRepository.retryLastPlayback()
+
+    /** Dismisses the visible Spotify playback error banner. */
+    fun dismissSpotifyError() = spotifyRepository.dismissPlaybackError()
 
     /** Toggles play/pause state for the active transport. */
     fun togglePlayPause(currentTrack: AudioTrack?, isCurrentlyPlaying: Boolean) {

@@ -185,6 +185,7 @@ fun CoverScreenLibraryMenu(
     val spotifyAuthenticated by cloudViewModel.isSpotifyAuthenticated.collectAsStateWithLifecycle()
     val spotifyRemoteConnected by cloudViewModel.isSpotifyRemoteConnected.collectAsStateWithLifecycle()
     val spotifyReauthRequired by cloudViewModel.reauthRequired.collectAsStateWithLifecycle()
+    val spotifyPlaybackStatus by cloudViewModel.spotifyPlaybackStatus.collectAsStateWithLifecycle()
     val selectedTab by libraryViewModel.selectedTab.collectAsStateWithLifecycle()
     val artistGridState = androidx.compose.foundation.lazy.grid.rememberLazyGridState()
     val albumGridState = androidx.compose.foundation.lazy.grid.rememberLazyGridState()
@@ -992,6 +993,9 @@ fun CoverScreenLibraryMenu(
                                 },
                                 reauthRequired = spotifyReauthRequired,
                                 isRemoteConnected = spotifyRemoteConnected,
+                                spotifyPlaybackStatus = spotifyPlaybackStatus,
+                                onRetrySpotifyPlayback = cloudViewModel::retrySpotifyPlayback,
+                                onDismissSpotifyError = cloudViewModel::dismissSpotifyError,
                                 onReconnectSpotify = { settingsViewModel.loginSpotify(context) },
                                 onOpenYouTube = { showYouTubeSearch = true }
                             )

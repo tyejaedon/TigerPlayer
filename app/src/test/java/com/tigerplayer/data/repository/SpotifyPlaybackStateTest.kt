@@ -46,14 +46,23 @@ class SpotifyPlaybackStateTest {
     /** Records interactions and lets a test drive the App Remote callbacks by hand. */
     private class FakeAppRemoteClient(override val isSupported: Boolean = true) : SpotifyAppRemoteClient {
         var connectCalls = 0
+        var connected = false
         val playedUris = mutableListOf<String>()
+
+        override val isConnected: Boolean
+            get() = connected
 
         private var onConnectionChanged: ((Boolean) -> Unit)? = null
         private var onPlayerStateChanged: ((SpotifyRemotePlayerState?) -> Unit)? = null
         private var onConnectionFailed: ((Throwable) -> Unit)? = null
+        private var commandErrorListener: ((Throwable) -> Unit)? = null
 
         /** When set, [connect] immediately reports failure, as a missing Spotify app would. */
         var failOnConnect: Throwable? = null
+
+        override fun setCommandErrorListener(listener: ((Throwable) -> Unit)?) {
+            commandErrorListener = listener
+        }
 
         override fun connect(
             clientId: String,
@@ -67,15 +76,30 @@ class SpotifyPlaybackStateTest {
             this.onPlayerStateChanged = onPlayerStateChanged
             this.onConnectionFailed = onConnectionFailed
             failOnConnect?.let {
+                connected = false
                 onConnectionChanged(false)
                 onConnectionFailed(it)
             }
         }
 
-        fun completeConnection() = onConnectionChanged?.invoke(true)
+        fun completeConnection() {
+            connected = true
+            onConnectionChanged?.invoke(true)
+        }
+
+        fun simulateUnexpectedDisconnect() {
+            connected = false
+        }
+
+        fun emitCommandError(throwable: Throwable) {
+            commandErrorListener?.invoke(throwable)
+        }
+
         fun emitPlayerState(state: SpotifyRemotePlayerState?) = onPlayerStateChanged?.invoke(state)
 
-        override fun disconnect() = Unit
+        override fun disconnect() {
+            connected = false
+        }
         override fun play(uri: String) { playedUris += uri }
         override fun pause() = Unit
         override fun resume() = Unit
@@ -429,5 +453,130 @@ class SpotifyPlaybackStateTest {
         assertFalse("reauthRequired must be false for non-reauth errors", repo.reauthRequired.value)
         assertNotNull(repo.connectionError.value)
         assertFalse(repo.connectionError.value?.contains("reauthorization", ignoreCase = true) ?: true)
+    }
+
+    // --- issue #605: structured progress, command error callbacks, classification & retry ---
+
+    private class CouldNotFindSpotifyApp : Exception("Spotify app missing")
+    private class NotLoggedInException : Exception("Not logged in")
+    private class OfflineModeException : Exception("Offline mode enabled")
+    private class UnsupportedFeatureVersionException : Exception("App version too old")
+    private class SpotifyDisconnectedException : Exception("IPC disconnected")
+
+    @Test
+    fun `playbackStatus transitions Connecting to StartingPlayback to Ready`() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        val client = FakeAppRemoteClient()
+        val repo = repository(client, dispatcher)
+
+        assertEquals(SpotifyPlaybackStatus.Idle, repo.playbackStatus.value)
+
+        repo.playTrack(spotifyTrack())
+        assertEquals(
+            SpotifyPlaybackStatus.Connecting("Bohemian Rhapsody"),
+            repo.playbackStatus.value
+        )
+
+        client.completeConnection()
+        assertEquals(
+            SpotifyPlaybackStatus.StartingPlayback("Bohemian Rhapsody"),
+            repo.playbackStatus.value
+        )
+
+        client.emitPlayerState(remoteState())
+        assertEquals(SpotifyPlaybackStatus.Ready, repo.playbackStatus.value)
+    }
+
+    @Test
+    fun `command error callback clears optimistic state and surfaces structured Error`() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        val client = FakeAppRemoteClient()
+        val repo = repository(client, dispatcher)
+
+        repo.playTrack(spotifyTrack())
+        client.completeConnection()
+        client.emitCommandError(IllegalStateException("Spotify Premium required for playback"))
+
+        assertNull(repo.spotifyPlaybackState.value)
+        val status = repo.playbackStatus.value as SpotifyPlaybackStatus.Error
+        assertEquals(SpotifyErrorCode.PREMIUM_REQUIRED, status.code)
+        assertFalse(status.canRetry)
+    }
+
+    @Test
+    fun `classifies distinct Spotify App Remote exception types`() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        val cases = listOf(
+            CouldNotFindSpotifyApp() to SpotifyErrorCode.APP_NOT_INSTALLED,
+            NotLoggedInException() to SpotifyErrorCode.NOT_LOGGED_IN,
+            OfflineModeException() to SpotifyErrorCode.OFFLINE_MODE,
+            UnsupportedFeatureVersionException() to SpotifyErrorCode.UNSUPPORTED_VERSION,
+            SpotifyDisconnectedException() to SpotifyErrorCode.DISCONNECTED
+        )
+
+        for ((error, expectedCode) in cases) {
+            val client = FakeAppRemoteClient().apply { failOnConnect = error }
+            val repo = repository(client, dispatcher)
+            repo.playTrack(spotifyTrack())
+            val status = repo.playbackStatus.value as SpotifyPlaybackStatus.Error
+            assertEquals("Expected $expectedCode for ${error.javaClass.simpleName}", expectedCode, status.code)
+        }
+    }
+
+    @Test
+    fun `stale disconnected remote reconnects before issuing play`() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        val client = FakeAppRemoteClient()
+        val repo = repository(client, dispatcher)
+
+        repo.playTrack(spotifyTrack())
+        client.completeConnection()
+        assertEquals(1, client.connectCalls)
+        assertEquals(1, client.playedUris.size)
+
+        // Simulate Spotify process death without an explicit disconnect() callback
+        client.simulateUnexpectedDisconnect()
+        repo.playTrack(spotifyTrack(id = "secondTrack", name = "Second"))
+
+        assertEquals("must reconnect when underlying remote reports disconnected", 2, client.connectCalls)
+        client.completeConnection()
+        assertEquals(listOf("spotify:track:6habFhsOp2NvshLv26DqMb", "spotify:track:secondTrack"), client.playedUris)
+    }
+
+    @Test
+    fun `retryLastPlayback replays last track and dismissPlaybackError resets Error to Idle`() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        val client = FakeAppRemoteClient().apply { failOnConnect = OfflineModeException() }
+        val repo = repository(client, dispatcher)
+
+        repo.playTrack(spotifyTrack())
+        assertEquals(SpotifyErrorCode.OFFLINE_MODE, (repo.playbackStatus.value as SpotifyPlaybackStatus.Error).code)
+
+        repo.dismissPlaybackError()
+        assertEquals(SpotifyPlaybackStatus.Idle, repo.playbackStatus.value)
+        assertNull(repo.connectionError.value)
+
+        // Clear fault and retry
+        client.failOnConnect = null
+        repo.retryLastPlayback()
+        assertEquals(SpotifyPlaybackStatus.Connecting("Bohemian Rhapsody"), repo.playbackStatus.value)
+        client.completeConnection()
+        assertEquals(listOf("spotify:track:6habFhsOp2NvshLv26DqMb"), client.playedUris)
+    }
+
+    @Test
+    fun `consumeConnectionErrorMessage clears toast text without dismissing status banner`() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        val client = FakeAppRemoteClient().apply { failOnConnect = NotLoggedInException() }
+        val repo = repository(client, dispatcher)
+
+        repo.playTrack(spotifyTrack())
+        assertNotNull(repo.connectionError.value)
+        assertEquals(SpotifyErrorCode.NOT_LOGGED_IN, (repo.playbackStatus.value as SpotifyPlaybackStatus.Error).code)
+
+        repo.consumeConnectionErrorMessage()
+
+        assertNull(repo.connectionError.value)
+        assertEquals(SpotifyErrorCode.NOT_LOGGED_IN, (repo.playbackStatus.value as SpotifyPlaybackStatus.Error).code)
     }
 }

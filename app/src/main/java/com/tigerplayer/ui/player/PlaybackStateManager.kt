@@ -15,6 +15,7 @@ import com.tigerplayer.data.local.SettingsDataStore
 import com.tigerplayer.data.model.AudioTrack
 import com.tigerplayer.data.model.Lyrics
 import com.tigerplayer.data.repository.AudioRepository
+import com.tigerplayer.data.repository.SpotifyPlaybackStatus
 import com.tigerplayer.engine.AdaptiveDspEngine
 import com.tigerplayer.engine.AudioReactiveFrame
 import com.tigerplayer.engine.MetadataEngine
@@ -59,7 +60,8 @@ data class PlaybackState(
     val visualMode: PlayerVisualMode = PlayerVisualMode.ARTWORK,
     val mainViewState: MainViewState = MainViewState.ARTWORK,
     val connectedBluetoothDevice: BluetoothDeviceInfo = BluetoothDeviceInfo(),
-    val spotifyReauthRequired: Boolean = false
+    val spotifyReauthRequired: Boolean = false,
+    val spotifyPlaybackStatus: SpotifyPlaybackStatus = SpotifyPlaybackStatus.Idle
 )
 
 @androidx.annotation.OptIn(UnstableApi::class)
@@ -249,10 +251,15 @@ class PlaybackStateManager(
             }
         }
 
-        // 4. Spotify reauth required
+        // 4. Spotify reauth required & playback status
         scope.launch {
             playbackEngine.spotifyReauthRequired.collect { reauthRequired ->
                 _playbackState.update { it.copy(spotifyReauthRequired = reauthRequired) }
+            }
+        }
+        scope.launch {
+            playbackEngine.spotifyPlaybackStatus.collect { status ->
+                _playbackState.update { it.copy(spotifyPlaybackStatus = status) }
             }
         }
 
@@ -664,6 +671,8 @@ class PlaybackStateManager(
     fun setSleepTimerEndOfTrack() = playbackEngine.setSleepTimerEndOfTrack()
     fun setSleepTimerEndOfQueue() = playbackEngine.setSleepTimerEndOfQueue()
     fun cancelSleepTimer() = playbackEngine.cancelSleepTimer()
+    fun retrySpotifyPlayback() = playbackEngine.retrySpotifyPlayback()
+    fun dismissSpotifyError() = playbackEngine.dismissSpotifyError()
 
     fun updateCurrentTrack(track: AudioTrack) {
         if (_playbackState.value.currentTrack?.id == track.id) {

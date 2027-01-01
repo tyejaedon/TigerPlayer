@@ -431,7 +431,16 @@ fun FullPlayerScreen(
                 }
             )
 
-            if (uiState.spotifyReauthRequired) {
+            if (uiState.spotifyPlaybackStatus !is com.tigerplayer.data.repository.SpotifyPlaybackStatus.Idle &&
+                uiState.spotifyPlaybackStatus !is com.tigerplayer.data.repository.SpotifyPlaybackStatus.Ready
+            ) {
+                com.tigerplayer.ui.cloud.SpotifyStatusBanner(
+                    status = uiState.spotifyPlaybackStatus,
+                    onRetry = viewModel::retrySpotifyPlayback,
+                    onDismiss = viewModel::dismissSpotifyError,
+                    onReauthorize = { (context as? com.tigerplayer.MainActivity)?.authenticateSpotify() }
+                )
+            } else if (uiState.spotifyReauthRequired) {
                 SpotifyReauthBannerPlayer(
                     onReauthorize = { (context as? com.tigerplayer.MainActivity)?.authenticateSpotify() }
                 )

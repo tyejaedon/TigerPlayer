@@ -8,6 +8,7 @@ import com.tigerplayer.data.local.TigerSettingsState
 import com.tigerplayer.data.model.AudioTrack
 import com.tigerplayer.data.model.Lyrics
 import com.tigerplayer.data.repository.AudioRepository
+import com.tigerplayer.data.repository.SpotifyPlaybackStatus
 import com.tigerplayer.engine.AdaptiveDspEngine
 import com.tigerplayer.engine.AudioReactiveFrame
 import com.tigerplayer.engine.MetadataEngine
@@ -61,6 +62,7 @@ class PlaybackStateManagerTest {
 
         every { playbackEngine.spotifyPlaybackState } returns MutableStateFlow(null)
         every { playbackEngine.spotifyReauthRequired } returns MutableStateFlow(false)
+        every { playbackEngine.spotifyPlaybackStatus } returns MutableStateFlow(SpotifyPlaybackStatus.Idle)
         every { playbackEngine.getQueueSnapshotFlow() } returns flowOf(MediaControllerManager.QueueSnapshot())
 
         every { mediaControllerManager.isPlaying } returns MutableStateFlow(false)

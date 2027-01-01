@@ -59,6 +59,8 @@ class SpotifyRepository @Inject constructor(
     private val redirectUri = "tigerplayer://callback"
     private var pendingUriToPlay: String? = null
     private var pendingKnownTrack: AudioTrack? = null
+    private var lastRequestedUri: String? = null
+    private var lastRequestedTrack: AudioTrack? = null
     private var playbackConfirmationJob: Job? = null
     private val repositoryScope = CoroutineScope(SupervisorJob() + ioDispatcher)
 
@@ -86,6 +88,10 @@ class SpotifyRepository @Inject constructor(
     private val _reauthRequired = MutableStateFlow(false)
     val reauthRequired: StateFlow<Boolean> = _reauthRequired.asStateFlow()
 
+    /** Structured progress/error lifecycle for Spotify App Remote playback attempts (issue #605). */
+    private val _playbackStatus = MutableStateFlow<SpotifyPlaybackStatus>(SpotifyPlaybackStatus.Idle)
+    val playbackStatus: StateFlow<SpotifyPlaybackStatus> = _playbackStatus.asStateFlow()
+
     val isAuthenticated: StateFlow<Boolean> = authManager.token
         .map { it.isNotEmpty() }
         .stateIn(repositoryScope, SharingStarted.Eagerly, false)
@@ -107,6 +113,9 @@ class SpotifyRepository @Inject constructor(
     var userPlaylistsLastFetchedMs: Long = 0L
 
     init {
+        appRemoteClient.setCommandErrorListener { throwable ->
+            handleRemoteCommandFailure(throwable)
+        }
         repositoryScope.launch {
             authManager.token.collect { token ->
                 if (token.isEmpty()) {
@@ -315,11 +324,22 @@ class SpotifyRepository @Inject constructor(
 
     // --- 5. APP REMOTE (IPC PLAYBACK) ---
 
+    private fun isEffectivelyConnected(): Boolean =
+        _isRemoteConnected.value && appRemoteClient.isConnected
+
     fun connect() {
-        if (!appRemoteClient.isSupported || _isRemoteConnected.value) return
+        if (!appRemoteClient.isSupported) {
+            _playbackStatus.value = unsupportedBuildError()
+            _connectionError.value = ERROR_APP_REMOTE_UNSUPPORTED
+            return
+        }
+        if (isEffectivelyConnected()) return
+        if (_isRemoteConnected.value && !appRemoteClient.isConnected) {
+            _isRemoteConnected.value = false
+        }
         if (authManager.requiresAppRemoteReauth()) {
             _isRemoteConnected.value = false
-            failPendingPlayback(ERROR_REMOTE_REAUTH_REQUIRED)
+            failPendingPlayback(webReauthRequiredError())
             return
         }
 
@@ -332,11 +352,16 @@ class SpotifyRepository @Inject constructor(
                     _connectionError.value = null
                     _reauthRequired.value = false
                     pendingUriToPlay?.let { uri ->
-                        appRemoteClient.play(uri)
+                        val title = pendingKnownTrack?.title?.takeIf { it.isNotBlank() }
+                            ?: audioTrackFromUri(uri).title
+                        _playbackStatus.value = SpotifyPlaybackStatus.StartingPlayback(title)
                         publishOptimisticPlayback(uri, pendingKnownTrack)
+                        appRemoteClient.play(uri)
                         pendingUriToPlay = null
                         pendingKnownTrack = null
                     }
+                } else if (_playbackStatus.value is SpotifyPlaybackStatus.Ready) {
+                    _playbackStatus.value = SpotifyPlaybackStatus.Idle
                 }
             },
             onPlayerStateChanged = { remoteState ->
@@ -345,6 +370,11 @@ class SpotifyRepository @Inject constructor(
                 playbackConfirmationJob?.cancel()
                 _connectionError.value = null
                 _reauthRequired.value = false
+                _playbackStatus.value = if (remoteState != null) {
+                    SpotifyPlaybackStatus.Ready
+                } else {
+                    SpotifyPlaybackStatus.Idle
+                }
                 _spotifyPlaybackState.value = remoteState?.let {
                     SpotifyPlaybackState(
                         track = AudioTrack(
@@ -369,7 +399,9 @@ class SpotifyRepository @Inject constructor(
                 }
             },
             onConnectionFailed = { throwable ->
-                Log.e(TAG, "App Remote connection failed", throwable)
+                if (BuildConfig.DEBUG) {
+                    Log.e(TAG, "App Remote connection failed: ${throwable.javaClass.simpleName}", throwable)
+                }
                 _isRemoteConnected.value = false
                 failPendingPlayback(classifyConnectionFailure(throwable))
             }
@@ -382,24 +414,54 @@ class SpotifyRepository @Inject constructor(
      */
     fun playUri(uri: String, knownTrack: AudioTrack? = null) {
         if (!appRemoteClient.isSupported) {
-            _connectionError.value = ERROR_APP_REMOTE_UNSUPPORTED
+            val error = unsupportedBuildError()
+            _connectionError.value = error.message
+            _playbackStatus.value = error
             return
         }
 
+        lastRequestedUri = uri
+        lastRequestedTrack = knownTrack
         _connectionError.value = null
+        _reauthRequired.value = false
         pendingUriToPlay = uri
         pendingKnownTrack = knownTrack
+        val displayTitle = knownTrack?.title?.takeIf { it.isNotBlank() }
+            ?: audioTrackFromUri(uri).title
         publishOptimisticPlayback(uri, knownTrack)
 
-        if (_isRemoteConnected.value) {
+        if (isEffectivelyConnected()) {
+            _playbackStatus.value = SpotifyPlaybackStatus.StartingPlayback(displayTitle)
             appRemoteClient.play(uri)
             pendingUriToPlay = null
             pendingKnownTrack = null
         } else {
+            _isRemoteConnected.value = false
+            _playbackStatus.value = SpotifyPlaybackStatus.Connecting(displayTitle)
             connect()
         }
 
         startPlaybackConfirmationWatchdog()
+    }
+
+    /** Retries the most recent Spotify playback request (or reconnects if none was recorded). */
+    fun retryLastPlayback() {
+        val uri = lastRequestedUri
+        if (uri != null) {
+            playUri(uri, lastRequestedTrack)
+        } else {
+            dismissPlaybackError()
+            connect()
+        }
+    }
+
+    /** Clears the visible Spotify playback error without disconnecting. */
+    fun dismissPlaybackError() {
+        _connectionError.value = null
+        _reauthRequired.value = false
+        if (_playbackStatus.value is SpotifyPlaybackStatus.Error) {
+            _playbackStatus.value = SpotifyPlaybackStatus.Idle
+        }
     }
 
     /** Plays a single track whose full metadata is already known, e.g. from a playlist listing. */
@@ -442,9 +504,17 @@ class SpotifyRepository @Inject constructor(
     }
     fun toggleRepeat() = appRemoteClient.toggleRepeat()
 
+    /** Clears only the one-shot toast message without dismissing the persistent playback banner. */
+    fun consumeConnectionErrorMessage() {
+        _connectionError.value = null
+    }
+
     fun clearConnectionError() {
         _connectionError.value = null
         _reauthRequired.value = false
+        if (_playbackStatus.value is SpotifyPlaybackStatus.Error) {
+            _playbackStatus.value = SpotifyPlaybackStatus.Idle
+        }
     }
 
     fun disconnect() {
@@ -454,6 +524,15 @@ class SpotifyRepository @Inject constructor(
         pendingUriToPlay = null
         pendingKnownTrack = null
         _spotifyPlaybackState.value = null
+        _playbackStatus.value = SpotifyPlaybackStatus.Idle
+    }
+
+    private fun handleRemoteCommandFailure(throwable: Throwable) {
+        val error = classifyConnectionFailure(throwable)
+        if (error.code == SpotifyErrorCode.DISCONNECTED) {
+            _isRemoteConnected.value = false
+        }
+        failPendingPlayback(error)
     }
 
     /**
@@ -466,18 +545,28 @@ class SpotifyRepository @Inject constructor(
         playbackConfirmationJob = repositoryScope.launch {
             delay(PLAYBACK_CONFIRMATION_TIMEOUT_MS)
             if (_spotifyPlaybackState.value?.isOptimistic == true) {
-                Log.w(TAG, "App Remote never confirmed playback; clearing optimistic state.")
-                failPendingPlayback(ERROR_PLAYBACK_UNCONFIRMED)
+                if (BuildConfig.DEBUG) {
+                    Log.w(TAG, "App Remote never confirmed playback; clearing optimistic state.")
+                }
+                failPendingPlayback(
+                    SpotifyPlaybackStatus.Error(
+                        code = SpotifyErrorCode.TIMEOUT,
+                        message = ERROR_PLAYBACK_UNCONFIRMED,
+                        actionHint = "Ensure Spotify is open and active, then retry.",
+                        canRetry = true
+                    )
+                )
             }
         }
     }
 
-    private fun failPendingPlayback(message: String) {
+    private fun failPendingPlayback(error: SpotifyPlaybackStatus.Error) {
         playbackConfirmationJob?.cancel()
         pendingUriToPlay = null
         pendingKnownTrack = null
-        _connectionError.value = message
-        _reauthRequired.value = (message == ERROR_REMOTE_REAUTH_REQUIRED)
+        _connectionError.value = error.message
+        _reauthRequired.value = (error.code == SpotifyErrorCode.WEB_REAUTH_REQUIRED)
+        _playbackStatus.value = error
         if (_spotifyPlaybackState.value?.isOptimistic == true) {
             _spotifyPlaybackState.value = null
         }
@@ -555,21 +644,99 @@ class SpotifyRepository @Inject constructor(
             ?.url
     }
 
-    private fun classifyConnectionFailure(throwable: Throwable): String {
+    private fun unsupportedBuildError() = SpotifyPlaybackStatus.Error(
+        code = SpotifyErrorCode.UNSUPPORTED_BUILD,
+        message = ERROR_APP_REMOTE_UNSUPPORTED,
+        actionHint = "Install the full build to enable Spotify App Remote playback.",
+        canRetry = false
+    )
+
+    private fun webReauthRequiredError() = SpotifyPlaybackStatus.Error(
+        code = SpotifyErrorCode.WEB_REAUTH_REQUIRED,
+        message = ERROR_REMOTE_REAUTH_REQUIRED,
+        actionHint = "Re-authorize Spotify with playback permissions.",
+        canRetry = false
+    )
+
+    private fun classifyConnectionFailure(throwable: Throwable): SpotifyPlaybackStatus.Error {
         var current: Throwable? = throwable
         while (current != null) {
             val message = current.message.orEmpty()
-            val className = current.javaClass.name
-            if (
-                className.endsWith("UserNotAuthorizedException") ||
-                message.contains("Explicit user authorization is required", ignoreCase = true)
-            ) {
-                return ERROR_APP_REMOTE_AUTH_REQUIRED
+            val className = current.javaClass.simpleName
+            when {
+                className == "CouldNotFindSpotifyApp" -> {
+                    return SpotifyPlaybackStatus.Error(
+                        code = SpotifyErrorCode.APP_NOT_INSTALLED,
+                        message = ERROR_SPOTIFY_NOT_INSTALLED,
+                        actionHint = "Install the Spotify app from the Play Store.",
+                        canRetry = false
+                    )
+                }
+                className == "NotLoggedInException" || className == "AppNotLoggedInException" -> {
+                    return SpotifyPlaybackStatus.Error(
+                        code = SpotifyErrorCode.NOT_LOGGED_IN,
+                        message = ERROR_SPOTIFY_NOT_LOGGED_IN,
+                        actionHint = "Open Spotify and sign in, then retry.",
+                        canRetry = true
+                    )
+                }
+                className == "OfflineModeException" -> {
+                    return SpotifyPlaybackStatus.Error(
+                        code = SpotifyErrorCode.OFFLINE_MODE,
+                        message = ERROR_SPOTIFY_OFFLINE_MODE,
+                        actionHint = "Disable Offline Mode in the Spotify app, then retry.",
+                        canRetry = true
+                    )
+                }
+                className == "UnsupportedFeatureVersionException" -> {
+                    return SpotifyPlaybackStatus.Error(
+                        code = SpotifyErrorCode.UNSUPPORTED_VERSION,
+                        message = ERROR_SPOTIFY_UNSUPPORTED_VERSION,
+                        actionHint = "Update the Spotify app to the latest version.",
+                        canRetry = false
+                    )
+                }
+                className == "UserNotAuthorizedException" ||
+                    message.contains("Explicit user authorization is required", ignoreCase = true) -> {
+                    return SpotifyPlaybackStatus.Error(
+                        code = SpotifyErrorCode.APP_REMOTE_AUTH_REQUIRED,
+                        message = ERROR_APP_REMOTE_AUTH_REQUIRED,
+                        actionHint = "Open Spotify to approve playback access.",
+                        canRetry = true
+                    )
+                }
+                className == "UnsupportedOperationException" &&
+                    message.contains("foss", ignoreCase = true) -> {
+                    return unsupportedBuildError()
+                }
+                message.contains("premium", ignoreCase = true) ||
+                    message.contains("restricted", ignoreCase = true) -> {
+                    return SpotifyPlaybackStatus.Error(
+                        code = SpotifyErrorCode.PREMIUM_REQUIRED,
+                        message = ERROR_SPOTIFY_PREMIUM_REQUIRED,
+                        actionHint = "Spotify App Remote playback requires a Spotify Premium account.",
+                        canRetry = false
+                    )
+                }
+                className == "SpotifyDisconnectedException" ||
+                    className == "SpotifyConnectionTerminatedException" -> {
+                    return SpotifyPlaybackStatus.Error(
+                        code = SpotifyErrorCode.DISCONNECTED,
+                        message = ERROR_SPOTIFY_DISCONNECTED,
+                        actionHint = "Tap Retry to reconnect to the Spotify app.",
+                        canRetry = true
+                    )
+                }
             }
             current = current.cause
         }
 
-        return ERROR_CONNECTION_FAILED
+        return SpotifyPlaybackStatus.Error(
+            code = SpotifyErrorCode.CONNECTION_FAILED,
+            message = ERROR_CONNECTION_FAILED,
+            actionHint = "Open Spotify and confirm you're signed in, then retry.",
+            canRetry = true
+        )
     }
 
     companion object {
@@ -592,5 +759,17 @@ class SpotifyRepository @Inject constructor(
             "Spotify didn't start playback. Open the Spotify app, then try again."
         const val ERROR_APP_REMOTE_UNSUPPORTED =
             "Spotify playback isn't available in this build. Browsing still works."
+        const val ERROR_SPOTIFY_NOT_INSTALLED =
+            "The Spotify app isn't installed on this device."
+        const val ERROR_SPOTIFY_NOT_LOGGED_IN =
+            "You're not signed in to the Spotify app on this device."
+        const val ERROR_SPOTIFY_OFFLINE_MODE =
+            "Spotify is in Offline Mode. Go online in Spotify to start playback."
+        const val ERROR_SPOTIFY_UNSUPPORTED_VERSION =
+            "Your installed Spotify app version is too old for remote playback."
+        const val ERROR_SPOTIFY_PREMIUM_REQUIRED =
+            "Spotify denied playback. On-demand remote playback requires Spotify Premium."
+        const val ERROR_SPOTIFY_DISCONNECTED =
+            "Lost connection to the Spotify app."
     }
 }

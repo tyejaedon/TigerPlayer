@@ -83,6 +83,7 @@ fun CoverScreenMiniHub(
     playerViewModel: PlayerViewModel,
     dashboardViewModel: DashboardViewModel = hiltViewModel(),
     prismViewModel: PrismViewModel = hiltViewModel(),
+    settingsViewModel: com.tigerplayer.ui.settings.SettingsViewModel = hiltViewModel(),
     windowState: CoverScreenWindowState = rememberCoverScreenWindowState(),
     forcePreview: Boolean = false,
     modifier: Modifier = Modifier
@@ -661,6 +662,27 @@ fun CoverScreenMiniHub(
                     letterSpacing = 0.5.sp
                 )
             }
+        }
+
+        // COMPACT SPOTIFY STATUS BANNER (progress / actionable error on cover screen)
+        val showSpotifyStatusBanner =
+            uiState.spotifyPlaybackStatus !is com.tigerplayer.data.repository.SpotifyPlaybackStatus.Idle &&
+                uiState.spotifyPlaybackStatus !is com.tigerplayer.data.repository.SpotifyPlaybackStatus.Ready
+        AnimatedVisibility(
+            visible = showSpotifyStatusBanner,
+            enter = fadeIn(),
+            exit = fadeOut(),
+            modifier = Modifier
+                .align(Alignment.TopCenter)
+                .padding(top = 6.dp)
+        ) {
+            com.tigerplayer.ui.cloud.SpotifyStatusBanner(
+                status = uiState.spotifyPlaybackStatus,
+                onRetry = playerViewModel::retrySpotifyPlayback,
+                onDismiss = playerViewModel::dismissSpotifyError,
+                onReauthorize = { settingsViewModel.loginSpotify(coverContext) },
+                compact = true
+            )
         }
 
         // MODAL OVERLAYS

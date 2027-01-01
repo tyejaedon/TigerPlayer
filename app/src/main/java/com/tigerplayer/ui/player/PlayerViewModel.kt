@@ -102,6 +102,8 @@ data class PlayerUiState(
     val mainViewState: MainViewState = MainViewState.ARTWORK,
     val connectedBluetoothDevice: BluetoothDeviceInfo = BluetoothDeviceInfo(),
     val spotifyReauthRequired: Boolean = false,
+    val spotifyPlaybackStatus: com.tigerplayer.data.repository.SpotifyPlaybackStatus =
+        com.tigerplayer.data.repository.SpotifyPlaybackStatus.Idle,
     val queueAlbumFromSelectedTrack: Boolean = true,
     val coverScreenAlbumCarousel: Boolean = true
 )
@@ -225,7 +227,8 @@ class PlayerViewModel @Inject constructor(
                         visualMode = pb.visualMode,
                         mainViewState = pb.mainViewState,
                         connectedBluetoothDevice = pb.connectedBluetoothDevice,
-                        spotifyReauthRequired = pb.spotifyReauthRequired
+                        spotifyReauthRequired = pb.spotifyReauthRequired,
+                        spotifyPlaybackStatus = pb.spotifyPlaybackStatus
                     )
                 }
             }
@@ -746,6 +749,14 @@ class PlayerViewModel @Inject constructor(
 
     fun refreshBluetoothRouteState() {
         playbackStateManager.refreshBluetoothRouteState()
+    }
+
+    fun retrySpotifyPlayback() {
+        playbackStateManager.retrySpotifyPlayback()
+    }
+
+    fun dismissSpotifyError() {
+        playbackStateManager.dismissSpotifyError()
     }
 
     suspend fun connectToNavidrome(
