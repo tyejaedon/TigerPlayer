@@ -145,6 +145,7 @@ class PlayerViewModel @Inject constructor(
     val currentPosition: StateFlow<Long> = playbackStateManager.currentPosition
     val currentWaveform: StateFlow<List<Float>> = playbackStateManager.currentWaveform
     val audioReactiveFrame: StateFlow<AudioReactiveFrame> = playbackStateManager.audioReactiveFrame
+    val signalPathState: StateFlow<com.tigerplayer.engine.SignalPathState> = playbackStateManager.signalPathState
 
     private val _rawSearchQuery = MutableStateFlow("")
     val rawSearchQuery: StateFlow<String> = _rawSearchQuery.asStateFlow()

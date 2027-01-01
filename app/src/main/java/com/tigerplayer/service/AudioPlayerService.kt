@@ -1316,7 +1316,8 @@ class AudioPlayerService : MediaLibraryService() {
         adaptiveDspEngine.updateOutputRouteState(
             routeLabel = resolvedLabel,
             isDirectOutput = isDirect,
-            isOffloadActive = isOffload
+            isOffloadActive = isOffload,
+            isFloatOutputDisabledForHal = isSamsungDevice
         )
     }
 
@@ -1413,7 +1414,12 @@ class AudioPlayerService : MediaLibraryService() {
             ?: player.audioFormat?.sampleMimeType
             ?: ""
         val isLossless = isLosslessMimeType(mimeType)
-        adaptiveDspEngine.setInputStreamInfo(codec = codecLabelFor(mimeType), isLossless = isLossless)
+        val bitrateKbps = player.audioFormat?.bitrate?.takeIf { it > 0 }?.div(1000) ?: 0
+        adaptiveDspEngine.setInputStreamInfo(
+            codec = codecLabelFor(mimeType),
+            isLossless = isLossless,
+            bitrateKbps = bitrateKbps
+        )
 
         val trackDb = if (extras?.containsKey(MediaControllerManager.META_REPLAYGAIN_TRACK_DB) == true) {
             extras.getDouble(MediaControllerManager.META_REPLAYGAIN_TRACK_DB)

@@ -445,6 +445,8 @@ internal fun CoverScreenTrackDashboard(
     manualOffsetMs: Long = 0L,
     onOffsetAdjust: ((Long) -> Unit)? = null,
     onOffsetReset: (() -> Unit)? = null,
+    signalPathState: com.tigerplayer.engine.SignalPathState = com.tigerplayer.engine.SignalPathState(),
+    bluetoothDevice: com.tigerplayer.utils.BluetoothDeviceInfo = com.tigerplayer.utils.BluetoothDeviceInfo(),
     screenHeightDp: Dp = LocalConfiguration.current.screenHeightDp.dp
 ) {
     val context = LocalContext.current
@@ -478,6 +480,22 @@ internal fun CoverScreenTrackDashboard(
     var showPlaylistSelector by remember { mutableStateOf(false) }
     var showTagEditor by remember { mutableStateOf(false) }
     var showTechSpecsDialog by remember { mutableStateOf(false) }
+    var showSignalPathSheet by remember { mutableStateOf(false) }
+    val signalPathSummary = remember(signalPathState, track, bluetoothDevice) {
+        com.tigerplayer.ui.player.SignalPathFormatter.format(
+            state = signalPathState,
+            track = track,
+            bluetoothDevice = bluetoothDevice
+        )
+    }
+
+    if (showSignalPathSheet) {
+        com.tigerplayer.ui.player.SignalPathDetailSheet(
+            summary = signalPathSummary,
+            onDismiss = { showSignalPathSheet = false },
+            compact = true
+        )
+    }
 
     val effectiveToggleLike: () -> Unit = onToggleLike ?: onDoubleTapAlbumArt
 
@@ -625,6 +643,14 @@ internal fun CoverScreenTrackDashboard(
                 color = Color.White.copy(alpha = 0.72f),
                 style = MaterialTheme.typography.labelSmall,
                 letterSpacing = 1.sp
+            )
+
+            Spacer(modifier = Modifier.height(if (isTight) 2.dp else 4.dp))
+
+            com.tigerplayer.ui.player.SignalPathBadge(
+                summary = signalPathSummary,
+                onClick = { showSignalPathSheet = true },
+                compact = true
             )
         }
     }

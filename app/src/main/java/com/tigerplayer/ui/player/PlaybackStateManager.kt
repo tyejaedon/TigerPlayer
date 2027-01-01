@@ -122,6 +122,9 @@ class PlaybackStateManager(
     private val _audioReactiveFrame = MutableStateFlow(AudioReactiveFrame())
     val audioReactiveFrame: StateFlow<AudioReactiveFrame> = _audioReactiveFrame.asStateFlow()
 
+    val signalPathState: StateFlow<com.tigerplayer.engine.SignalPathState> =
+        adaptiveDspEngine.signalPathState
+
     private var audioReactiveJob: Job? = null
 
     private fun startAudioReactiveCollection() {

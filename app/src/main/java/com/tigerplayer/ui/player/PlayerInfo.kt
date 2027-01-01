@@ -62,6 +62,7 @@ fun TrackInfoCard(
     secondaryTextColor: Color,
     showTechnicalInfo: Boolean,
     bluetoothDevice: BluetoothDeviceInfo = BluetoothDeviceInfo(),
+    signalPathState: com.tigerplayer.engine.SignalPathState = com.tigerplayer.engine.SignalPathState(),
     onToggleTechInfo: (Boolean) -> Unit,
     onToggleLike: () -> Unit,
     playbackSpeed: Float = 1f,
@@ -70,6 +71,21 @@ fun TrackInfoCard(
     onPitchChangeFinished: (Float) -> Unit = {}
 ) {
     var showPlaybackRateDialog by remember { mutableStateOf(false) }
+    var showSignalPathSheet by remember { mutableStateOf(false) }
+    val signalPathSummary = remember(signalPathState, track, bluetoothDevice) {
+        SignalPathFormatter.format(
+            state = signalPathState,
+            track = track,
+            bluetoothDevice = bluetoothDevice
+        )
+    }
+
+    if (showSignalPathSheet) {
+        SignalPathDetailSheet(
+            summary = signalPathSummary,
+            onDismiss = { showSignalPathSheet = false }
+        )
+    }
 
     if (showPlaybackRateDialog) {
         PlaybackRateDialog(
@@ -227,7 +243,14 @@ fun TrackInfoCard(
                 }
             }
 
-            Spacer(modifier = Modifier.height(14.dp))
+            Spacer(modifier = Modifier.height(10.dp))
+
+            SignalPathBadge(
+                summary = signalPathSummary,
+                onClick = { showSignalPathSheet = true }
+            )
+
+            Spacer(modifier = Modifier.height(10.dp))
 
             Row(
                 modifier = Modifier

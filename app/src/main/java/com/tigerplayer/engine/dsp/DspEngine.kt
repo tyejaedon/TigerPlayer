@@ -86,9 +86,11 @@ class AdaptiveDspEngine @Inject constructor(
     @Volatile private var compositePeakDb = 0.0f
     @Volatile private var activeEqBandCount = 0
     @Volatile private var inputCodecLabel = ""
+    @Volatile private var inputBitrateKbps = 0
     @Volatile private var outputRouteLabel = "Built-in Speaker"
     @Volatile private var isDirectOutputActive = false
     @Volatile private var isOffloadActive = false
+    @Volatile private var isFloatOutputDisabledForHal = false
 
     private val _signalPathState = MutableStateFlow(SignalPathState())
     /** StateFlow emitting live signal-path telemetry (format, DSP mode, output route). */
@@ -574,20 +576,27 @@ class AdaptiveDspEngine @Inject constructor(
         publishSignalPathState()
     }
 
-    /** Updates input stream codec label and lossless flag for signal-path telemetry. */
-    fun setInputStreamInfo(codec: String, isLossless: Boolean) {
+    /** Updates input stream codec label, lossless flag, and optional bitrate for signal-path telemetry. */
+    fun setInputStreamInfo(codec: String, isLossless: Boolean, bitrateKbps: Int = 0) {
         this.inputCodecLabel = codec
         this.isLosslessStream = isLossless
+        this.inputBitrateKbps = bitrateKbps.coerceAtLeast(0)
         publishSignalPathState()
     }
 
-    /** Updates output sink route label, direct PCM status, and hardware offload state for telemetry. */
-    fun updateOutputRouteState(routeLabel: String, isDirectOutput: Boolean, isOffloadActive: Boolean) {
+    /** Updates output sink route label, direct PCM status, offload state, and HAL float workaround flag for telemetry. */
+    fun updateOutputRouteState(
+        routeLabel: String,
+        isDirectOutput: Boolean,
+        isOffloadActive: Boolean,
+        isFloatOutputDisabledForHal: Boolean = this.isFloatOutputDisabledForHal
+    ) {
         if (routeLabel.isNotBlank()) {
             this.outputRouteLabel = routeLabel
         }
         this.isDirectOutputActive = isDirectOutput
         this.isOffloadActive = isOffloadActive
+        this.isFloatOutputDisabledForHal = isFloatOutputDisabledForHal
         publishSignalPathState()
     }
 
@@ -669,21 +678,48 @@ class AdaptiveDspEngine @Inject constructor(
         } else {
             SignalPathDspMode.FLOAT_32_PEQ_ACTIVE
         }
+        val activeProcessors = if (bypass) {
+            emptyList()
+        } else {
+            buildList {
+                if (!isEqEffectivelyFlat()) add("PEQ ($activeEqBandCount bands)")
+                if (deviceCompensationNodes.isNotEmpty() && !isLosslessStream) add("Device AutoEQ")
+                if (acousticEnvironmentMode != AcousticEnvironmentMode.STUDIO) {
+                    add("Acoustic Env (${acousticEnvironmentMode.name.replace('_', ' ')})")
+                }
+                if (isCrossfeedEffectivelyActive()) add("Crossfeed (${crossfeedPreset.name})")
+                if (prismMode == PrismMode.ISOLATION) add("Prism Isolator")
+                if (abs(getTargetReplayGain() - 1.0f) > 0.0001f || abs(currentReplayGain - 1.0f) > 0.0001f) {
+                    add("ReplayGain")
+                }
+                if (abs(userPreampDb) > 0.001f) add("Preamp")
+            }
+        }
+        val decoderPathLabel = when {
+            isOffloadActive -> "Hardware Offload"
+            isDirectOutputActive -> "Direct Hi-Res PCM"
+            bypass -> "PCM Passthrough"
+            else -> "Software PCM Mixer"
+        }
         _signalPathState.value = SignalPathState(
             inputCodec = resolvedCodec,
             inputBitDepth = inBits,
             inputSampleRateHz = inRate,
             inputChannelCount = inChannels,
+            inputBitrateKbps = inputBitrateKbps,
             isLosslessInput = isLosslessStream,
             dspMode = dspMode,
             activeEqBandCount = if (bypass) 0 else activeEqBandCount,
+            activeProcessors = activeProcessors,
             isBitPerfectBypass = bypass,
             outputBitDepth = outBits,
             outputSampleRateHz = inRate,
             outputEncodingLabel = outLabel,
             outputRouteLabel = outputRouteLabel,
+            decoderPathLabel = decoderPathLabel,
             isDirectOutput = isDirectOutputActive,
             isOffloadActive = isOffloadActive,
+            isFloatOutputDisabledForHal = isFloatOutputDisabledForHal,
             autoHeadroomDb = if (bypass) 0f else effectiveAutoMakeupDb,
             deviceCompensationActive = !bypass && deviceCompensationNodes.isNotEmpty()
         )

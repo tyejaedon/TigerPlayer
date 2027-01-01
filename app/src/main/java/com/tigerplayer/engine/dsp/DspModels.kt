@@ -112,19 +112,30 @@ data class SignalPathState(
     val inputBitDepth: Int = 0,
     val inputSampleRateHz: Int = 0,
     val inputChannelCount: Int = 0,
+    val inputBitrateKbps: Int = 0,
     val isLosslessInput: Boolean = false,
     val dspMode: SignalPathDspMode = SignalPathDspMode.DIRECT_BIT_PERFECT_BYPASS,
     val activeEqBandCount: Int = 0,
+    val activeProcessors: List<String> = emptyList(),
     val isBitPerfectBypass: Boolean = true,
     val outputBitDepth: Int = 0,
     val outputSampleRateHz: Int = 0,
     val outputEncodingLabel: String = "",
     val outputRouteLabel: String = "",
+    val decoderPathLabel: String = "",
     val isDirectOutput: Boolean = false,
     val isOffloadActive: Boolean = false,
+    val isFloatOutputDisabledForHal: Boolean = false,
     val autoHeadroomDb: Float = 0f,
     val deviceCompensationActive: Boolean = false
 ) {
+    /** True only when a lossless stream reaches a direct or offloaded output untouched. */
+    val isBitPerfect: Boolean
+        get() = isLosslessInput &&
+            isBitPerfectBypass &&
+            (isOffloadActive || isDirectOutput) &&
+            (inputSampleRateHz == 0 || outputSampleRateHz == 0 || inputSampleRateHz == outputSampleRateHz)
+
     /** Human-readable description of the active DSP processing mode. */
     fun dspDescription(): String = when (dspMode) {
         SignalPathDspMode.DIRECT_BIT_PERFECT_BYPASS -> "Direct Bit-Perfect Bypass"

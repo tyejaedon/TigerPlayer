@@ -92,6 +92,7 @@ fun CoverScreenMiniHub(
     val currentPosition by playerViewModel.currentPosition.collectAsStateWithLifecycle()
     val currentWaveform by playerViewModel.currentWaveform.collectAsStateWithLifecycle()
     val audioReactiveFrame by playerViewModel.audioReactiveFrame.collectAsStateWithLifecycle()
+    val signalPathState by playerViewModel.signalPathState.collectAsStateWithLifecycle()
     val sleepTimerState by playerViewModel.sleepTimerState.collectAsStateWithLifecycle()
     val daylistTracks by dashboardViewModel.daylistTracks.collectAsStateWithLifecycle()
     val discoveryWeeklyTracks by dashboardViewModel.discoveryWeeklyTracks.collectAsStateWithLifecycle()
@@ -475,6 +476,8 @@ fun CoverScreenMiniHub(
                             manualOffsetMs = uiState.lyricsManualOffsetMs,
                             onOffsetAdjust = { delta -> playerViewModel.adjustLyricsOffset(delta) },
                             onOffsetReset = { playerViewModel.resetLyricsOffset() },
+                            signalPathState = signalPathState,
+                            bluetoothDevice = uiState.connectedBluetoothDevice,
                             screenHeightDp = windowState.heightDp.dp
                         )
                         Spacer(modifier = Modifier.height(8.dp))
@@ -585,6 +588,8 @@ fun CoverScreenMiniHub(
                         manualOffsetMs = uiState.lyricsManualOffsetMs,
                         onOffsetAdjust = { delta -> playerViewModel.adjustLyricsOffset(delta) },
                         onOffsetReset = { playerViewModel.resetLyricsOffset() },
+                        signalPathState = signalPathState,
+                        bluetoothDevice = uiState.connectedBluetoothDevice,
                         screenHeightDp = windowState.heightDp.dp
                     )
                     Spacer(modifier = Modifier.height(if (isTightScreen) 8.dp else 14.dp))
