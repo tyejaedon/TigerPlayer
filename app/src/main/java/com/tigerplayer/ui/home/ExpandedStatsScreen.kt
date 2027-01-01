@@ -38,6 +38,7 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
@@ -45,6 +46,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import com.tigerplayer.ui.KeyboardTestTags
+import com.tigerplayer.utils.ArtistUtils
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -64,7 +66,8 @@ private val IgniRed = Color(0xFFFF5252)
 @Composable
 fun ExpandedStatsScreen(
     viewModel: PlayerViewModel,
-    onClose: () -> Unit
+    onClose: () -> Unit,
+    onArtistClick: (String) -> Unit = {}
 ) {
     val statsState by viewModel.detailedStatsState.collectAsStateWithLifecycle()
     val filters = listOf(
@@ -80,6 +83,15 @@ fun ExpandedStatsScreen(
     val haptic = LocalHapticFeedback.current
     val keyboardController = LocalSoftwareKeyboardController.current
     val focusManager = LocalFocusManager.current
+    val handleArtistClick: (String) -> Unit = { rawArtistName ->
+        val baseArtist = ArtistUtils.getBaseArtist(rawArtistName).trim()
+        if (baseArtist.isNotBlank()) {
+            keyboardController?.hide()
+            focusManager.clearFocus()
+            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+            onArtistClick(baseArtist)
+        }
+    }
 
     // --- SEARCH & SORT STATE ---
     var searchQuery by remember { mutableStateOf("") }
@@ -309,15 +321,27 @@ fun ExpandedStatsScreen(
 
                     // Only show Hero #1 format if we aren't searching and we aren't alphabetical
                     if (!isSearching && !isAlphabeticalSort) {
-                        TopArtistHeroCard(processedArtists.first())
+                        val topArtist = processedArtists.first()
+                        TopArtistHeroCard(
+                            artist = topArtist,
+                            onClick = { handleArtistClick(topArtist.name) }
+                        )
                         Spacer(modifier = Modifier.height(16.dp))
                         processedArtists.drop(1).forEachIndexed { index, artist ->
-                            StatRow(rank = index + 2, item = artist)
+                            StatRow(
+                                rank = index + 2,
+                                item = artist,
+                                onClick = { handleArtistClick(artist.name) }
+                            )
                         }
                     } else {
                         // Standard list for search/sort results
                         processedArtists.forEachIndexed { index, artist ->
-                            StatRow(rank = index + 1, item = artist)
+                            StatRow(
+                                rank = index + 1,
+                                item = artist,
+                                onClick = { handleArtistClick(artist.name) }
+                            )
                         }
                     }
                 }
@@ -335,7 +359,8 @@ fun ExpandedStatsScreen(
                             rank = index + 1,
                             item = track,
                             maxPlays = maxTrackPlays,
-                            isSearching = isSearching
+                            isSearching = isSearching,
+                            onArtistClick = { handleArtistClick(track.secondaryText) }
                         )
                     }
                 }
@@ -438,7 +463,10 @@ fun StatsSearchBar(
 
 
 @Composable
-private fun TopArtistHeroCard(artist: StatItem) {
+private fun TopArtistHeroCard(
+    artist: StatItem,
+    onClick: () -> Unit
+) {
     Box(
         modifier = Modifier
             .fillMaxWidth()
@@ -446,6 +474,11 @@ private fun TopArtistHeroCard(artist: StatItem) {
             .shadow(16.dp, RoundedCornerShape(24.dp), ambientColor = Color.Transparent, spotColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.2f))
             .clip(RoundedCornerShape(24.dp))
             .background(MaterialTheme.colorScheme.surfaceVariant)
+            .semantics {
+                role = Role.Button
+                contentDescription = "Open artist ${artist.name}"
+            }
+            .bounceClick(onClick = onClick)
     ) {
         // High-Resolution Image
         AsyncImage(
@@ -510,7 +543,13 @@ private fun TopArtistHeroCard(artist: StatItem) {
 }
 
 @Composable
-private fun RelativeTrackStatRow(rank: Int, item: StatItem, maxPlays: Int, isSearching: Boolean) {
+private fun RelativeTrackStatRow(
+    rank: Int,
+    item: StatItem,
+    maxPlays: Int,
+    isSearching: Boolean,
+    onArtistClick: () -> Unit
+) {
     // Calculate the percentage of this track's plays relative to the #1 track
     val targetFraction = (item.playCount.toFloat() / maxPlays.coerceAtLeast(1).toFloat()).coerceIn(0.1f, 1f)
 
@@ -527,6 +566,11 @@ private fun RelativeTrackStatRow(rank: Int, item: StatItem, maxPlays: Int, isSea
             .height(64.dp)
             .clip(RoundedCornerShape(16.dp))
             .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.03f))
+            .semantics {
+                role = Role.Button
+                contentDescription = "Open artist ${item.secondaryText} for ${item.name}"
+            }
+            .bounceClick(onClick = onArtistClick)
     ) {
         // THE DATA BAR (Fills from the left)
         if (!isSearching) {
@@ -600,11 +644,21 @@ private fun RelativeTrackStatRow(rank: Int, item: StatItem, maxPlays: Int, isSea
 }
 
 @Composable
-private fun StatRow(rank: Int, item: StatItem) {
+private fun StatRow(
+    rank: Int,
+    item: StatItem,
+    onClick: () -> Unit
+) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(vertical = 12.dp),
+            .clip(RoundedCornerShape(16.dp))
+            .semantics {
+                role = Role.Button
+                contentDescription = "Open artist ${item.name}"
+            }
+            .bounceClick(onClick = onClick)
+            .padding(horizontal = 8.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Text(

@@ -433,7 +433,14 @@ fun HomeScreen(
             enter = slideInVertically { it } + fadeIn(),
             exit = slideOutVertically { it } + fadeOut()
         ) {
-            ExpandedStatsScreen(viewModel = viewModel, onClose = { isStatsExpanded = false })
+            ExpandedStatsScreen(
+                viewModel = viewModel,
+                onClose = { isStatsExpanded = false },
+                onArtistClick = { artistName ->
+                    isStatsExpanded = false
+                    onNavigatetoArtist(artistName)
+                }
+            )
         }
 
         AnimatedVisibility(

@@ -5,6 +5,7 @@ import com.tigerplayer.data.local.dao.TigerDao
 import com.tigerplayer.data.model.AudioTrack
 import com.tigerplayer.data.remote.api.LastFmApi
 import com.tigerplayer.data.remote.api.SpotifyApiService
+import com.tigerplayer.data.remote.api.WikipediaApi
 import com.tigerplayer.data.remote.model.DeezerArtistDto
 import com.tigerplayer.data.remote.model.DeezerTrackDto
 import com.tigerplayer.data.local.entity.ArtistCacheEntity
@@ -34,6 +35,7 @@ class MediaDataRepositoryDeezerFallbackTest {
     private val lastFmApi = mockk<LastFmApi>()
     private val audioRepository = mockk<AudioRepository>(relaxed = true)
     private val deezerRepository = mockk<DeezerRepository>()
+    private val wikipediaApi = mockk<WikipediaApi>(relaxed = true)
 
     private fun repository() = MediaDataRepository(
         tigerDao = tigerDao,
@@ -41,7 +43,8 @@ class MediaDataRepositoryDeezerFallbackTest {
         authManager = authManager,
         lastFmApi = lastFmApi,
         audioRepository = audioRepository,
-        deezerRepository = deezerRepository
+        deezerRepository = deezerRepository,
+        wikipediaApi = wikipediaApi
     )
 
     @Test

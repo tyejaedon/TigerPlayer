@@ -73,6 +73,7 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
@@ -463,7 +464,10 @@ fun CoverScreenStatsView(
                             val topArtist = processedArtists.first()
                             CoverTopArtistHeroCard(
                                 artist = topArtist,
-                                onClick = { onArtistSelected(topArtist.name) }
+                                onClick = {
+                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    onArtistSelected(ArtistUtils.getBaseArtist(topArtist.name))
+                                }
                             )
                         }
                         itemsIndexed(
@@ -473,7 +477,10 @@ fun CoverScreenStatsView(
                             CoverStatRow(
                                 rank = idx + 2,
                                 item = artist,
-                                onClick = { onArtistSelected(artist.name) }
+                                onClick = {
+                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    onArtistSelected(ArtistUtils.getBaseArtist(artist.name))
+                                }
                             )
                         }
                     } else {
@@ -484,7 +491,10 @@ fun CoverScreenStatsView(
                             CoverStatRow(
                                 rank = idx + 1,
                                 item = artist,
-                                onClick = { onArtistSelected(artist.name) }
+                                onClick = {
+                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    onArtistSelected(ArtistUtils.getBaseArtist(artist.name))
+                                }
                             )
                         }
                     }
@@ -521,6 +531,10 @@ fun CoverScreenStatsView(
                             isSearching = isSearching,
                             onClick = {
                                 matchingTrack?.let { onPlayTrack(it) }
+                            },
+                            onArtistClick = {
+                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                onArtistSelected(ArtistUtils.getBaseArtist(track.secondaryText))
                             }
                         )
                     }
@@ -542,6 +556,10 @@ private fun CoverTopArtistHeroCard(
             .shadow(12.dp, RoundedCornerShape(20.dp), ambientColor = Color.Transparent, spotColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.2f))
             .clip(RoundedCornerShape(20.dp))
             .background(MaterialTheme.colorScheme.surfaceVariant)
+            .semantics {
+                role = Role.Button
+                contentDescription = "Open artist ${artist.name}"
+            }
             .bounceClick(onClick = onClick)
     ) {
         AsyncImage(
@@ -610,7 +628,8 @@ private fun CoverRelativeTrackStatRow(
     item: StatItem,
     maxPlays: Int,
     isSearching: Boolean,
-    onClick: () -> Unit
+    onClick: () -> Unit,
+    onArtistClick: () -> Unit
 ) {
     val targetFraction = (item.playCount.toFloat() / maxPlays.coerceAtLeast(1).toFloat()).coerceIn(0.1f, 1f)
     val animatedFraction by animateFloatAsState(
@@ -684,10 +703,18 @@ private fun CoverRelativeTrackStatRow(
                 Text(
                     text = item.secondaryText.uppercase(Locale.ROOT),
                     style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.82f),
+                    color = AardBlue.copy(alpha = 0.9f),
                     fontWeight = FontWeight.Bold,
                     maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(6.dp))
+                        .semantics {
+                            role = Role.Button
+                            contentDescription = "Open artist ${item.secondaryText}"
+                        }
+                        .clickable(onClick = onArtistClick)
+                        .padding(end = 6.dp, top = 2.dp, bottom = 2.dp)
                 )
             }
 
@@ -711,6 +738,10 @@ private fun CoverStatRow(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(12.dp))
+            .semantics {
+                role = Role.Button
+                contentDescription = "Open artist ${item.name}"
+            }
             .clickable(onClick = onClick)
             .padding(vertical = 6.dp, horizontal = 4.dp),
         verticalAlignment = Alignment.CenterVertically
