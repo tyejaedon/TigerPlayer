@@ -1,6 +1,8 @@
 package com.tigerplayer.ui.coverscreen
 
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -12,6 +14,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -38,6 +41,7 @@ enum class CoverScreenSearchResultType(val label: String) {
     TRACKS("Tracks")
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun CoverScreenSearchResults(
     query: String,
@@ -48,6 +52,7 @@ fun CoverScreenSearchResults(
     onAlbumSelected: (CoverScreenAlbum) -> Unit,
     onPlayTrack: (AudioTrack) -> Unit,
     onQueueTrack: (AudioTrack) -> Unit,
+    onTrackOptionsClick: ((AudioTrack) -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     var selectedType by remember { mutableStateOf(CoverScreenSearchResultType.ALL) }
@@ -190,20 +195,38 @@ fun CoverScreenSearchResults(
                             headlineContent = { Text(track.title) },
                             supportingContent = { Text("${track.artist} · ${track.album}") },
                             trailingContent = {
-                                IconButton(
-                                    onClick = { onQueueTrack(track) },
-                                    modifier = Modifier.testTag(CoverScreenTestTags.searchResultQueue(track.id))
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Filled.Add,
-                                        contentDescription = "Add ${track.title} to queue"
-                                    )
+                                Row {
+                                    IconButton(
+                                        onClick = { onQueueTrack(track) },
+                                        modifier = Modifier.testTag(CoverScreenTestTags.searchResultQueue(track.id))
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Filled.Add,
+                                            contentDescription = "Add ${track.title} to queue"
+                                        )
+                                    }
+                                    if (onTrackOptionsClick != null) {
+                                        IconButton(
+                                            onClick = { onTrackOptionsClick(track) },
+                                            modifier = Modifier.testTag(CoverScreenTestTags.searchResultOptions(track.id))
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Filled.MoreVert,
+                                                contentDescription = "Options for ${track.title}"
+                                            )
+                                        }
+                                    }
                                 }
                             },
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .testTag(CoverScreenTestTags.searchResultTrack(track.id))
-                                .clickable { onPlayTrack(track) }
+                                .combinedClickable(
+                                    onClick = { onPlayTrack(track) },
+                                    onLongClick = onTrackOptionsClick?.let { openOptions ->
+                                        { openOptions(track) }
+                                    }
+                                )
                                 .semantics {
                                     contentDescription = "Play ${track.title} by ${track.artist}"
                                 }

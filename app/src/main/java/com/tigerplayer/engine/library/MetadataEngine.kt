@@ -1,7 +1,12 @@
 package com.tigerplayer.engine
 
 import android.net.Uri
+import android.os.Handler
+import android.os.Looper
 import android.util.Log
+import androidx.lifecycle.DefaultLifecycleObserver
+import androidx.lifecycle.LifecycleOwner
+import androidx.lifecycle.ProcessLifecycleOwner
 import com.tigerplayer.data.local.SettingsDataStore
 import com.tigerplayer.data.model.AudioTagData
 import com.tigerplayer.data.model.AudioTrack
@@ -25,6 +30,7 @@ import com.tigerplayer.di.IoDispatcher
 import javax.inject.Singleton
 import kotlin.time.Duration.Companion.days
 import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.times
 import kotlinx.coroutines.sync.Semaphore
@@ -56,23 +62,56 @@ class MetadataEngine @Inject constructor(
 ) {
     private val scope = CoroutineScope(SupervisorJob() + ioDispatcher)
     private var autoDownloadJob: Job? = null
+    @Volatile private var autoDownloadLyricsEnabled = false
+    @Volatile private var isAppInForeground = true
+
+    private val processLifecycleObserver = object : DefaultLifecycleObserver {
+        override fun onStart(owner: LifecycleOwner) {
+            isAppInForeground = true
+            updateAutoDownloadCrawlerState()
+        }
+
+        override fun onStop(owner: LifecycleOwner) {
+            isAppInForeground = false
+            updateAutoDownloadCrawlerState()
+        }
+    }
 
     private val _editedTracksFlow = MutableSharedFlow<List<AudioTrack>>(extraBufferCapacity = 4)
     val editedTracksFlow: SharedFlow<List<AudioTrack>> = _editedTracksFlow.asSharedFlow()
 
     init {
+        try {
+            val mainLooper = Looper.getMainLooper()
+            if (mainLooper != null && Looper.myLooper() == mainLooper) {
+                ProcessLifecycleOwner.get().lifecycle.addObserver(processLifecycleObserver)
+            } else if (mainLooper != null) {
+                Handler(mainLooper).post {
+                    runCatching {
+                        ProcessLifecycleOwner.get().lifecycle.addObserver(processLifecycleObserver)
+                    }
+                }
+            }
+        } catch (_: Exception) {
+            // JVM unit test fallback where ProcessLifecycleOwner is not initialized
+        }
         scope.launch {
             settingsDataStore.settingsFlow
                 .map { it.autoDownloadLyrics }
                 .distinctUntilChanged()
                 .collect { enabled ->
-                    if (enabled) {
-                        startAutoDownloadCrawler()
-                    } else {
-                        autoDownloadJob?.cancel()
-                        autoDownloadJob = null
-                    }
+                    autoDownloadLyricsEnabled = enabled
+                    updateAutoDownloadCrawlerState()
                 }
+        }
+    }
+
+    private fun updateAutoDownloadCrawlerState() {
+        if (autoDownloadLyricsEnabled && isAppInForeground) {
+            startAutoDownloadCrawler()
+        } else {
+            autoDownloadJob?.cancel()
+            autoDownloadJob = null
         }
     }
 
@@ -82,7 +121,7 @@ class MetadataEngine @Inject constructor(
             while (isActive) {
                 val processed = crawlMissingLyricsBatch(limit = 20)
                 if (processed == 0) {
-                    delay(60.seconds)
+                    delay(15.minutes)
                 }
             }
         }

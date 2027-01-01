@@ -69,6 +69,7 @@ import android.graphics.drawable.BitmapDrawable
 import androidx.compose.ui.platform.LocalContext
 import com.tigerplayer.R
 import com.tigerplayer.engine.FluidVortexView
+import com.tigerplayer.engine.graphics.GlCapabilityPolicy
 import com.tigerplayer.ui.dashboard.DashboardViewModel
 import com.tigerplayer.ui.player.PlayerViewModel
 import com.tigerplayer.ui.prism.PrismViewModel
@@ -331,20 +332,24 @@ fun CoverScreenMiniHub(
     ) {
 
         // BACKGROUND: Fluid Vortex (primary) with Artist/Artwork photo as fallback
+        val coverContext = LocalContext.current
+        val isGles30Supported = remember(coverContext) { GlCapabilityPolicy.isGles30Supported(coverContext) }
+        val fluidGlFailed by playerViewModel.fluidRenderer.glFailureState.collectAsStateWithLifecycle()
         Box(modifier = Modifier.fillMaxSize().background(Color.DarkGray)) {
-            AndroidView(
-                factory = { ctx ->
-                    FluidVortexView(ctx).apply {
-                        setFluidRenderer(playerViewModel.fluidRenderer)
-                    }
-                },
-                update = { view ->
-                    view.setRenderingActive(isRenderingActive)
-                },
-                modifier = Modifier
-                    .fillMaxSize()
-
-            )
+            if (isGles30Supported && !fluidGlFailed) {
+                AndroidView(
+                    factory = { ctx ->
+                        FluidVortexView(ctx).apply {
+                            setFluidRenderer(playerViewModel.fluidRenderer)
+                        }
+                    },
+                    update = { view ->
+                        view.setRenderingActive(isRenderingActive)
+                    },
+                    modifier = Modifier
+                        .fillMaxSize()
+                )
+            }
 
             // SOFT SCRIM OVERLAY (animates to clear in immersive mode)
             if (scrimAlpha > 0.01f) {

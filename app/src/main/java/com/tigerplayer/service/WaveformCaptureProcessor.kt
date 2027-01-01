@@ -81,6 +81,8 @@ class WaveformCaptureProcessor @Inject constructor() : BaseAudioProcessor() {
         return inputAudioFormat
     }
 
+    override fun isActive(): Boolean = isWaveformCaptureActive && super.isActive()
+
     override fun queueInput(inputBuffer: java.nio.ByteBuffer) {
         val remaining = inputBuffer.remaining()
         if (remaining == 0) return

@@ -120,6 +120,7 @@ import coil.compose.AsyncImage
 import coil.request.ImageRequest
 import com.tigerplayer.data.model.AudioTrack
 import com.tigerplayer.engine.FluidVortexView
+import com.tigerplayer.engine.graphics.GlCapabilityPolicy
 import com.tigerplayer.engine.SleepTimerMode
 import com.tigerplayer.ui.coverscreen.rememberCoverScreenWindowState
 import com.tigerplayer.ui.library.SongOptionsSheet
@@ -315,7 +316,9 @@ fun FullPlayerScreen(
         CinematicZoomImage(model = imageRequest, animated = !useCoverOptimizedUi)
 
         // --- 2. BACKGROUND FLUID VISUALIZER (Smooth Crossfade with Artist Image) ---
-        if (visualizerAlpha > 0.001f) {
+        val isGles30Supported = remember(context) { GlCapabilityPolicy.isGles30Supported(context) }
+        val fluidGlFailed by viewModel.fluidRenderer.glFailureState.collectAsStateWithLifecycle()
+        if (visualizerAlpha > 0.001f && isGles30Supported && !fluidGlFailed) {
             Box(
                 modifier = Modifier
                     .fillMaxSize()
@@ -328,15 +331,21 @@ fun FullPlayerScreen(
                         .background(Color.Black)
                 )
 
+                val vortexModifier = if (vortexBlurRadius > 0.dp) {
+                    Modifier.fillMaxSize().blur(vortexBlurRadius)
+                } else {
+                    Modifier.fillMaxSize()
+                }
                 AndroidView(
                     factory = { ctx ->
                         FluidVortexView(ctx).apply {
                             setFluidRenderer(viewModel.fluidRenderer)
                         }
                     },
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .blur(vortexBlurRadius)
+                    update = { view ->
+                        view.setRenderingActive(isRenderingActive)
+                    },
+                    modifier = vortexModifier
                 )
             }
         }

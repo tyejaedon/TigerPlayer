@@ -170,8 +170,9 @@ class AdaptiveDspEngine @Inject constructor(
     private var analysisCostMicrosSmoothed = 0f
 
     @Volatile private var isAppInForeground = true
-    @Volatile private var hasActiveVisualizer = true
-    @Volatile private var isSpectralAnalysisActive = true
+    @Volatile private var hasActiveVisualizer = false
+    @Volatile private var hasActiveHaptics = false
+    @Volatile private var isSpectralAnalysisActive = false
 
     private val processLifecycleObserver = object : DefaultLifecycleObserver {
         override fun onStart(owner: LifecycleOwner) {
@@ -205,11 +206,20 @@ class AdaptiveDspEngine @Inject constructor(
     }
 
     /**
+     * Toggles whether audio-reactive haptics on the active full player need spectral frames.
+     */
+    fun setHapticsAnalysisActive(active: Boolean) {
+        hasActiveHaptics = active
+        updateSpectralAnalysisState()
+    }
+
+    /**
      * Directly controls whether spectral FFT analysis and audio-reactive frame emissions are active.
      */
     fun setSpectralAnalysisActive(active: Boolean) {
         if (isSpectralAnalysisActive != active) {
             isSpectralAnalysisActive = active
+            _spectralAnalysisActiveFlow.value = active
             if (!active) {
                 fftSpectralAnalyzer.reset()
                 analysisFrameCounter = 0
@@ -217,13 +227,17 @@ class AdaptiveDspEngine @Inject constructor(
                 spectralBandAccumulators.fill(0f)
                 _audioReactiveFrame.value = AudioReactiveFrame()
             }
+            publishSignalPathState()
         }
     }
 
     fun isSpectralAnalysisActive(): Boolean = isSpectralAnalysisActive
 
+    private val _spectralAnalysisActiveFlow = MutableStateFlow(isSpectralAnalysisActive)
+    val spectralAnalysisActiveFlow: StateFlow<Boolean> = _spectralAnalysisActiveFlow.asStateFlow()
+
     private fun updateSpectralAnalysisState() {
-        val shouldRun = isAppInForeground && hasActiveVisualizer
+        val shouldRun = isAppInForeground && (hasActiveVisualizer || hasActiveHaptics)
         setSpectralAnalysisActive(shouldRun)
     }
 
@@ -590,7 +604,6 @@ class AdaptiveDspEngine @Inject constructor(
 
     private fun shouldBypassDsp(nodes: List<AcousticNode> = pendingNodes): Boolean {
         if (isBitPerfect) return true
-        if (!isLosslessStream) return false
         val eqFlat = isEqEffectivelyFlat(nodes)
         val envBypassed = acousticEnvironmentMode == AcousticEnvironmentMode.STUDIO
         val crossfeedBypassed = crossfeedPreset == CrossfeedPreset.OFF || isBuiltInSpeakerOutput
@@ -599,7 +612,16 @@ class AdaptiveDspEngine @Inject constructor(
             abs(currentReplayGain - 1.0f) <= 0.0001f
         val preampBypassed = abs(userPreampDb) <= 0.001f &&
             abs(currentUserPreampGain - 1.0f) <= 0.0001f
-        return eqFlat && envBypassed && crossfeedBypassed && prismBypassed && replayGainBypassed && preampBypassed
+        val deviceCompBypassed = isLosslessStream || deviceCompensationNodes.isEmpty()
+        val spectralBypassed = isLosslessStream || !isSpectralAnalysisActive
+        return eqFlat &&
+            envBypassed &&
+            crossfeedBypassed &&
+            prismBypassed &&
+            replayGainBypassed &&
+            preampBypassed &&
+            deviceCompBypassed &&
+            spectralBypassed
     }
 
     private fun bitDepthForEncoding(encoding: Int): Int = when (encoding) {
