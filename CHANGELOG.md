@@ -14,6 +14,7 @@ the terse, per-change log — add an entry here in the same PR as the change, un
 ## [Unreleased]
 
 ### Added
+- **Bit-Perfect / Signal Path Indicator**: enriched `SignalPathState` with `inputBitrateKbps`, `activeProcessors`, `decoderPathLabel`, `isFloatOutputDisabledForHal` (Samsung HAL workaround), and strict `isBitPerfect` truth criteria (lossless + bypassed + direct/offloaded + matching sample rate); synced live stream bitrate and HAL flag from `AudioPlayerService` and exposed `signalPathState` via `PlaybackStateManager` and `PlayerViewModel`; added `SignalPathFormatter`, `SignalPathTestTags`, tappable `SignalPathBadge`, and expandable `SignalPathDetailSheet` across both `TrackInfoCard`/`FullPlayerScreen` and Cover Screen (`CoverScreenTrackDashboard`/`CoverScreenMiniHub`); added `SignalPathFormatterTest`. (closes #70)
 - **High-Risk Test Coverage & `AutoEqParser` Diagnostics**: extracted `QueueSnapshotCodec` with round-trip, unicode, embedded-separator, legacy 6/18-field, and malformed-input tests; added timezone/DST-parameterized overload and multi-timezone tests in `StatsEngineFilterTest`; replaced the silent `catch (_: Exception) {}` in `AutoEqParser` with `parseWithDiagnostics` per-line warnings surfaced via `AdaptiveDspEngine.autoEqParseWarnings` and `EqualizerHubViewModel`, covered by `AutoEqParserTest`. (closes #73)
 
 ### Changed

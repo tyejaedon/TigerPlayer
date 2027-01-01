@@ -885,12 +885,14 @@ private fun PlayerControlsContent(
         modifier = controlsContainerModifier
     ) {
         Box(modifier = Modifier.padding(horizontal = 18.dp)) {
+            val signalPathState by viewModel.signalPathState.collectAsStateWithLifecycle()
             TrackInfoCard(
                 track = currentTrack,
                 textColor = dynamicTextColor,
                 secondaryTextColor = secondaryTextColor,
                 showTechnicalInfo = showTechnicalInfo,
                 bluetoothDevice = uiState.connectedBluetoothDevice,
+                signalPathState = signalPathState,
                 onToggleTechInfo = onShowTechnicalInfoChange,
                 onToggleLike = { viewModel.toggleTrackLikeStatus(currentTrack) },
                 playbackSpeed = uiState.playbackSpeed,
