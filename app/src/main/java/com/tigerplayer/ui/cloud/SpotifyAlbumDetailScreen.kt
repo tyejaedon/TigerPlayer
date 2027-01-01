@@ -46,6 +46,7 @@ fun SpotifyAlbumDetailScreen(
     val tracks by viewModel.currentPlaylistTracks.collectAsStateWithLifecycle()
     val isLoading by viewModel.isLoadingTracks.collectAsStateWithLifecycle()
     val uiError by viewModel.uiError.collectAsStateWithLifecycle()
+    val spotifyPlaybackStatus by viewModel.spotifyPlaybackStatus.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val colorScope = rememberCoroutineScope()
 
@@ -132,6 +133,18 @@ fun SpotifyAlbumDetailScreen(
                     .padding(padding),
                 contentPadding = PaddingValues(bottom = 120.dp)
             ) {
+                if (spotifyPlaybackStatus !is com.tigerplayer.data.repository.SpotifyPlaybackStatus.Idle &&
+                    spotifyPlaybackStatus !is com.tigerplayer.data.repository.SpotifyPlaybackStatus.Ready
+                ) {
+                    item(key = "spotify_status_banner") {
+                        SpotifyStatusBanner(
+                            status = spotifyPlaybackStatus,
+                            onRetry = viewModel::retrySpotifyPlayback,
+                            onDismiss = viewModel::dismissSpotifyError,
+                            onReauthorize = { (context as? com.tigerplayer.MainActivity)?.authenticateSpotify() }
+                        )
+                    }
+                }
                 item {
                     Column(
                         modifier = Modifier.fillMaxWidth().padding(24.dp),

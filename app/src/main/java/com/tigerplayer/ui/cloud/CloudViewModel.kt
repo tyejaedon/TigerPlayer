@@ -28,6 +28,7 @@ class CloudViewModel @Inject constructor(
     val isSpotifyAuthenticated = spotifyRepository.isAuthenticated
     val isSpotifyRemoteConnected = spotifyRepository.isConnected
     val reauthRequired = spotifyRepository.reauthRequired
+    val spotifyPlaybackStatus = spotifyRepository.playbackStatus
 
     private val _currentPlaylistTracks = MutableStateFlow<List<SpotifyTrack>>(emptyList())
     val currentPlaylistTracks = _currentPlaylistTracks.asStateFlow()
@@ -93,7 +94,7 @@ class CloudViewModel @Inject constructor(
                 .filterNotNull()
                 .collect { message ->
                     _uiError.value = message
-                    spotifyRepository.clearConnectionError()
+                    spotifyRepository.consumeConnectionErrorMessage()
                 }
         }
     }
@@ -212,6 +213,14 @@ class CloudViewModel @Inject constructor(
         viewModelScope.launch {
             playbackEngine.playSpotifyCollection(uri, displayName)
         }
+    }
+
+    fun retrySpotifyPlayback() {
+        playbackEngine.retrySpotifyPlayback()
+    }
+
+    fun dismissSpotifyError() {
+        playbackEngine.dismissSpotifyError()
     }
 
     fun onSearchQueryChange(query: String) {

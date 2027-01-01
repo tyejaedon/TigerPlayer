@@ -64,6 +64,7 @@ fun CloudScreen(
     val isAuthenticated by viewModel.isSpotifyAuthenticated.collectAsStateWithLifecycle()
     val isRemoteConnected by viewModel.isSpotifyRemoteConnected.collectAsStateWithLifecycle()
     val reauthRequired by viewModel.reauthRequired.collectAsStateWithLifecycle()
+    val spotifyPlaybackStatus by viewModel.spotifyPlaybackStatus.collectAsStateWithLifecycle()
 
     val uiError by viewModel.uiError.collectAsStateWithLifecycle()
     val isLoadingTracks by viewModel.isLoadingTracks.collectAsStateWithLifecycle()
@@ -158,7 +159,16 @@ fun CloudScreen(
                     .background(MaterialTheme.colorScheme.background)
                     .imePadding()
             ) {
-                if (reauthRequired) {
+                if (spotifyPlaybackStatus !is com.tigerplayer.data.repository.SpotifyPlaybackStatus.Idle &&
+                    spotifyPlaybackStatus !is com.tigerplayer.data.repository.SpotifyPlaybackStatus.Ready
+                ) {
+                    SpotifyStatusBanner(
+                        status = spotifyPlaybackStatus,
+                        onRetry = viewModel::retrySpotifyPlayback,
+                        onDismiss = viewModel::dismissSpotifyError,
+                        onReauthorize = { (context as? MainActivity)?.authenticateSpotify() }
+                    )
+                } else if (reauthRequired) {
                     SpotifyReauthBanner(
                         onReauthorize = { (context as? MainActivity)?.authenticateSpotify() }
                     )

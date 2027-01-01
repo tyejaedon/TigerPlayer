@@ -88,12 +88,31 @@ fun MiniPlayer(
     val heartOffsetY = remember { Animatable(0f) }
 
     // --- VISIBILITY GATEWAY (Smooth transitions on mount/unmount) ---
-    AnimatedVisibility(
-        visible = track != null,
-        enter = slideInVertically(initialOffsetY = { it }) + fadeIn(),
-        exit = slideOutVertically(targetOffsetY = { it }) + fadeOut(),
-        modifier = modifier
-    ) {
+    val showSpotifyStatus =
+        uiState.spotifyPlaybackStatus !is com.tigerplayer.data.repository.SpotifyPlaybackStatus.Idle &&
+            uiState.spotifyPlaybackStatus !is com.tigerplayer.data.repository.SpotifyPlaybackStatus.Ready
+    val miniContext = androidx.compose.ui.platform.LocalContext.current
+
+    Column(modifier = modifier.fillMaxWidth()) {
+        AnimatedVisibility(
+            visible = showSpotifyStatus,
+            enter = fadeIn() + slideInVertically(initialOffsetY = { it / 2 }),
+            exit = fadeOut() + slideOutVertically(targetOffsetY = { it / 2 })
+        ) {
+            com.tigerplayer.ui.cloud.SpotifyStatusBanner(
+                status = uiState.spotifyPlaybackStatus,
+                onRetry = viewModel::retrySpotifyPlayback,
+                onDismiss = viewModel::dismissSpotifyError,
+                onReauthorize = { (miniContext as? com.tigerplayer.MainActivity)?.authenticateSpotify() },
+                compact = true
+            )
+        }
+
+        AnimatedVisibility(
+            visible = track != null,
+            enter = slideInVertically(initialOffsetY = { it }) + fadeIn(),
+            exit = slideOutVertically(targetOffsetY = { it }) + fadeOut()
+        ) {
         if (track != null) {
             val duration = track.durationMs.coerceAtLeast(1L)
             val progressValue = (currentPosition.toFloat() / duration)
@@ -349,5 +368,6 @@ fun MiniPlayer(
                 }
             }
         }
+    }
     }
 }

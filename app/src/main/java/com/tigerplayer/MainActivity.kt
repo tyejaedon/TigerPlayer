@@ -37,6 +37,7 @@ import androidx.navigation.compose.rememberNavController
 import com.tigerplayer.data.local.SettingsDataStore
 import com.tigerplayer.data.local.ThemeMode
 import com.tigerplayer.data.repository.PkceGenerator
+import com.tigerplayer.data.repository.SpotifyAppRemoteClient
 import com.tigerplayer.data.repository.SpotifyAuthError
 import com.tigerplayer.data.repository.SpotifyAuthManager
 import com.tigerplayer.navigation.TigerPlayerNavGraph
@@ -59,6 +60,9 @@ class MainActivity : ComponentActivity() {
     // --- DEPENDENCIES ---
     @Inject
     lateinit var authManager: SpotifyAuthManager
+
+    @Inject
+    lateinit var spotifyAppRemoteClient: SpotifyAppRemoteClient
 
     @Inject
     lateinit var settingsDataStore: SettingsDataStore
@@ -256,7 +260,13 @@ class MainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
+        spotifyAppRemoteClient.registerActivity(this)
         playerViewModel.refreshBluetoothRouteState()
+    }
+
+    override fun onPause() {
+        spotifyAppRemoteClient.registerActivity(null)
+        super.onPause()
     }
 
     private fun shouldEnterPictureInPicture(): Boolean {
