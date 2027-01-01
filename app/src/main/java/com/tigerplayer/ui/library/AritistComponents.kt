@@ -140,27 +140,37 @@ fun ArtistVanguardStats(profile: ArtistDetails?, accentColor: Color) {
 
         Spacer(modifier = Modifier.height(20.dp))
 
-        if (profile?.bio != null) {
-            Text(
-                text = profile.bio,
-                style = MaterialTheme.typography.bodyMedium,
-                lineHeight = 22.sp,
-                color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.8f)
-            )
+        when {
+            !profile?.bio.isNullOrBlank() -> {
+                Text(
+                    text = profile!!.bio!!,
+                    style = MaterialTheme.typography.bodyMedium,
+                    lineHeight = 22.sp,
+                    color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.8f)
+                )
+            }
+            profile == null -> {
+                ConsultingArchivesState()
+            }
+            else -> {
+                Text(
+                    text = "Biography unavailable right now.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.72f)
+                )
+            }
+        }
 
-            if (profile.genres.isNotEmpty()) {
-                Spacer(modifier = Modifier.height(16.dp))
-                FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    profile.genres.take(5).forEach { genre ->
-                        GenrePill(genre, accentColor)
-                    }
+        if (!profile?.genres.isNullOrEmpty()) {
+            Spacer(modifier = Modifier.height(16.dp))
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                profile!!.genres.take(5).forEach { genre ->
+                    GenrePill(genre, accentColor)
                 }
             }
-        } else {
-            ConsultingArchivesState()
         }
     }
 }

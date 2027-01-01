@@ -4,6 +4,7 @@ import com.tigerplayer.data.local.dao.TigerDao
 import com.tigerplayer.data.local.entity.ArtistCacheEntity
 import com.tigerplayer.data.remote.api.LastFmApi
 import com.tigerplayer.data.remote.api.SpotifyApiService
+import com.tigerplayer.data.remote.api.WikipediaApi
 import com.tigerplayer.data.remote.model.LastFmArtist
 import com.tigerplayer.data.remote.model.LastFmResponse
 import com.tigerplayer.data.remote.model.SpotifyArtistDetail
@@ -36,6 +37,7 @@ class MediaDataRepositoryArtistIdentityTest {
     private val lastFmApi = mockk<LastFmApi>()
     private val audioRepository = mockk<AudioRepository>(relaxed = true)
     private val deezerRepository = mockk<DeezerRepository>(relaxed = true)
+    private val wikipediaApi = mockk<WikipediaApi>(relaxed = true)
 
     private fun repository() = MediaDataRepository(
         tigerDao = tigerDao,
@@ -43,7 +45,8 @@ class MediaDataRepositoryArtistIdentityTest {
         authManager = authManager,
         lastFmApi = lastFmApi,
         audioRepository = audioRepository,
-        deezerRepository = deezerRepository
+        deezerRepository = deezerRepository,
+        wikipediaApi = wikipediaApi
     )
 
     private fun stubLocalStats(artist: String) {

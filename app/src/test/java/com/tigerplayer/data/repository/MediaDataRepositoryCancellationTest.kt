@@ -4,6 +4,7 @@ import com.tigerplayer.data.local.SettingsDataStore
 import com.tigerplayer.data.local.dao.TigerDao
 import com.tigerplayer.data.remote.api.LastFmApi
 import com.tigerplayer.data.remote.api.SpotifyApiService
+import com.tigerplayer.data.remote.api.WikipediaApi
 import com.tigerplayer.data.source.LocalTagDataSource
 import com.tigerplayer.engine.MetadataEngine
 import io.mockk.coEvery
@@ -33,7 +34,8 @@ class MediaDataRepositoryCancellationTest {
         authManager = mockk<SpotifyAuthManager>(relaxed = true),
         lastFmApi = mockk<LastFmApi>(relaxed = true),
         audioRepository = mockk<AudioRepository>(relaxed = true),
-        deezerRepository = mockk<DeezerRepository>(relaxed = true)
+        deezerRepository = mockk<DeezerRepository>(relaxed = true),
+        wikipediaApi = mockk<WikipediaApi>(relaxed = true)
     )
 
     private fun newMetadataEngine(

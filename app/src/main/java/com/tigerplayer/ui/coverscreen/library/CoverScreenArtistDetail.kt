@@ -427,23 +427,25 @@ private fun CoverScreenArtistHero(
                     }
                 }
             }
-            if (!artist.bio.isNullOrBlank()) {
-                Spacer(modifier = Modifier.height(12.dp))
-                Text(
-                    text = "BIOGRAPHY",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.aardBlue,
-                    fontWeight = FontWeight.Bold,
-                    letterSpacing = 1.sp
-                )
-                Spacer(modifier = Modifier.height(4.dp))
-                Text(
-                    text = artist.bio,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    lineHeight = 16.sp
-                )
-            }
+            Spacer(modifier = Modifier.height(12.dp))
+            Text(
+                text = "BIOGRAPHY",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.aardBlue,
+                fontWeight = FontWeight.Bold,
+                letterSpacing = 1.sp
+            )
+            Spacer(modifier = Modifier.height(4.dp))
+            Text(
+                text = artist.bio?.takeIf { it.isNotBlank() } ?: "Biography unavailable right now.",
+                style = MaterialTheme.typography.bodySmall,
+                color = if (!artist.bio.isNullOrBlank()) {
+                    MaterialTheme.colorScheme.onSurfaceVariant
+                } else {
+                    MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.65f)
+                },
+                lineHeight = 16.sp
+            )
         }
     }
 }

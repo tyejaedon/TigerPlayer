@@ -1,15 +1,18 @@
 package com.tigerplayer.data.repository
 
 import android.util.Log
+import com.tigerplayer.BuildConfig
 import com.tigerplayer.data.local.dao.TigerDao
 import com.tigerplayer.data.local.entity.ArtistCacheEntity
 import com.tigerplayer.data.local.entity.PlaylistTrackCrossRef
 import com.tigerplayer.data.model.AudioTrack
 import com.tigerplayer.data.remote.api.LastFmApi
 import com.tigerplayer.data.remote.api.SpotifyApiService
+import com.tigerplayer.data.remote.api.WikipediaApi
 import com.tigerplayer.data.remote.model.LastFmImage
 import com.tigerplayer.data.remote.model.SpotifyArtistDetail
 import com.tigerplayer.data.remote.model.SpotifyTrack
+import com.tigerplayer.data.remote.model.WikipediaSummaryResponse
 import com.tigerplayer.utils.ArtistUtils
 import com.tigerplayer.utils.MusicMetadataSearch.cleanSearchTerm
 import kotlinx.coroutines.CancellationException
@@ -26,6 +29,7 @@ import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.withContext
+import java.util.concurrent.ConcurrentHashMap
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -47,8 +51,12 @@ class MediaDataRepository @Inject constructor(
     private val authManager: SpotifyAuthManager,
     private val lastFmApi: LastFmApi,
     private val audioRepository: AudioRepository,
-    private val deezerRepository: DeezerRepository
+    private val deezerRepository: DeezerRepository,
+    private val wikipediaApi: WikipediaApi
 ) {
+    // Cooldown map preventing repeated network fetches or Room insert-emit loops when remote
+    // metadata sources return no bio/portrait for an artist.
+    private val artistFetchAttemptedAtMs = ConcurrentHashMap<String, Long>()
 
     @OptIn(ExperimentalCoroutinesApi::class)
     fun getArtistDetails(artistName: String): Flow<ArtistDetails> {
@@ -56,7 +64,7 @@ class MediaDataRepository @Inject constructor(
         val cacheKey = cleanArtist.lowercase()
 
         if (cleanArtist.isBlank() || cleanArtist.equals("<unknown>", ignoreCase = true)) {
-            return flowOf(ArtistDetails(cleanArtist, null, "Unknown entity."))
+            return flowOf(ArtistDetails(cleanArtist, null, null))
         }
 
         return tigerDao.getArtistCache(cacheKey).flatMapLatest { cachedData ->
@@ -71,13 +79,16 @@ class MediaDataRepository @Inject constructor(
                     artistMinutes = localMinutes,
                     lifetimeMinutes = lifetimeMinutes
                 )
+                val cachedGenres = cachedData?.genres?.split(",")?.map { it.trim() }?.filter { it.isNotBlank() }
+                    ?: emptyList()
+                val sanitizedCachedBio = cachedData?.bio?.takeUnless { isPlaceholderBio(it) }
 
                 if (cachedData != null) {
                     emit(ArtistDetails(
                         name = cleanArtist,
                         imageUrl = cachedData.imageUrl,
-                        bio = cachedData.bio,
-                        genres = cachedData.genres?.split(",")?.filter { it.isNotBlank() } ?: emptyList(),
+                        bio = sanitizedCachedBio,
+                        genres = cachedGenres,
                         localPlayCount = localCount,
                         minutesListened = localMinutes,
                         listeningSharePercent = listeningSharePercent
@@ -91,8 +102,18 @@ class MediaDataRepository @Inject constructor(
                     tigerDao.getLocalArtworkForArtist(cleanArtist)
                 } else null
                 val isAlbumArtFallback = cachedData?.imageUrl != null && cachedData.imageUrl == localArtwork
+                val needsImageRefresh = cachedData == null || cachedData.imageUrl.isNullOrBlank() || isAlbumArtFallback
+                val needsBioRefresh = cachedData != null && isPlaceholderBio(cachedData.bio)
 
-                if (cachedData == null || cachedData.imageUrl == null || isAlbumArtFallback) {
+                val nowMs = System.currentTimeMillis()
+                val lastAttemptMs = artistFetchAttemptedAtMs[cacheKey]
+                val cooldownExpired = lastAttemptMs == null || (nowMs - lastAttemptMs) >= BIO_RETRY_COOLDOWN_MS
+
+                if ((needsImageRefresh || needsBioRefresh) && cooldownExpired) {
+                    // Record attempt timestamp before any Room write so Room's flatMapLatest
+                    // re-emission cannot loop back into another fetch.
+                    artistFetchAttemptedAtMs[cacheKey] = nowMs
+
                     val freshDetails = try {
                         coroutineScope {
                             val spotifyDeferred = async {
@@ -109,9 +130,16 @@ class MediaDataRepository @Inject constructor(
                                         limit = 5
                                     )
                                     if (response.isSuccessful) {
-                                        response.body()?.artists?.items.orEmpty()
+                                        val match = response.body()?.artists?.items.orEmpty()
                                             .firstOrNull { isSameArtist(it.name, cleanArtist) }
-                                    } else null
+                                        if (match == null) {
+                                            debugLog("Spotify artist search returned no exact match")
+                                        }
+                                        match
+                                    } else {
+                                        debugLog("Spotify artist search failed: HTTP ${response.code()}")
+                                        null
+                                    }
                                 } else null
                             }
 
@@ -122,21 +150,34 @@ class MediaDataRepository @Inject constructor(
                                         // autocorrect=1 can silently substitute an unrelated artist for a
                                         // fuzzy/misspelled query. Reject the result if the name it actually
                                         // resolved to doesn't match what we asked for.
-                                        response.body()?.artist
+                                        val match = response.body()?.artist
                                             ?.takeIf { isSameArtist(it.name, cleanArtist) }
-                                    } else null
+                                        if (match == null) {
+                                            debugLog("Last.fm artist info returned no exact match")
+                                        }
+                                        match
+                                    } else {
+                                        debugLog("Last.fm artist info failed: HTTP ${response.code()}")
+                                        null
+                                    }
                                 } catch (e: Exception) {
                                     if (e is CancellationException) throw e
+                                    debugLog("Last.fm artist info error: ${e.javaClass.simpleName}")
                                     null
                                 }
                             }
 
                             val deezerDeferred = async {
                                 try {
-                                    deezerRepository.findArtistInfo(cleanArtist)
+                                    val match = deezerRepository.findArtistInfo(cleanArtist)
                                         ?.takeIf { isSameArtist(it.name, cleanArtist) }
+                                    if (match == null) {
+                                        debugLog("Deezer artist lookup returned no exact match")
+                                    }
+                                    match
                                 } catch (e: Exception) {
                                     if (e is CancellationException) throw e
+                                    debugLog("Deezer artist lookup error: ${e.javaClass.simpleName}")
                                     null
                                 }
                             }
@@ -145,58 +186,74 @@ class MediaDataRepository @Inject constructor(
                             val lastFmArtist = lastFmDeferred.await()
                             val deezerArtist = deezerDeferred.await()
 
-                            if (spotifyDetail != null || lastFmArtist != null || deezerArtist != null) {
+                            val lastFmBio = lastFmArtist?.bio?.summary
+                                ?.takeIf { it.isNotBlank() }
+                                ?.substringBefore("<a href")
+                                ?.trim()
+                                ?.takeUnless { isPlaceholderBio(it) }
+
+                            val resolvedBio = lastFmBio
+                                ?: (if (sanitizedCachedBio == null) fetchWikipediaBio(cleanArtist) else sanitizedCachedBio)
+                                ?: sanitizedCachedBio
+                                ?: spotifyDetail?.let { buildSyntheticBio(it) }
+
+                            if (spotifyDetail != null || lastFmArtist != null || deezerArtist != null || resolvedBio != null) {
                                 var imageUrl = spotifyDetail?.images?.firstOrNull()?.url
                                 if (imageUrl.isNullOrBlank()) imageUrl = deezerArtist?.imageUrl
                                 if (imageUrl.isNullOrBlank()) imageUrl = lastFmArtist?.image?.getBestImage()
-                                if (isAlbumArtFallback && (imageUrl.isNullOrBlank() || imageUrl == localArtwork)) {
-                                    // Still no genuine portrait. Rewriting the identical fallback row
-                                    // would re-trigger the Room flow and loop back into this fetch.
-                                    return@coroutineScope null
+
+                                val resolvedGenuineImage = imageUrl?.takeIf { it.isNotBlank() && it != localArtwork }
+                                val preservedCachedImage = cachedData?.imageUrl?.takeIf { it.isNotBlank() }
+                                val finalImageUrl = when {
+                                    resolvedGenuineImage != null -> resolvedGenuineImage
+                                    preservedCachedImage != null -> preservedCachedImage
+                                    !imageUrl.isNullOrBlank() -> imageUrl
+                                    else -> tigerDao.getLocalArtworkForArtist(cleanArtist)
                                 }
-                                if (imageUrl.isNullOrBlank()) imageUrl = tigerDao.getLocalArtworkForArtist(cleanArtist)
 
                                 val genreList = spotifyDetail?.genres?.takeIf { it.isNotEmpty() }
-                                    ?: lastFmArtist?.tags?.tag?.mapNotNull { it.name }
-                                    ?: emptyList()
+                                    ?: lastFmArtist?.tags?.tag?.mapNotNull { it.name }?.takeIf { it.isNotEmpty() }
+                                    ?: cachedGenres
 
-                                val finalBio = lastFmArtist?.bio?.summary?.let {
-                                    if (it.isNotBlank()) it.substringBefore("<a href").trim() else null
-                                } ?: spotifyDetail?.let { buildSyntheticBio(it) } ?: "No records found."
+                                val imageChanged = cachedData?.imageUrl != finalImageUrl
+                                val bioChanged = sanitizedCachedBio != resolvedBio && resolvedBio != null
+                                val genresChanged = cachedGenres != genreList && genreList.isNotEmpty()
+
+                                if (cachedData != null && isAlbumArtFallback && !imageChanged && !bioChanged && !genresChanged) {
+                                    // Still no genuine portrait or new bio. Rewriting the identical
+                                    // fallback row would cause a redundant Room write/emit.
+                                    return@coroutineScope null
+                                }
+                                if (cachedData != null && !imageChanged && !bioChanged && !genresChanged) {
+                                    return@coroutineScope null
+                                }
 
                                 val details = ArtistDetails(
                                     name = spotifyDetail?.name ?: deezerArtist?.name ?: lastFmArtist?.name ?: cleanArtist,
-                                    imageUrl = imageUrl,
-                                    bio = finalBio,
+                                    imageUrl = finalImageUrl,
+                                    bio = resolvedBio,
                                     genres = genreList,
                                     localPlayCount = localCount,
                                     minutesListened = localMinutes,
                                     listeningSharePercent = listeningSharePercent
                                 )
 
+                                // Never persist placeholder error copy into Room as a real biography.
                                 tigerDao.insertArtistCache(
                                     ArtistCacheEntity(
                                         artistName = cacheKey,
-                                        imageUrl = imageUrl,
-                                        bio = finalBio,
+                                        imageUrl = finalImageUrl,
+                                        bio = resolvedBio?.takeUnless { isPlaceholderBio(it) },
                                         genres = genreList.joinToString(",")
                                     )
                                 )
                                 details
                             } else if (cachedData == null) {
-                                val voidBio = "Lore not found in the grand archives."
-                                tigerDao.insertArtistCache(
-                                    ArtistCacheEntity(
-                                        artistName = cacheKey,
-                                        imageUrl = null,
-                                        bio = voidBio,
-                                        genres = ""
-                                    )
-                                )
+                                // Do not poison artist_cache with a negative/placeholder row.
                                 ArtistDetails(
                                     name = cleanArtist,
                                     imageUrl = null,
-                                    bio = voidBio,
+                                    bio = null,
                                     localPlayCount = localCount,
                                     minutesListened = localMinutes,
                                     listeningSharePercent = listeningSharePercent
@@ -205,12 +262,75 @@ class MediaDataRepository @Inject constructor(
                         }
                     } catch (e: Exception) {
                         if (e is CancellationException) throw e
+                        debugLog("Artist details refresh failed: ${e.javaClass.simpleName}")
                         null
                     }
                     freshDetails?.let { emit(it) }
                 }
             }
         }.distinctUntilChanged().flowOn(Dispatchers.IO)
+    }
+
+    private suspend fun fetchWikipediaBio(artistName: String): String? {
+        val slugBase = artistName.trim().replace(WHITESPACE_REGEX, "_")
+        if (slugBase.isBlank()) return null
+
+        val qualifiedCandidates = listOf(
+            "${slugBase}_(musician)",
+            "${slugBase}_(band)",
+            "${slugBase}_(singer)"
+        )
+        for (candidate in qualifiedCandidates) {
+            val extract = queryWikipediaSummary(candidate, artistName, requireMusicHint = false)
+            if (extract != null) return extract
+        }
+        return queryWikipediaSummary(slugBase, artistName, requireMusicHint = true)
+    }
+
+    private suspend fun queryWikipediaSummary(
+        slug: String,
+        requestedArtist: String,
+        requireMusicHint: Boolean
+    ): String? {
+        return try {
+            val response = wikipediaApi.getSummary(title = slug)
+            if (!response.isSuccessful) return null
+            val body = response.body() ?: return null
+            if (!isValidWikipediaArtistSummary(body, requestedArtist, requireMusicHint)) {
+                return null
+            }
+            body.extract?.trim()?.takeIf { it.isNotBlank() && !isPlaceholderBio(it) }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            debugLog("Wikipedia summary lookup error: ${e.javaClass.simpleName}")
+            null
+        }
+    }
+
+    private fun isValidWikipediaArtistSummary(
+        summary: WikipediaSummaryResponse,
+        requestedArtist: String,
+        requireMusicHint: Boolean
+    ): Boolean {
+        if (summary.type.equals("disambiguation", ignoreCase = true)) return false
+        val extract = summary.extract?.trim().orEmpty()
+        if (extract.isBlank()) return false
+
+        val normalizedTitle = summary.title
+            ?.substringBefore(" (")
+            ?.let(::normalizeArtistNameForComparison)
+            .orEmpty()
+        val normalizedRequested = normalizeArtistNameForComparison(requestedArtist)
+        if (normalizedTitle.isNotEmpty() && normalizedRequested.isNotEmpty() && normalizedTitle != normalizedRequested) {
+            return false
+        }
+
+        if (requireMusicHint) {
+            val combined = "${summary.description.orEmpty()} $extract".lowercase()
+            return WIKIPEDIA_MUSIC_KEYWORDS.any { combined.contains(it) }
+        }
+        return true
     }
 
     private fun calculateListeningSharePercent(artistMinutes: Int, lifetimeMinutes: Int): Float {
@@ -260,6 +380,7 @@ class MediaDataRepository @Inject constructor(
     }
 
     suspend fun clearArtistCache() {
+        artistFetchAttemptedAtMs.clear()
         tigerDao.clearArtistCache()
     }
 
@@ -580,9 +701,38 @@ class MediaDataRepository @Inject constructor(
         }
     }
 
-    private companion object {
+    companion object {
+        private const val TAG = "MediaDataRepository"
         val DIACRITICS_REGEX = Regex("\\p{Mn}+")
         val NON_ALPHANUMERIC_REGEX = Regex("[^a-z0-9]")
+        val WHITESPACE_REGEX = Regex("\\s+")
         const val LASTFM_PLACEHOLDER_HASH = "2a96cbd8b46e442fc41c2b86b821562f"
+        const val LEGACY_NO_RECORDS_BIO = "No records found."
+        const val LEGACY_VOID_BIO = "Lore not found in the grand archives."
+        const val BIO_RETRY_COOLDOWN_MS = 10 * 60 * 1000L
+
+        private val WIKIPEDIA_MUSIC_KEYWORDS = listOf(
+            "musician", "singer", "band", "rapper", "songwriter", "composer",
+            "producer", "disc jockey", "vocalist", "guitarist", "pianist",
+            "drummer", "orchestra", "record", "album", "hip hop", "rock",
+            "pop music", "jazz", "metal", "electronic music", "music group",
+            "musical duo", "musical trio", "musical artist"
+        )
+
+        fun isPlaceholderBio(bio: String?): Boolean {
+            val trimmed = bio?.trim().orEmpty()
+            return trimmed.isEmpty() ||
+                trimmed.equals(LEGACY_NO_RECORDS_BIO, ignoreCase = true) ||
+                trimmed.equals(LEGACY_VOID_BIO, ignoreCase = true)
+        }
+
+        private fun debugLog(message: String) {
+            if (!BuildConfig.DEBUG) return
+            try {
+                Log.d(TAG, message)
+            } catch (_: RuntimeException) {
+                // android.util.Log is unmocked in plain JVM unit tests.
+            }
+        }
     }
 }
