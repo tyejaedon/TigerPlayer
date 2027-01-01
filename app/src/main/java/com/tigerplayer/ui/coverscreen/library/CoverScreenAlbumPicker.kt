@@ -208,11 +208,15 @@ internal fun shouldEmitSettledAnchor(
     return clamped != lastEmittedPage
 }
 
-internal fun coverScreenAlbumKey(albumName: String, artistName: String): String {
-    val normAlbum = PlaybackQueuePolicy.normalizeAlbumKey(albumName)
-    val normArtist = ArtistUtils.getBaseArtist(artistName).trim().lowercase(java.util.Locale.ROOT)
-    return "${normAlbum.length}_${normAlbum}_$normArtist"
-}
+internal fun coverScreenAlbumKey(
+    albumName: String,
+    artistName: String,
+    albumArtist: String? = null
+): String = PlaybackQueuePolicy.albumGroupingKey(
+    albumName = albumName,
+    albumArtist = albumArtist,
+    artist = artistName
+)
 
 @Composable
 internal fun rememberAnchoredCarouselPagerState(
@@ -1060,19 +1064,25 @@ internal fun buildCoverScreenAlbums(tracks: List<AudioTrack>): List<CoverScreenA
     return tracks
         .distinctBy { it.id }
         .filter { it.album.isNotBlank() }
-        .groupBy { coverScreenAlbumKey(it.album, it.artist) }
-        .map { (compositeKey, albumTracks) ->
+        .groupBy { coverScreenAlbumKey(it.album, it.artist, it.albumArtist) }
+        .map { (_, albumTracks) ->
             val first = albumTracks.first()
-            val dominantArtist = albumTracks
-                .map { ArtistUtils.getBaseArtist(it.artist).trim() }
-                .filter { it.isNotBlank() }
+            val taggedAlbumArtist = albumTracks
+                .mapNotNull { it.albumArtist?.trim()?.takeIf(String::isNotEmpty) }
                 .groupingBy { it }
                 .eachCount()
                 .maxByOrNull { it.value }?.key
-                ?.takeIf { it.isNotBlank() }
+            val dominantArtist = taggedAlbumArtist
+                ?: albumTracks
+                    .map { ArtistUtils.getBaseArtist(it.artist).trim() }
+                    .filter { it.isNotBlank() }
+                    .groupingBy { it }
+                    .eachCount()
+                    .maxByOrNull { it.value }?.key
+                    ?.takeIf { it.isNotBlank() }
                 ?: first.artist.trim().ifBlank { "Unknown Artist" }
             CoverScreenAlbum(
-                id = "album_${coverScreenAlbumKey(first.album, dominantArtist)}",
+                id = "album_${coverScreenAlbumKey(first.album, dominantArtist, taggedAlbumArtist)}",
                 artistName = dominantArtist,
                 name = first.album.trim(),
                 trackCount = albumTracks.size,
@@ -1099,9 +1109,10 @@ internal fun filterCoverScreenAlbums(
         album.name.contains(trimmed, ignoreCase = true) ||
             album.artistName.contains(trimmed, ignoreCase = true) ||
             tracks.any { track ->
-                coverScreenAlbumKey(track.album, track.artist) == albumKey &&
+                coverScreenAlbumKey(track.album, track.artist, track.albumArtist) == albumKey &&
                     (track.title.contains(trimmed, ignoreCase = true) ||
-                        track.artist.contains(trimmed, ignoreCase = true))
+                        track.artist.contains(trimmed, ignoreCase = true) ||
+                        track.albumArtist?.contains(trimmed, ignoreCase = true) == true)
             }
     }
 }
@@ -1122,8 +1133,8 @@ internal fun getCoverScreenAlbumTracks(
         val normAlbum = PlaybackQueuePolicy.normalizeAlbumKey(album.name)
         deduped.filter { PlaybackQueuePolicy.normalizeAlbumKey(it.album) == normAlbum }
     } else {
-        val targetKey = coverScreenAlbumKey(album.name, album.artistName)
-        deduped.filter { coverScreenAlbumKey(it.album, it.artist) == targetKey }
+        val targetKey = coverScreenAlbumKey(album.name, album.artistName, album.artistName)
+        deduped.filter { coverScreenAlbumKey(it.album, it.artist, it.albumArtist) == targetKey }
     }
     return PlaybackQueuePolicy.sortAlbumTracks(matching)
 }

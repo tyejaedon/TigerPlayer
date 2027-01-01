@@ -25,6 +25,11 @@ data class AudioTrack(
     // This must exist for track.path to work in the LyricsRepository!
     val path: String? = null,
 
+    // --- Album Artist (issue #600) ---
+    // Optional tag used as the primary album-grouping identity so featured-artist credits
+    // on individual tracks do not fragment an album.
+    val albumArtist: String? = null,
+
     // --- ReplayGain (issue #56) ---
     val replayGainTrackDb: Double? = null,
     val replayGainAlbumDb: Double? = null,

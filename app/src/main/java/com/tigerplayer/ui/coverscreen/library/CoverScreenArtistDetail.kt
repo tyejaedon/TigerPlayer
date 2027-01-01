@@ -113,7 +113,7 @@ internal fun CoverScreenArtistView(
         }
     }
     val artistAlbumKeys = remember(artistTracks) {
-        artistTracks.map { coverScreenAlbumKey(it.album, it.artist) }.toHashSet()
+        artistTracks.map { coverScreenAlbumKey(it.album, it.artist, it.albumArtist) }.toHashSet()
     }
     val artistAlbums = remember(albums, artist.id, baseName, artistAlbumKeys) {
         albums.filter { album ->

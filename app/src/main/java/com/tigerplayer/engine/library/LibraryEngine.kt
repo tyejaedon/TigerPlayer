@@ -20,6 +20,7 @@ import com.tigerplayer.data.repository.MediaDataRepository
 import com.tigerplayer.data.repository.MusicFolderRepository
 import com.tigerplayer.data.repository.StorageRepository
 import com.tigerplayer.engine.library.MediaBrowseTree
+import com.tigerplayer.engine.playback.PlaybackQueuePolicy
 import com.tigerplayer.ui.home.HomeUiState
 import com.tigerplayer.ui.home.UserStatistics
 import com.tigerplayer.ui.player.LibraryArtist
@@ -148,12 +149,18 @@ class LibraryEngine @Inject constructor(
             }.sortedBy { it.name }
 
         val aggregatedAlbums = filtered
-            .groupBy { it.album.trim().lowercase() }
+            .groupBy { PlaybackQueuePolicy.albumGroupingKey(it.album, it.albumArtist, it.artist) }
             .map { (_, albumTracks) ->
                 val first = albumTracks.first()
+                val albumArtist = albumTracks
+                    .mapNotNull { it.albumArtist?.trim()?.takeIf(String::isNotEmpty) }
+                    .groupingBy { it }
+                    .eachCount()
+                    .maxByOrNull { it.value }?.key
+                    ?: first.artist
                 LibraryAlbum(
                     name = first.album,
-                    artist = first.artist,
+                    artist = albumArtist,
                     trackCount = albumTracks.size,
                     year = albumTracks.mapNotNull { it.year }.firstOrNull(),
                     dateAdded = albumTracks.maxOf { it.dateAdded },

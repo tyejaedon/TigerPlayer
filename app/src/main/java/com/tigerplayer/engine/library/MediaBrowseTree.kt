@@ -7,6 +7,7 @@ import com.tigerplayer.data.local.entity.toAudioTrack
 import com.tigerplayer.data.model.AudioTrack
 import com.tigerplayer.data.repository.AudioRepository
 import com.tigerplayer.engine.FolderTreeBuilder
+import com.tigerplayer.engine.playback.PlaybackQueuePolicy
 import com.tigerplayer.service.MediaItemConverter
 import com.tigerplayer.utils.ArtistUtils
 import kotlinx.coroutines.flow.firstOrNull
@@ -409,16 +410,19 @@ class MediaBrowseTree @Inject constructor(
         val allTracks = getAllTracks()
         return allTracks
             .filter { it.album.isNotBlank() }
-            .groupBy { it.album.trim().lowercase() }
+            .groupBy { PlaybackQueuePolicy.albumGroupingKey(it.album, it.albumArtist, it.artist) }
             .map { (_, tracks) ->
                 val first = tracks.first()
                 val albumName = first.album
+                val displayArtist = tracks
+                    .firstNotNullOfOrNull { it.albumArtist?.trim()?.takeIf(String::isNotEmpty) }
+                    ?: first.artist
                 MediaItem.Builder()
                     .setMediaId("${MediaBrowseConstants.PREFIX_ALBUM}$albumName")
                     .setMediaMetadata(
                         MediaMetadata.Builder()
                             .setTitle(albumName)
-                            .setArtist(first.artist)
+                            .setArtist(displayArtist)
                             .setArtworkUri(first.artworkUri)
                             .setTotalTrackCount(tracks.size)
                             .setIsBrowsable(true)

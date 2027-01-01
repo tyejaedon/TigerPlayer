@@ -59,7 +59,10 @@ data class CachedTrackEntity(
     val artworkLookupFailedAt: Long = 0L,
     @ColumnInfo(defaultValue = "0")
     val artworkLookupAttempts: Int = 0,
-    val hasEmbeddedArtwork: Boolean? = null
+    val hasEmbeddedArtwork: Boolean? = null,
+
+    // --- Album Artist (issue #600) ---
+    val albumArtist: String? = null
 )
 
 fun CachedTrackEntity.toAudioTrack(): AudioTrack = AudioTrack(
@@ -86,5 +89,6 @@ fun CachedTrackEntity.toAudioTrack(): AudioTrack = AudioTrack(
     dateModified = dateModified,
     artworkLookupFailedAt = artworkLookupFailedAt,
     artworkLookupAttempts = artworkLookupAttempts,
-    hasEmbeddedArtwork = hasEmbeddedArtwork
+    hasEmbeddedArtwork = hasEmbeddedArtwork,
+    albumArtist = albumArtist
 )

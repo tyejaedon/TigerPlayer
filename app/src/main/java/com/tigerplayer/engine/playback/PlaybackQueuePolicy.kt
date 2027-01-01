@@ -1,6 +1,8 @@
 package com.tigerplayer.engine.playback
 
 import com.tigerplayer.data.model.AudioTrack
+import com.tigerplayer.utils.ArtistUtils
+import java.util.Locale
 
 /**
  * Pure policy helpers for playback navigation and queue manipulation.
@@ -74,7 +76,24 @@ object PlaybackQueuePolicy {
     }
 
     /** Normalizes an album name into a stable case-insensitive selection key. */
-    fun normalizeAlbumKey(albumName: String): String = albumName.trim().lowercase()
+    fun normalizeAlbumKey(albumName: String): String = albumName.trim().lowercase(Locale.ROOT)
+
+    /**
+     * Builds a collision-resistant album grouping key preferring [albumArtist] when tagged,
+     * falling back to [ArtistUtils.getBaseArtist] of [artist] for legacy/untagged rows.
+     */
+    fun albumGroupingKey(
+        albumName: String,
+        albumArtist: String? = null,
+        artist: String = ""
+    ): String {
+        val normAlbum = normalizeAlbumKey(albumName)
+        val normArtist = (albumArtist?.takeIf { it.isNotBlank() }
+            ?: ArtistUtils.getBaseArtist(artist))
+            .trim()
+            .lowercase(Locale.ROOT)
+        return "${normAlbum.length}_${normAlbum}_$normArtist"
+    }
 
     /**
      * Toggles [key] in an ordered selection list without disturbing the relative order of

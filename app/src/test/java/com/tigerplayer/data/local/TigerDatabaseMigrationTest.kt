@@ -433,4 +433,36 @@ class TigerDatabaseMigrationTest {
         }
         connection.close()
     }
+
+    @Test
+    fun migrate19To20_addsNullableAlbumArtistColumn_andPreservesExistingRows() {
+        var connection: SQLiteConnection = helper.createDatabase(19)
+        connection.execSQL(
+            """
+            INSERT INTO cached_tracks
+                (id, title, artist, album, uriString, artworkUriString, durationMs, mimeType,
+                 bitrate, sampleRate, trackNumber, year, dateAdded, isLiked, path,
+                 dateModified, artworkLookupFailedAt, artworkLookupAttempts)
+            VALUES
+                ('local_track_020', 'Veridis Quo', 'Daft Punk', 'Discovery',
+                 'content://media/external/audio/media/99', 'content://media/external/audio/albumart/9',
+                 345000, 'audio/flac', 960000, 44100, 11, '2001', 1720000000, 1,
+                 '/storage/emulated/0/Music/Discovery/Veridis Quo.flac', 0, 0, 0)
+            """.trimIndent()
+        )
+        connection.close()
+
+        connection = helper.runMigrationsAndValidate(20)
+
+        connection.prepare("SELECT * FROM cached_tracks WHERE id = 'local_track_020'").use { stmt ->
+            assertTrue("cached_tracks row must survive migration to 20", stmt.step())
+            assertEquals("Discovery", stmt.getText(stmt.columnIndex("album")))
+            assertEquals("Daft Punk", stmt.getText(stmt.columnIndex("artist")))
+            assertTrue(
+                "pre-existing rows must backfill albumArtist to NULL",
+                stmt.isNull(stmt.columnIndex("albumArtist"))
+            )
+        }
+        connection.close()
+    }
 }

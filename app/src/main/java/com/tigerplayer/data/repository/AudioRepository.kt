@@ -691,6 +691,7 @@ class AudioRepository @Inject constructor(
         dateModified = dateModified,
         artworkLookupFailedAt = artworkLookupFailedAt,
         artworkLookupAttempts = artworkLookupAttempts,
-        hasEmbeddedArtwork = hasEmbeddedArtwork
+        hasEmbeddedArtwork = hasEmbeddedArtwork,
+        albumArtist = albumArtist
     )
 }

@@ -38,7 +38,7 @@ import com.tigerplayer.data.local.entity.WaveformCacheEntity
         PendingScrobbleEntity::class, // <-- Added for offline Last.fm scrobble queue (issue #62)
         SmartPlaylistEntity::class // <-- Added for rule-based smart playlists (issue #68)
     ],
-    version = 19, // <-- Bumped to 19 for smart_playlists table (issue #68)
+    version = 20, // <-- Bumped to 20 for cached_tracks.albumArtist (issue #600)
     exportSchema = true,
     autoMigrations = [
         AutoMigration(from = 11, to = 12),
@@ -48,7 +48,8 @@ import com.tigerplayer.data.local.entity.WaveformCacheEntity
         AutoMigration(from = 15, to = 16),
         AutoMigration(from = 16, to = 17),
         AutoMigration(from = 17, to = 18),
-        AutoMigration(from = 18, to = 19)
+        AutoMigration(from = 18, to = 19),
+        AutoMigration(from = 19, to = 20)
     ]
 )
 @TypeConverters(Converters::class)

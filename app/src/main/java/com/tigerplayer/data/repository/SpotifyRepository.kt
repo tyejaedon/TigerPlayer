@@ -543,7 +543,8 @@ class SpotifyRepository @Inject constructor(
             bitrate = 0,
             sampleRate = 0,
             serverPath = null,
-            path = null
+            path = null,
+            albumArtist = album?.artists?.firstOrNull()?.name?.trim()?.takeIf { it.isNotEmpty() }
         )
     }
 
