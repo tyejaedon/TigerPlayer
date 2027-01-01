@@ -13,6 +13,9 @@ the terse, per-change log — add an entry here in the same PR as the change, un
 
 ## [Unreleased]
 
+### Changed
+- **Code Hygiene Sweep**: removed the empty `observeFlowStatePreferences()` stub, dead commented-out crossfade block, and stale KDoc in `MediaControllerManager`; removed the class-level `@Suppress("DEPRECATION")` in `AudioPlayerService`; cleaned up stray comment in `AudioRepository`. (closes #76)
+
 ### Fixed
 - **Unified Album Grouping & `albumArtist` Support (Room v20)**: added nullable `albumArtist` to `AudioTrack` and `CachedTrackEntity` (`@AutoMigration(19 -> 20)` with exported `20.json`, migration test, and `getVaultDiscoveryTracks` projection), populated it from MediaStore (`ALBUM_ARTIST`, API 30+), SAF (`METADATA_KEY_ALBUMARTIST`), and Spotify albums, and unified `LibraryEngine`, `MediaBrowseTree`, and Cover Screen (`CoverScreenAlbumPicker`, `CoverScreenArtistDetail`, `CoverScreenLibraryMenu`, `CoverScreenSearchResults`) on `PlaybackQueuePolicy.albumGroupingKey()` so featured/collab credits never split an album while homonym albums stay separate. (closes #600)
 
