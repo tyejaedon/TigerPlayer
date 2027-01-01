@@ -53,7 +53,7 @@ import kotlin.time.Duration.Companion.milliseconds
  *
  * Responsibilities:
  * - Connects asynchronously to MediaSession via [SessionToken] and exposes reactive playback StateFlows.
- * - Serializes and deserializes track queues using 18 metadata fields embedded in MediaItem extras,
+ * - Serializes and deserializes track queues using metadata fields embedded in MediaItem extras,
  *   ensuring queue restoration without requiring database re-queries.
  * - Tracks audio routing changes (becoming noisy, Bluetooth A2DP connect/disconnect).
  * - Drives periodic playback position polling (250 ms) and background persistence (15 s).
@@ -305,7 +305,6 @@ class MediaControllerManager @Inject constructor(
     }
 
     init {
-        observeFlowStatePreferences()
         observeControlMatrixSettings()
         registerAudioRouteReceiver()
         initializeController()
@@ -319,10 +318,6 @@ class MediaControllerManager @Inject constructor(
         ContextCompat.getMainExecutor(context).execute {
             ProcessLifecycleOwner.get().lifecycle.addObserver(processLifecycleObserver)
         }
-    }
-
-    private fun observeFlowStatePreferences() {
-        // Preference observation kept for UI compatibility, but logic is disabled in audio path
     }
 
     private fun observeControlMatrixSettings() {
@@ -825,16 +820,6 @@ class MediaControllerManager @Inject constructor(
         if (remainingMs > flowStateWindowMs || remainingMs <= 0L) return
 
         val mediaId = controller.currentMediaItem?.mediaId ?: return
-
-        // AUDIOPHILE DECISION: Disable True Overlap Crossfade via MediaPlayer.
-        // It bypasses the High-Resolution DSP chain and compromises bit-depth during transitions.
-        // Standard Media3 gapless transitions are preserved for bit-perfect timing.
-        /*
-        if (flowStateTrueOverlap) {
-            val overlapStarted = maybeStartTrueOverlapCrossfade(controller, mediaId, remainingMs)
-            if (overlapStarted) return
-        }
-        */
 
         if (flowStateFadeOutJob?.isActive == true && activeFlowStateMediaId == mediaId) return
 

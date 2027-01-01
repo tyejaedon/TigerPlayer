@@ -626,7 +626,6 @@ class AudioRepository @Inject constructor(
             entities.associate { it.artistName to it.imageUrl }
         }
 
-    // Inside LibraryEngine or AudioRepository
     suspend fun savePlaylistOrder(playlistId: Long, tracks: List<AudioTrack>) {
         // Invariant guard: synthetic playlist IDs (-1 for Liked Songs, -2 for Recently Added)
         // are computed dynamically and cannot have custom user-defined track orders persisted.

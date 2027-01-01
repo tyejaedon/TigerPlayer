@@ -110,7 +110,6 @@ data class PeqProfile(val name: String, val preamp: Float, val bands: List<PeqBa
  * - Resolves dynamic Navidrome streaming credentials at request time via [ResolvingDataSource].
  * - Dispatches audio-reactive haptic feedback pulses based on real-time FFT bass and flux.
  */
-@Suppress("DEPRECATION")
 @UnstableApi
 @AndroidEntryPoint
 class AudioPlayerService : MediaLibraryService() {
@@ -820,6 +819,7 @@ class AudioPlayerService : MediaLibraryService() {
                 AudioManager.getDirectPlaybackSupport(audioFormat, attrs) !=
                     AudioManager.DIRECT_PLAYBACK_NOT_SUPPORTED
             } else {
+                @Suppress("DEPRECATION")
                 AudioTrack.isDirectPlaybackSupported(audioFormat, attrs)
             }
         } catch (_: Exception) {
@@ -1393,6 +1393,7 @@ class AudioPlayerService : MediaLibraryService() {
         }
         val (likeIcon, likeLabel) = resolveLikeButtonSpec(currentTrackLiked)
 
+        @Suppress("DEPRECATION")
         return listOf(
             CommandButton.Builder().setSessionCommand(SessionCommand(CUSTOM_COMMAND_LIKE, Bundle.EMPTY)).setIconResId(likeIcon).setDisplayName(likeLabel).setEnabled(true).build(),
             CommandButton.Builder().setSessionCommand(SessionCommand(CUSTOM_COMMAND_SHUFFLE, Bundle.EMPTY)).setIconResId(shuffleIcon).setDisplayName(shuffleLabel).setEnabled(true).build(),
@@ -1552,6 +1553,7 @@ class AudioPlayerService : MediaLibraryService() {
                 .add(SessionCommand(ACTION_LOAD_PEQ, Bundle.EMPTY))
                 .add(SessionCommand(ACTION_SET_ACOUSTIC_ENV, Bundle.EMPTY))
                 .build()
+            @Suppress("DEPRECATION")
             return MediaSession.ConnectionResult.AcceptedResultBuilder(session)
                 .setAvailableSessionCommands(sessionCommands)
                 .setCustomLayout(createCustomLayoutList())
