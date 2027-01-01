@@ -13,6 +13,8 @@ the terse, per-change log — add an entry here in the same PR as the change, un
 
 ## [Unreleased]
 
+## [2.9.2.1] - 2027-01-01
+
 ### Fixed
 - **Visualizer OpenGL ES Crash Safety (PowerVR / Budget GPUs)**: added `GlCapabilityPolicy` and `SafeEglConfigChooser` (preferring depth-0 RGBA8888 with safe fallbacks instead of requiring 16-bit depth); probed `EXT_color_buffer_float`/`EXT_color_buffer_half_float` and added automatic `GL_RGBA8`/`GL_R8` fallback in `FrameBuffer` when half-float attachments fail completeness; stopped `FluidRenderer` from calling `glDelete*` with stale handles across replaced `EGLContext`s and guarded singleton teardown with view owner tokens; wrapped `FluidRenderer` and `TigerVortexRenderer` GL lifecycle callbacks so shader/FBO failures degrade gracefully to fallback visuals on both Main and Cover Screens instead of crashing `GLThread`. (closes #603)
 - **Background CPU, Wake Lock & Battery Drain**: switched `AudioPlayerService` from unconditional `C.WAKE_MODE_NETWORK` to dynamic `C.WAKE_MODE_LOCAL` for offline playback (`C.WAKE_MODE_NETWORK` only for remote stream URIs); made `WaveformCaptureProcessor.isActive()` return `false` when capture is inactive; defaulted `AdaptiveDspEngine` spectral FFT analysis to off with an independent `setHapticsAnalysisActive` gate for active full-player haptics; batched `BluetoothDeviceManager` listening-time DataStore writes to every 30s (plus flush on stop/disconnect); gated `PlaybackWidgetUpdater` on installed widgets and interactive screen state with a 15s tick; paused `MetadataEngine`'s auto-download lyrics crawler while backgrounded and increased its idle backoff to 15 minutes. (closes #606)
