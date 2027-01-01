@@ -78,6 +78,8 @@ class EqualizerHubViewModel(
     private val _audioReactiveFrame = MutableStateFlow(AudioReactiveFrame())
     val audioReactiveFrame: StateFlow<AudioReactiveFrame> = _audioReactiveFrame.asStateFlow()
 
+    val autoEqParseWarnings: StateFlow<List<String>> = adaptiveDspEngine.autoEqParseWarnings
+
     private var dspDispatchJob: Job? = null
     private var curveComputationJob: Job? = null
     private var searchJob: Job? = null

@@ -1247,7 +1247,12 @@ class AudioPlayerService : MediaLibraryService() {
     }
 
     fun loadAutoEqPreset(rawText: String, profileName: String) {
-        val parsed = AutoEqParser.parse(rawText, profileName)
+        val result = AutoEqParser.parseWithDiagnostics(rawText, profileName)
+        adaptiveDspEngine.setAutoEqParseWarnings(result.warnings)
+        if (result.warnings.isNotEmpty()) {
+            Log.w(TAG, "AutoEq profile '$profileName' parsed with ${result.warnings.size} warning(s): ${result.warnings.joinToString("; ")}")
+        }
+        val parsed = result.profile
         currentProfile = parsed
         if (isBitPerfectMode) {
             if (BuildConfig.DEBUG) {
@@ -1838,31 +1843,95 @@ private fun isBrowseContainerOrLookupId(mediaId: String): Boolean {
         mediaId.startsWith(com.tigerplayer.engine.library.MediaBrowseConstants.PREFIX_TRACK)
 }
 
+data class AutoEqParseResult(
+    val profile: PeqProfile,
+    val warnings: List<String> = emptyList()
+)
+
 object AutoEqParser {
-    fun parse(rawText: String, profileName: String): PeqProfile {
+    fun parse(rawText: String, profileName: String): PeqProfile =
+        parseWithDiagnostics(rawText, profileName).profile
+
+    fun parseWithDiagnostics(rawText: String, profileName: String): AutoEqParseResult {
         var preamp = 0f
         val bands = mutableListOf<PeqBand>()
+        val warnings = mutableListOf<String>()
 
-        val lines = rawText.lines()
-        for (line in lines) {
-            val trimmed = line.trim()
-            if (trimmed.startsWith("Preamp:")) {
-                preamp = trimmed.substringAfter("Preamp:").substringBefore("dB").trim().replace(',', '.').toFloatOrNull() ?: 0f
-            } else if (trimmed.startsWith("Filter")) {
-                try {
+        rawText.lines().forEachIndexed { index, rawLine ->
+            val lineNumber = index + 1
+            val trimmed = rawLine.trim()
+            if (trimmed.isEmpty() || trimmed.startsWith("#")) return@forEachIndexed
+
+            when {
+                trimmed.startsWith("Preamp:") -> {
+                    val valueStr = trimmed.substringAfter("Preamp:")
+                        .substringBefore("dB")
+                        .trim()
+                        .replace(',', '.')
+                    val parsedPreamp = valueStr.toFloatOrNull()
+                    if (parsedPreamp == null || !parsedPreamp.isFinite()) {
+                        warnings += "Line $lineNumber: invalid preamp value '$valueStr'"
+                    } else {
+                        preamp = parsedPreamp
+                    }
+                }
+                trimmed.startsWith("Filter") -> {
                     val parts = trimmed.split(Regex("\\s+"))
+                    if (parts.size < 4) {
+                        warnings += "Line $lineNumber: truncated Filter directive"
+                        return@forEachIndexed
+                    }
                     val type = parts[3]
-                    val fcIndex = parts.indexOf("Fc") + 1
-                    val freq = parts[fcIndex].replace(',', '.').toFloat()
-                    val gainIndex = parts.indexOf("Gain") + 1
-                    val gain = parts[gainIndex].replace(',', '.').toFloat()
-                    val qIndex = parts.indexOf("Q") + 1
-                    val q = if (qIndex > 0 && qIndex < parts.size) parts[qIndex].replace(',', '.').toFloat() else 1.0f
+                    val fcLabelIdx = parts.indexOf("Fc")
+                    if (fcLabelIdx == -1 || fcLabelIdx + 1 >= parts.size) {
+                        warnings += "Line $lineNumber: missing Fc frequency"
+                        return@forEachIndexed
+                    }
+                    val freqStr = parts[fcLabelIdx + 1].replace(',', '.')
+                    val freq = freqStr.toFloatOrNull()
+                    if (freq == null || !freq.isFinite() || freq <= 0f) {
+                        warnings += "Line $lineNumber: invalid Fc frequency '$freqStr'"
+                        return@forEachIndexed
+                    }
+
+                    val gainLabelIdx = parts.indexOf("Gain")
+                    if (gainLabelIdx == -1 || gainLabelIdx + 1 >= parts.size) {
+                        warnings += "Line $lineNumber: missing Gain value"
+                        return@forEachIndexed
+                    }
+                    val gainStr = parts[gainLabelIdx + 1].replace(',', '.')
+                    val gain = gainStr.toFloatOrNull()
+                    if (gain == null || !gain.isFinite()) {
+                        warnings += "Line $lineNumber: invalid Gain value '$gainStr'"
+                        return@forEachIndexed
+                    }
+
+                    val qLabelIdx = parts.indexOf("Q")
+                    val q = if (qLabelIdx != -1) {
+                        if (qLabelIdx + 1 >= parts.size) {
+                            warnings += "Line $lineNumber: missing Q value; defaulting to 1.0"
+                            1.0f
+                        } else {
+                            val qStr = parts[qLabelIdx + 1].replace(',', '.')
+                            val parsedQ = qStr.toFloatOrNull()
+                            if (parsedQ == null || !parsedQ.isFinite() || parsedQ <= 0f) {
+                                warnings += "Line $lineNumber: invalid Q value '$qStr'; defaulting to 1.0"
+                                1.0f
+                            } else {
+                                parsedQ
+                            }
+                        }
+                    } else {
+                        1.0f
+                    }
 
                     bands.add(PeqBand(type, freq, gain, q))
-                } catch (_: Exception) {}
+                }
             }
         }
-        return PeqProfile(profileName, preamp, bands, rawText)
+        return AutoEqParseResult(
+            profile = PeqProfile(profileName, preamp, bands, rawText),
+            warnings = warnings
+        )
     }
 }

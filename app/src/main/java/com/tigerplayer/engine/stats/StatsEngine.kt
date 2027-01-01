@@ -285,8 +285,20 @@ class StatsEngine @Inject constructor(
     }
 
     /** Calculates start timestamp for the selected statistics filter. */
-    private fun calculateStartTimeForFilter(filter: String): Long {
-        val calendar = Calendar.getInstance().apply {
+    private fun calculateStartTimeForFilter(filter: String): Long =
+        calculateStartTimeForFilter(
+            filter = filter,
+            nowMillis = System.currentTimeMillis(),
+            timeZone = TimeZone.getDefault()
+        )
+
+    internal fun calculateStartTimeForFilter(
+        filter: String,
+        nowMillis: Long,
+        timeZone: TimeZone = TimeZone.getDefault()
+    ): Long {
+        val calendar = Calendar.getInstance(timeZone).apply {
+            timeInMillis = nowMillis
             set(Calendar.HOUR_OF_DAY, 0)
             set(Calendar.MINUTE, 0)
             set(Calendar.SECOND, 0)

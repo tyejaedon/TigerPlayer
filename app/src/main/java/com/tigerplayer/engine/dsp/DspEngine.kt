@@ -94,6 +94,14 @@ class AdaptiveDspEngine @Inject constructor(
     /** StateFlow emitting live signal-path telemetry (format, DSP mode, output route). */
     val signalPathState: StateFlow<SignalPathState> = _signalPathState.asStateFlow()
 
+    private val _autoEqParseWarnings = MutableStateFlow<List<String>>(emptyList())
+    /** Per-line diagnostic warnings emitted when parsing an AutoEq PEQ profile (issue #73). */
+    val autoEqParseWarnings: StateFlow<List<String>> = _autoEqParseWarnings.asStateFlow()
+
+    fun setAutoEqParseWarnings(warnings: List<String>) {
+        _autoEqParseWarnings.value = warnings
+    }
+
     private var buffer: ByteBuffer = AudioProcessor.EMPTY_BUFFER
     private var outputBuffer: ByteBuffer = AudioProcessor.EMPTY_BUFFER
 

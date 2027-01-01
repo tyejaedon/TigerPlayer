@@ -13,6 +13,9 @@ the terse, per-change log — add an entry here in the same PR as the change, un
 
 ## [Unreleased]
 
+### Added
+- **High-Risk Test Coverage & `AutoEqParser` Diagnostics**: extracted `QueueSnapshotCodec` with round-trip, unicode, embedded-separator, legacy 6/18-field, and malformed-input tests; added timezone/DST-parameterized overload and multi-timezone tests in `StatsEngineFilterTest`; replaced the silent `catch (_: Exception) {}` in `AutoEqParser` with `parseWithDiagnostics` per-line warnings surfaced via `AdaptiveDspEngine.autoEqParseWarnings` and `EqualizerHubViewModel`, covered by `AutoEqParserTest`. (closes #73)
+
 ### Changed
 - **Code Hygiene Sweep**: removed the empty `observeFlowStatePreferences()` stub, dead commented-out crossfade block, and stale KDoc in `MediaControllerManager`; removed the class-level `@Suppress("DEPRECATION")` in `AudioPlayerService`; cleaned up stray comment in `AudioRepository`. (closes #76)
 
